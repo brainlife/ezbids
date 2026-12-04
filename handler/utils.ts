@@ -149,16 +149,14 @@ export async function runBidsValidator(
 
 /**
  * Node arguments to run a handler script: a .ts script (the web handler runs from source, and so does
- * the desktop app in development) goes through ts-node-dev; a bundled .js/.cjs script runs as is.
+ * the desktop app in development) goes through tsx; a bundled .js/.cjs script runs as is.
  */
 export function nodeArgsForScript(args: string[], env: NodeJS.ProcessEnv = process.env): string[] {
     const scriptArgs = [...args];
     const isTypeScript = /\.ts$/.test(scriptArgs[0] ?? '');
     if (env.ENVIRONMENT === 'development' || isTypeScript) {
         const handlerDir = env.EZBIDS_HANDLER_DIR ?? __dirname;
-        const tsNodeDevBin = require.resolve('ts-node-dev/lib/bin.js');
-        const watch = env.ENVIRONMENT === 'development' ? ['--debounce', '2000', '--watch', handlerDir] : [];
-        scriptArgs.unshift(tsNodeDevBin, '--transpile-only', ...watch, '-P', path.join(handlerDir, 'tsconfig.json'));
+        scriptArgs.unshift('tsx', '--tsconfig', path.join(handlerDir, 'tsconfig.json'));
     }
     return scriptArgs;
 }
@@ -173,8 +171,15 @@ export function resolveHandlerScript(name: string, handlerDir: string, env: Node
 
 export async function runNodeScript(args: string[], opts?: Options): Promise<{ status: number; stderr: string }> {
     const scriptArgs = nodeArgsForScript(args);
+    
+    // If tsx is the first arg, use it as the executable instead of node
+    let executable = process.execPath;
+    if (scriptArgs[0] === 'tsx') {
+        executable = 'tsx';
+        scriptArgs.shift();
+    }
 
-    const result = await execa(process.execPath, scriptArgs, {
+    const result = await execa(executable, scriptArgs, {
         stdio: 'inherit',
         reject: true,
         ...(opts ?? {}),

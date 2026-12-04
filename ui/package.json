@@ -4,7 +4,7 @@
     "scripts": {
         "dev": "vite",
         "electron-dev": "API_HOST=http://localhost:8082 vite",
-        "build": "vite build --base=/ezbids/",
+        "build": "VITE_BRAINLIFE_AUTHENTICATION=true vite build --base=/ezbids/",
         "build:electron": "vite build --base=./ --outDir ../electron/dist/frontend",
         "serve": "vite preview"
     },

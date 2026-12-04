@@ -26,10 +26,18 @@ function handle(
                 let monitor;
                 let cancelHandled = false;
                 const workdir = path.join(config.workdir, String(session._id));
-                const handlerDir = process.env.EZBIDS_HANDLER_DIR ?? './handler';
+                const handlerDir = path.resolve(process.env.EZBIDS_HANDLER_DIR ?? __dirname);
                 const spawnArgs = nodeArgsForScript([script, workdir, handlerDir]);
 
-                const p = spawn(process.execPath, spawnArgs, { cwd: handlerDir, detached: true });
+                // If using tsx, spawn it directly instead of through node
+                let executable = process.execPath;
+                let args = spawnArgs;
+                if (spawnArgs[0] === 'tsx') {
+                    executable = 'tsx';
+                    args = spawnArgs.slice(1);
+                }
+
+                const p = spawn(executable, args, { cwd: handlerDir, detached: true });
                 // const p = spawn(script, [workdir, handlerDir], { cwd: handlerDir, detached: true });
                 const logPath = path.join(workdir, `${name}.log`);
                 const errPath = path.join(workdir, `${name}.err`);
@@ -122,7 +130,7 @@ function handle(
 
 async function handleUploaded(session) {
     const workdir = path.join(config.workdir, String(session._id)); // a Mongo ObjectId on the web
-    const handlerDir = process.env.EZBIDS_HANDLER_DIR ?? './handler';
+    const handlerDir = path.resolve(process.env.EZBIDS_HANDLER_DIR ?? __dirname);
     const preprocessScript = resolveHandlerScript('preprocess', handlerDir);
 
     session.pre_begin_date = new Date();
@@ -178,7 +186,7 @@ async function handleUploaded(session) {
 
 async function handleFinalized(session) {
     console.log('handling finalized request!-----------------------');
-    const handlerDir = process.env.EZBIDS_HANDLER_DIR ?? './handler';
+    const handlerDir = path.resolve(process.env.EZBIDS_HANDLER_DIR ?? __dirname);
     const bidsScript = resolveHandlerScript('bids', handlerDir);
 
     session.finalize_begin_date = new Date();
@@ -203,7 +211,7 @@ async function handleFinalized(session) {
 
 async function handleDeface(session) {
     console.log('handling deface request!-----------------------');
-    const handlerDir = process.env.EZBIDS_HANDLER_DIR ?? './handler';
+    const handlerDir = path.resolve(process.env.EZBIDS_HANDLER_DIR ?? __dirname);
     const defacePath = resolveHandlerScript('deface', handlerDir);
 
     session.deface_begin_date = new Date();

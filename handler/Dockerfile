@@ -105,6 +105,7 @@ ENV PATH $NVM_DIR/v$NODE_VERSION/bin:$PATH
 #install bids-validator
 RUN npm install -g npm@9.5.1
 RUN npm install -g bids-validator@1.14.8
+RUN npm install -g tsx
 RUN git clone https://github.com/bids-standard/bids-validator
 
 # The TypeScript handler (handler/*.ts) looks for its tools in the desktop bundle layout:

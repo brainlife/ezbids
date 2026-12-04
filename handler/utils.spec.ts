@@ -23,17 +23,12 @@ describe('handler script resolution (web handler runs .ts from source; desktop r
         expect(resolveHandlerScript('preprocess', dir, {})).toBe(path.join(dir, 'preprocess.js'));
     });
 
-    it('runs .ts scripts through ts-node-dev and bundled scripts as is', () => {
+    it('runs .ts scripts through tsx and bundled scripts as is', () => {
         const ts = nodeArgsForScript(['/h/bids.ts', '/w'], { EZBIDS_HANDLER_DIR: '/h' });
-        expect(ts[0]).toMatch(/ts-node-dev[\\/]lib[\\/]bin\.js$/);
-        expect(ts).toContain('--transpile-only');
-        expect(ts).not.toContain('--watch');
-        expect(ts.slice(-2)).toEqual(['/h/bids.ts', '/w']);
+        // tsx forwards flags it does not know to node, so the tsconfig flag must be tsx's own (--tsconfig, not -P)
+        expect(ts).toEqual(['tsx', '--tsconfig', path.join('/h', 'tsconfig.json'), '/h/bids.ts', '/w']);
 
         expect(nodeArgsForScript(['/h/bids.cjs', '/w'], { EZBIDS_HANDLER_DIR: '/h' })).toEqual(['/h/bids.cjs', '/w']);
-
-        const dev = nodeArgsForScript(['/h/bids.ts'], { EZBIDS_HANDLER_DIR: '/h', ENVIRONMENT: 'development' });
-        expect(dev).toContain('--watch');
     });
 });
 
