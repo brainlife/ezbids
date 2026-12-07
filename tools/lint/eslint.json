@@ -1,0 +1,36 @@
+{
+    "root": true,
+    "env": { "node": true, "es2022": true },
+    "parserOptions": { "ecmaVersion": 2022, "sourceType": "module" },
+    "extends": ["eslint:recommended"],
+    "rules": {
+        "no-console": ["error", { "allow": ["warn", "error", "debug"] }],
+        "no-duplicate-imports": "error",
+        "no-self-compare": "error",
+        "no-use-before-define": "error",
+        "consistent-return": "error",
+        "max-depth": ["warn", { "max": 4 }],
+        "max-nested-callbacks": ["warn", { "max": 4 }],
+        "eqeqeq": "error",
+        "camelcase": "warn",
+        "default-case": "warn",
+        "dot-notation": "warn",
+        "no-empty-function": "error",
+        "no-floating-decimal": "error"
+    },
+    "overrides": [
+        {
+            "files": ["*.cjs"],
+            "parserOptions": { "sourceType": "script" }
+        },
+        {
+            "files": ["ui/test/cypress/**/*.js"],
+            "env": { "browser": true, "mocha": true },
+            "globals": { "assert": "readonly", "cy": "readonly", "Cypress": "readonly", "expect": "readonly" }
+        },
+        {
+            "files": ["aimport/src/aimport/static/**/*.js"],
+            "env": { "browser": true, "node": false }
+        }
+    ]
+}

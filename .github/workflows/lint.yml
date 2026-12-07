@@ -1,0 +1,32 @@
+name: Lint
+
+on:
+    pull_request:
+    push:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    lint:
+        if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '22'
+                  cache: npm
+                  cache-dependency-path: tools/lint/package-lock.json
+            - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+            - name: Install locked lint dependencies
+              run: npm ci --prefix tools/lint --ignore-scripts
+            - name: Run lint checks
+              env:
+                  LINT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+              run: bash tools/lint/check.sh
