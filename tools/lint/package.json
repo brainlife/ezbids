@@ -1,0 +1,8 @@
+{
+    "name": "ezbids-lint",
+    "private": true,
+    "devDependencies": {
+        "eslint": "8.52.0",
+        "prettier": "3.8.3"
+    }
+}
