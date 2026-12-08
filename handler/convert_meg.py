@@ -34,7 +34,12 @@ for obj in objects:
     if "meg" in obj_type:
         datatype = "meg"
 
-        raw = read_raw(obj["_SeriesDescription"], verbose=0, allow_maxshield=True) # allow_maxshield=True for non maxfiltered data
+        # allow_maxshield lets MNE open non-Maxfiltered Elekta/MEGIN data; only the FIF reader accepts it
+        meg_file = obj["_SeriesDescription"]
+        if meg_file.endswith((".fif", ".fif.gz")):
+            raw = read_raw(meg_file, verbose=0, allow_maxshield=True)
+        else:
+            raw = read_raw(meg_file, verbose=0)
 
         # Get entity information
         entities = obj["_entities"]
