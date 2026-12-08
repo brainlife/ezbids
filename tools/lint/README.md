@@ -24,8 +24,8 @@ only contains formatting options.
 
 By default, the script checks formatting on changed Prettier-supported files
 since `HEAD`, including staged and unstaged edits to tracked files. Test trees
-and lockfiles are excluded. Pass the target branch to include committed changes
-since the merge base.
+(`test/`, `tests/`, and `__tests__/`) and lockfiles are excluded. Pass the target
+branch to include committed changes since the merge base.
 
 ```bash
 LINT_BASE=origin/master bash tools/lint/check.sh

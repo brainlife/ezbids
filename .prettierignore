@@ -1,8 +1,9 @@
 .vscode/settings.json
 node_modules
 ui/node_modules
-test/**
-ui/test/**
+**/test/**
+**/tests/**
+**/__tests__/**
 **/package-lock.json
 **/npm-shrinkwrap.json
 **/*.map
