@@ -1522,37 +1522,36 @@ def organize_dataset(dataset_list):
 
     pseudo_sub = 1
     for index, unique_dic in enumerate(dataset_list):
-        if unique_dic["subject"] == "n/a":
-            if (
-                unique_dic["AcquisitionDateTime"] == "0000-00-00T00:00:00.000000"
-                and unique_dic["PatientID"] == "n/a"
-                and unique_dic["PatientName"] == "n/a"
-            ):
-                # Likely working with anonymized data, so not obvious what subject/session mapping should be
-                if index == 0:
-                    subj = pseudo_sub
-                else:
-                    previous_data = dataset_list[index - 1]
-                    if unique_dic["SeriesNumber"] >= previous_data["SeriesNumber"]:
-                        if (
-                            not unique_dic["SeriesNumber"]
-                            - previous_data["SeriesNumber"]
-                            < 2
-                        ):
-                            # Probably a misalignment, adjust pseudo subject ID
-                            subj = pseudo_sub - 1
-                        else:
-                            subj = pseudo_sub
+        if (
+            unique_dic["subject"] == "n/a"
+            and unique_dic["AcquisitionDateTime"] == "0000-00-00T00:00:00.000000"
+            and unique_dic["PatientID"] == "n/a"
+            and unique_dic["PatientName"] == "n/a"
+        ):
+            # Likely working with anonymized data, so not obvious what subject/session mapping should be
+            if index == 0:
+                subj = pseudo_sub
+            else:
+                previous_data = dataset_list[index - 1]
+                if unique_dic["SeriesNumber"] >= previous_data["SeriesNumber"]:
+                    if (
+                        not unique_dic["SeriesNumber"] - previous_data["SeriesNumber"]
+                        < 2
+                    ):
+                        # Probably a misalignment, adjust pseudo subject ID
+                        subj = pseudo_sub - 1
                     else:
-                        if int(unique_dic["SeriesNumber"]) == 1:
-                            # Likely moving onto data from new subject or session, but going to assuming subject
-                            pseudo_sub += 1
                         subj = pseudo_sub
+                else:
+                    if int(unique_dic["SeriesNumber"]) == 1:
+                        # Likely moving onto data from new subject or session, but going to assuming subject
+                        pseudo_sub += 1
+                    subj = pseudo_sub
 
-                unique_dic["subject"] = (
-                    unique_dic["subject"] + ("0" * (4 - len(str(subj)))) + str(subj)
-                )
-                unique_dic["AcquisitionDateTime"] = unique_dic["subject"][:-4]
+            unique_dic["subject"] = (
+                unique_dic["subject"] + ("0" * (4 - len(str(subj)))) + str(subj)
+            )
+            unique_dic["AcquisitionDateTime"] = unique_dic["subject"][:-4]
 
         dataset_list = sorted(
             dataset_list,
@@ -2496,33 +2495,32 @@ def create_lookup_info():
                                 lookup_dic[datatype][suffix]["conditions"].extend(
                                     ['unique_dic["json_path"].endswith("_blood.json")']
                                 )
-                        elif datatype == "meg":
-                            if suffix == "meg":
-                                lookup_dic[datatype][suffix]["search_terms"].extend(
-                                    [
-                                        "_ds_",
-                                        "_fif_",
-                                        "_sqd_",
-                                        "_con_",
-                                        "_raw_",
-                                        "_ave_",
-                                        "_mrk_",
-                                        "_kdf_",
-                                        "_mhd_",
-                                        "_trg_",
-                                        "_chn_",
-                                        "_dat_",
-                                        "emptyroom",
-                                    ]
-                                )
-                                lookup_dic[datatype][suffix]["conditions"].extend(
-                                    [
-                                        (
-                                            '"MNE-BIDS" in unique_dic["sidecar"]["ConversionSoftware"] '
-                                            'and unique_dic["Modality"] == "MEG"'
-                                        )
-                                    ]
-                                )
+                        elif datatype == "meg" and suffix == "meg":
+                            lookup_dic[datatype][suffix]["search_terms"].extend(
+                                [
+                                    "_ds_",
+                                    "_fif_",
+                                    "_sqd_",
+                                    "_con_",
+                                    "_raw_",
+                                    "_ave_",
+                                    "_mrk_",
+                                    "_kdf_",
+                                    "_mhd_",
+                                    "_trg_",
+                                    "_chn_",
+                                    "_dat_",
+                                    "emptyroom",
+                                ]
+                            )
+                            lookup_dic[datatype][suffix]["conditions"].extend(
+                                [
+                                    (
+                                        '"MNE-BIDS" in unique_dic["sidecar"]["ConversionSoftware"] '
+                                        'and unique_dic["Modality"] == "MEG"'
+                                    )
+                                ]
+                            )
 
     # Add  DWI derivatives (TRACEW, FA, ADC) to lookup dictionary
     lookup_dic["dwi_derivatives"] = {
