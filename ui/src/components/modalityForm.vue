@@ -706,6 +706,8 @@ export default defineComponent({
             return `${item.field} (${item.condition})`;
         },
         initForm() {
+            const removeEntryByFieldValue = (arr: any[], bad_key: string) =>
+                arr.filter((obj: any) => obj.field !== bad_key);
             this.formData = {};
             let type_str = this.ss.type || this.ss._type;
             this.fields = this.getFieldsMetaData(type_str);
@@ -737,10 +739,6 @@ export default defineComponent({
                     'BolusCutOffDelayTime',
                     'BolusCutOffTechnique',
                 ];
-
-                function removeEntryByFieldValue(arr, bad_key) {
-                    return arr.filter((obj) => obj.field !== bad_key);
-                }
 
                 for (let bad_key of bad_keys) {
                     for (let i in this.fields) {
