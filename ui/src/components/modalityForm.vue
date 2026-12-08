@@ -623,7 +623,6 @@ export default defineComponent({
             showDialog: false,
         };
     },
-    mounted() {},
     methods: {
         submitForm() {
             this.$refs.form.validate((valid: any) => {

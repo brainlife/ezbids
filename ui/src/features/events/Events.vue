@@ -352,8 +352,6 @@ export default defineComponent({
         },
     },
 
-    mounted() {},
-
     methods: {
         isValid(cb: (err?: string) => void) {
             let err = undefined;
