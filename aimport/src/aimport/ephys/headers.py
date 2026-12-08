@@ -175,7 +175,9 @@ _MONTHS = (
     "NOV",
     "DEC",
 )
-_DMY = re.compile(r"(?<!\d)(\d{1,2})-(" + "|".join(_MONTHS) + r")-(\d{4})(?!\d)", re.IGNORECASE)
+_DMY = re.compile(
+    r"(?<!\d)(\d{1,2})-(" + "|".join(_MONTHS) + r")-(\d{4})(?!\d)", re.IGNORECASE
+)
 _YMD = re.compile(r"(?<!\d)(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})(?!\d)")
 _US = re.compile(r"(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?!\d)")
 _EDF_ANON = re.compile(
@@ -1143,12 +1145,18 @@ def _nirx(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
         f = input_dir / rel
         if low.endswith(".hdr"):
             for section, key, value in _ini(_read_text(f)):
-                if section.lower() == "generalinfo" and key.lower() in (
-                    "filename",
-                    "date",
-                    "time",
-                    "subject",
-                ) or section.lower() in ("experimentnotes", "paradigm") and key:
+                if (
+                    section.lower() == "generalinfo"
+                    and key.lower()
+                    in (
+                        "filename",
+                        "date",
+                        "time",
+                        "subject",
+                    )
+                    or section.lower() in ("experimentnotes", "paradigm")
+                    and key
+                ):
                     t.text(value.strip('"'))
         elif low.endswith(".inf"):
             for _, key, value in _ini(_read_text(f)):
@@ -1183,7 +1191,8 @@ _SNIRF_DATA_LABELS = frozenset(
     {"onset", "duration", "amplitude", "value", "trial_type"}
 )
 _PROBE_CODE = re.compile(
-    r"[A-Za-z]{1,3}\d{0,4}[a-z]?|[SD]\d+[_-]?[SD]?\d*|nasion|inion|lpa|rpa", re.IGNORECASE
+    r"[A-Za-z]{1,3}\d{0,4}[a-z]?|[SD]\d+[_-]?[SD]?\d*|nasion|inion|lpa|rpa",
+    re.IGNORECASE,
 )
 
 

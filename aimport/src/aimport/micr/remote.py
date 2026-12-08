@@ -67,9 +67,7 @@ class ByteBudgetExceeded(RuntimeError):
     """More bytes were fetched than the counter's budget allows."""
 
 
-_COUNTERS: weakref.WeakValueDictionary[int, ByteCounter] = (
-    weakref.WeakValueDictionary()
-)
+_COUNTERS: weakref.WeakValueDictionary[int, ByteCounter] = weakref.WeakValueDictionary()
 _COUNTER_IDS = itertools.count()
 
 

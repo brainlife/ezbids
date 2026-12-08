@@ -110,7 +110,9 @@ EPHYS_VOCAB = EPHYS_VOCAB + EPHYS_EXTENSIONS
 VOCAB = names.VOCAB + EPHYS_VOCAB
 
 DATATYPES = ("eeg", "meg", "ieeg", "nirs", "emg")
-FIF_DERIVED = re.compile(r"-(ave|cov|epo|fwd|inv|trans|sol|proj)\.fif(\.gz)?$", re.IGNORECASE)
+FIF_DERIVED = re.compile(
+    r"-(ave|cov|epo|fwd|inv|trans|sol|proj)\.fif(\.gz)?$", re.IGNORECASE
+)
 FIF_SPLIT = re.compile(r"^(?P<base>.+)-(?P<n>\d+)(?P<ext>\.fif(\.gz)?)$", re.IGNORECASE)
 BIDS_SPLIT = re.compile(r"_split-(\d+)(?=_[A-Za-z0-9]+\.fif(\.gz)?$)", re.IGNORECASE)
 MAX_SIDECAR = 1 << 20

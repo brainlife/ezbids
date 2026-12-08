@@ -2621,7 +2621,13 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                             unique_dic["datatype"] = "fmap"
                         elif bad_suffix == "beh":
                             unique_dic["datatype"] = "beh"
-                        elif bad_suffix == "epi" or bad_suffix == "magnitude" or bad_suffix == "magnitude1" or bad_suffix == "magnitude2" or bad_suffix == "phasediff":
+                        elif (
+                            bad_suffix == "epi"
+                            or bad_suffix == "magnitude"
+                            or bad_suffix == "magnitude1"
+                            or bad_suffix == "magnitude2"
+                            or bad_suffix == "phasediff"
+                        ):
                             unique_dic["datatype"] = "fmap"
                         elif bad_suffix == "PC" or bad_suffix == "DF":
                             unique_dic["datatype"] = "micr"
