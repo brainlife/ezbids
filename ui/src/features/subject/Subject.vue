@@ -169,6 +169,8 @@ export default defineComponent({
                         s.subject = firstInfo.PatientName.replace(/[^0-9a-zA-Z]/g, '');
                     });
                     break;
+                default:
+                    break;
             }
 
             this.validateAll();

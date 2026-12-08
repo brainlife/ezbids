@@ -376,6 +376,8 @@ export default defineComponent({
                         case 'object':
                             createEventsTSV(this.ezbids, this.ezbids.events);
                             break;
+                        default:
+                            break;
                     }
 
                     const scrollEl = this.$refs.mainScroll as HTMLElement | undefined;

@@ -159,6 +159,8 @@ export default defineComponent({
                     return 'success';
                 case 'failed':
                     return 'exception';
+                default:
+                    break;
             }
             return undefined;
         },
