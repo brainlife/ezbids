@@ -1541,8 +1541,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             );
             if (section_id_object !== undefined) {
                 section_id = section_id_object.analysisResults.section_id;
-            } else {
-                section_id = section_id;
             }
 
             // ModifiedSeriesNumber
@@ -1557,8 +1555,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             );
             if (ModifiedSeriesNumberObj !== undefined) {
                 ModifiedSeriesNumber = ModifiedSeriesNumberObj.ModifiedSeriesNumber;
-            } else {
-                ModifiedSeriesNumber = ModifiedSeriesNumber;
             }
         } else {
             // series_id
@@ -1570,8 +1566,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             );
             if (section_id_obj !== undefined) {
                 section_id = section_id_obj.analysisResults.section_id;
-            } else {
-                section_id = section_id;
             }
 
             // ModifiedSeriesNumber
@@ -1585,8 +1579,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             );
             if (ModifiedSeriesNumberObj !== undefined) {
                 ModifiedSeriesNumber = ModifiedSeriesNumberObj.ModifiedSeriesNumber;
-            } else {
-                ModifiedSeriesNumber = ModifiedSeriesNumber;
             }
         }
         object.analysisResults.section_id = section_id;
