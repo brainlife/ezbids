@@ -11,20 +11,6 @@ import config = require('./config');
 
 //import sendSeekable = require('send-seekable');
 
-// setup swagger
-import swaggerUi = require('swagger-ui-express');
-import swaggerJsdoc = require('swagger-jsdoc');
-
-const options = {
-    definition: {
-        openapi: '3.0.0',
-        info: {
-            title: 'EZBIDS API',
-            version: '1.0.0',
-        },
-    },
-    apis: ['./controllers.js'], // files containing annotations as above
-};
 // const swaggerSpec = swaggerJsdoc(options);
 //init express
 const app: express.Application = express();
@@ -75,7 +61,7 @@ models.connect((err) => {
     if (err) throw err;
     var port = parseInt(process.env.PORT || config.express.port || '8082');
     var host = process.env.HOST || config.express.host || 'localhost';
-    var server = app.listen(port, host, function () {
+    app.listen(port, host, function () {
         console.log('ezbids api service running on %s:%d in %s mode', host, port, app.settings.env);
     });
 });

@@ -1,4 +1,3 @@
-import e from 'cors';
 // import * as fs from 'fs';
 
 import {
@@ -10,12 +9,6 @@ import {
     IBIDSEvent,
     MetadataFields,
 } from './store/store.types';
-
-import aslYaml from '../src/assets/schema/rules/sidecars/asl.yaml';
-import petYaml from '../src/assets/schema/rules/sidecars/pet.yaml';
-
-import metadata_types from '../src/assets/schema/rules/sidecars/metadata_types.yaml';
-import { faNewspaper } from '@fortawesome/free-solid-svg-icons';
 
 //deepEqual and isPrimitive functions come from https://stackoverflow.com/a/45683145
 export function deepEqual(obj1: any, obj2: any) {
@@ -1058,7 +1051,6 @@ function parseEprimeEvents(fileData: any) {
 
     //parse each line
     const trials: any[] = [];
-    let headers = null;
     let block: any = {};
     const timing_info = [];
     lines.forEach((line: string) => {
@@ -1067,7 +1059,6 @@ function parseEprimeEvents(fileData: any) {
                 block = {};
                 break;
             case '*** Header End ***':
-                headers = block;
                 break;
             case '*** LogFrame Start ***':
                 block = {};
@@ -1197,8 +1188,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
                 .map((e) => e._entities.run)
         )
     );
-    const numEventFiles = files.length;
-
     // // Try to determine inheritance level (dataset, subject, session, or individual runs)
     // const occurrences = {
     //     'Dataset': 1,

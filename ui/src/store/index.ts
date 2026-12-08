@@ -520,7 +520,6 @@ const store = createStore({
         getBIDSEntities: (state) => (type: string) => {
             if (!type) return {};
             const modality = type.split('/')[0];
-            const suffix = type.split('/')[1];
             let datatype = state.bidsSchema.datatypes[modality];
             if (!datatype) return {};
 

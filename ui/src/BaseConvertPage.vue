@@ -134,7 +134,6 @@ import { setSectionIDs, funcQA, fmapQA, dwiQA, petQA, setRun, setVolumeThreshold
 
 import niivue from '@/components/niivue.vue';
 import { IObject } from '@/store/store.types';
-import DisplayMode from '@/components/DisplayMode.vue';
 import BrandLockup from '@/components/brand/BrandLockup.vue';
 export default defineComponent({
     components: {

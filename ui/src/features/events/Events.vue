@@ -320,24 +320,9 @@ import { IObject } from '@/store/store.types';
 
 import { createEventObjects, mapEventColumns } from '@/libUnsafe';
 
-interface Section {
-    [key: string]: IObject[];
-}
-
 interface IPathAndData {
     path: string;
     data: string;
-}
-
-interface TrialType {
-    longName: string;
-    desc: string;
-    levels: [{ [key: string]: string }];
-}
-
-interface Column {
-    key: string;
-    unit: string | null; //sec, millisecond, etc..
 }
 
 export default defineComponent({

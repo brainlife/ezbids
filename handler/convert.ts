@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 const fs = require('fs');
-const path = require('path');
 const mkdirp = require('mkdirp');
 const async = require('async');
 const bidsEntitiesOrdered = require('../ui/src/assets/schema/rules/entities.json');

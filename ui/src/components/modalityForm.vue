@@ -597,12 +597,10 @@ import anatYaml from '../../src/assets/schema/rules/sidecars/anat.yaml';
 import funcYaml from '../../src/assets/schema/rules/sidecars/func.yaml';
 import fmapYaml from '../../src/assets/schema/rules/sidecars/fmap.yaml';
 import dwiYaml from '../../src/assets/schema/rules/sidecars/dwi.yaml';
-import aslYaml from '../../src/assets/schema/rules/sidecars/asl.yaml';
-import petYaml from '../../src/assets/schema/rules/sidecars/pet.yaml';
 import megYaml from '../../src/assets/schema/rules/sidecars/meg.yaml';
 import metadataInfo from '../../src/assets/schema/rules/sidecars/metadata.yaml';
 
-import { ElMessageBox, ElMessage, useFocus } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
 import { defineComponent } from 'vue';
 
 export default defineComponent({

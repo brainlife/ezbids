@@ -380,7 +380,6 @@ import { defineComponent } from 'vue';
 
 import showfile from '@/components/showfile.vue';
 import datatype from '@/components/datatype.vue';
-import ModalityForm from '@/components/modalityForm.vue';
 
 import { prettyBytes } from '@/filters';
 
