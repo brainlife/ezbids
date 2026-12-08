@@ -1,3 +1,5 @@
+/* global uPlot */
+
 // The aimport trace viewer (/viewer/traces/<entry>): windows of the written recording from /qa/traces on this
 // origin only, drawn with uPlot. Pan and zoom ask for a new window. The bad-channel panel reads the written
 // channels.tsv (/qa/channels) and saves marks to it (POST, same origin). Text from the data (channel names,
