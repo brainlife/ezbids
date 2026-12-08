@@ -31,9 +31,9 @@ existing upload path together on the user's machine.
 - The agent proposes the whole mapping; a person approves it before any output is
   produced or uploaded. Approval can be one step for a whole dataset.
 - Validation before upload against:
-  - BIDS specification **v1.11.2** (commit `fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b`),
-  - the BIDS validator release matching that schema,
-  - the brainlife.io datatype validator of every datatype being uploaded.
+    - BIDS specification **v1.11.2** (commit `fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b`),
+    - the BIDS validator release matching that schema,
+    - the brainlife.io datatype validator of every datatype being uploaded.
 
 ## Phases
 
@@ -251,7 +251,6 @@ microscopy/OME-Zarr/PS-OCT, electrophysiology, the rest) and in every repo (`ezb
 `cli`, `brainlife-lite`), is recorded in `aimport/tests/DATASETS.md`: source, pinned
 commit or version, contents, planted identifiers, which tests use it, and why it was
 added or dropped.
-
 
 - A synthetic DICOM set with planted identifiers in tags, in SeriesDescription and in
   folder names. Assert none appear in any LLM request, any output file, or anything

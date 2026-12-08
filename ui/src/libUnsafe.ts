@@ -1,7 +1,15 @@
 import e from 'cors';
 // import * as fs from 'fs';
 
-import { Series, IObject, OrganizedSession, OrganizedSubject, IEZBIDS, IBIDSEvent, MetadataFields } from './store/store.types';
+import {
+    Series,
+    IObject,
+    OrganizedSession,
+    OrganizedSubject,
+    IEZBIDS,
+    IBIDSEvent,
+    MetadataFields,
+} from './store/store.types';
 
 import aslYaml from '../src/assets/schema/rules/sidecars/asl.yaml';
 import petYaml from '../src/assets/schema/rules/sidecars/pet.yaml';
@@ -235,7 +243,7 @@ export function fmapQA($root: IEZBIDS) {
                 let fmapPepolar = section.filter((o) => o._type === 'fmap/epi');
 
                 fmapPepolar.forEach((fmap) => {
-                    let sidecar_idx = fmap.items.findIndex(obj => obj.path.endsWith('json'));
+                    let sidecar_idx = fmap.items.findIndex((obj) => obj.path.endsWith('json'));
                     let sidecar = JSON.parse(fmap.items[sidecar_idx].sidecar_json);
                     if (!sidecar.hasOwnProperty('PhaseEncodingDirection')) {
                         let axis = '';
@@ -2080,12 +2088,13 @@ export function metadataAlerts(
 
 export function updateErrorMessages($root: IEZBIDS) {
     $root.objects.forEach((o: IObject) => {
-        const err_str = "Acquisition cannot be resolved. Please determine whether or not this acquisition should be converted to BIDS."
-        if (o._type !== "exclude" && o.analysisResults.errors.includes(err_str)) {
+        const err_str =
+            'Acquisition cannot be resolved. Please determine whether or not this acquisition should be converted to BIDS.';
+        if (o._type !== 'exclude' && o.analysisResults.errors.includes(err_str)) {
             const err_index = o.analysisResults.errors.indexOf(err_str);
             o.analysisResults.errors.splice(err_index, 1);
         }
-    })
+    });
 }
 
 // //TODO: Need to work on this more

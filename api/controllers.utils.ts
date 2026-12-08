@@ -32,7 +32,8 @@ export const validateUserCanAccessSession = (onlyOwnerCanAccess: boolean) => {
             return res.status(HTTP_STATUS.BAD_REQUEST).json({ err: 'No userId found' });
         }
 
-        return sessionStore.findById(sessionId)
+        return sessionStore
+            .findById(sessionId)
             .then((session) => {
                 if (!session)
                     return res
@@ -41,7 +42,9 @@ export const validateUserCanAccessSession = (onlyOwnerCanAccess: boolean) => {
 
                 if (config.authentication) {
                     const isOwner = userId === (session.ownerId ?? null);
-                    const isInAllowedUserList = (session.allowedUsers ?? []).some((allowedUser) => allowedUser === userId);
+                    const isInAllowedUserList = (session.allowedUsers ?? []).some(
+                        (allowedUser) => allowedUser === userId
+                    );
 
                     if (onlyOwnerCanAccess && !isOwner) {
                         return res.status(HTTP_STATUS.UNAUTHORIZED).json({ err: 'unauthorized' });

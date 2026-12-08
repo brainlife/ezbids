@@ -9,571 +9,578 @@
         :append-to-body="true"
     >
         <div class="modality-form-dialog__scroll">
-        <el-form ref="form" :model="formData" label-position="top" label-width="500px" :inline="true" :rules="rules">
-            <el-row>
-                <el-col :span="8" class="grid-content required-bg">
-                    <!-- // make the label recommended below and show example for boolean types, also try to enforce the types in the form -->
-                    <!-- shadow-->
-                    <div class="centered-content">
-                        <h3>Required</h3>
-                    </div>
-                    <el-form-item
-                        v-for="(item, index) in fields.required"
-                        :key="'required' + index"
-                        class="editModalityInputItem"
-                        :label="`${item.details.display_name} ${item.details.type}`"
-                        :prop="item.field"
-                    >
-                        <template #label>
-                            <span>
-                                {{ item.details.display_name }}
-                                <el-tooltip placement="top">
-                                    <template #content> {{ item.details.description }}</template>
-                                    <!-- show question mark button-->
-                                    <font-awesome-icon :icon="['fas', 'info-circle']" />
-                                </el-tooltip>
-                            </span>
-                        </template>
-
-                        <el-input
-                            v-if="inputType(item) == 'input'"
-                            v-model="formData[item.field]"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            class="input-fullwidth"
-                            @input="$refs.form.validate()"
-                        ></el-input>
-
-                        <el-select
-                            v-if="inputType(item) == 'select-enum'"
-                            v-model="formData[item.field]"
-                            @change="$refs.form.validate()"
-                        >
-                            <el-option
-                                v-for="option in parseOptionsEnum(item?.details?.enum)"
-                                :key="option.value"
-                                :label="option.label"
-                                :value="option.value"
-                            />
-                        </el-select>
-
-                        <el-input
-                            v-if="inputType(item) == 'input-number'"
-                            v-model="formData[item.field]"
-                            type="text"
-                            inputmode="decimal"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            class="input-fullwidth"
-                            @input="$refs.form.validate()"
-                        ></el-input>
-
-                        <el-select
-                            v-if="inputType(item) == 'select-boolean'"
-                            v-model="formData[item.field]"
-                            class="m-2"
-                            placeholder="Select"
-                            size="large"
-                            @change="$refs.form.validate()"
-                        >
-                            <el-option
-                                v-for="item in optionsBoolean"
-                                :key="item.value"
-                                :label="item.label"
-                                :value="item.value"
-                            />
-                        </el-select>
-
-                        <!-- if inputType == select-type then show the options in the select box and change the type of the input box to select and add the place holder and add the validation rules -->
-                        <div v-if="inputType(item) == 'select-type'">
-                            <el-row :gutter="5">
-                                <el-col :span="16">
-                                    <el-input
-                                        v-if="
-                                            formatType(item.details.type) == 'string' ||
-                                            formatType(item.details.type) == 'object' ||
-                                            formatType(item.details.type) == 'array'
-                                        "
-                                        v-model="formData[item.field]"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(item.details.type)"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
-
-                                    <el-input
-                                        v-if="formatType(item.details.type) == 'number'"
-                                        v-model="formData[item.field]"
-                                        type="text"
-                                        inputmode="decimal"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
-
-                                    <el-input
-                                        v-if="formatType(item.details.type) == 'integer'"
-                                        v-model="formData[item.field]"
-                                        type="text"
-                                        inputmode="numeric"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
-                                </el-col>
-                                <el-col :span="8">
-                                    <el-select
-                                        v-model="item.details.type"
-                                        class="m-2"
-                                        placeholder="Select Type"
-                                        size="small"
-                                        @change="updateDetailsType(item, $event)"
-                                    >
-                                        <el-option
-                                            v-for="typeOption in item.details.anyOf"
-                                            :key="typeOption.value"
-                                            :label="
-                                                typeOption.format
-                                                    ? `${typeOption.type} (${typeOption.format})`
-                                                    : typeOption.type
-                                            "
-                                            :value="
-                                                typeOption.format
-                                                    ? `${typeOption.type} (${typeOption.format})`
-                                                    : typeOption.type
-                                            "
-                                        />
-                                    </el-select>
-                                </el-col>
-                            </el-row>
+            <el-form
+                ref="form"
+                :model="formData"
+                label-position="top"
+                label-width="500px"
+                :inline="true"
+                :rules="rules"
+            >
+                <el-row>
+                    <el-col :span="8" class="grid-content required-bg">
+                        <!-- // make the label recommended below and show example for boolean types, also try to enforce the types in the form -->
+                        <!-- shadow-->
+                        <div class="centered-content">
+                            <h3>Required</h3>
                         </div>
-                    </el-form-item>
-                </el-col>
-
-                <el-col :span="8" class="grid-content recommended-bg">
-                    <div class="centered-content">
-                        <h3>Recommended</h3>
-                    </div>
-                    <el-form-item
-                        v-for="(item, index) in fields.recommended"
-                        :key="'recommended' + index"
-                        class="editModalityInputItem"
-                        :label="`${item.details.display_name}`"
-                        :prop="item.field"
-                    >
-                        <template #label>
-                            <span>
-                                {{ item.details.display_name }}
-                                <el-tooltip placement="top">
-                                    <template #content> {{ item.details.description }}</template>
-                                    <!-- show question mark button-->
-                                    <font-awesome-icon :icon="['fas', 'info-circle']" />
-                                </el-tooltip>
-                            </span>
-                        </template>
-
-                        <el-input
-                            v-if="inputType(item) == 'input'"
-                            v-model="formData[item.field]"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            class="input-fullwidth"
-                            @input="$refs.form.validate()"
-                        ></el-input>
-
-                        <el-select
-                            v-if="inputType(item) == 'select-enum'"
-                            v-model="formData[item.field]"
-                            @change="$refs.form.validate()"
+                        <el-form-item
+                            v-for="(item, index) in fields.required"
+                            :key="'required' + index"
+                            class="editModalityInputItem"
+                            :label="`${item.details.display_name} ${item.details.type}`"
+                            :prop="item.field"
                         >
-                            <el-option
-                                v-for="option in parseOptionsEnum(item?.details?.enum)"
-                                :key="option.value"
-                                :label="option.label"
-                                :value="option.value"
-                            />
-                        </el-select>
+                            <template #label>
+                                <span>
+                                    {{ item.details.display_name }}
+                                    <el-tooltip placement="top">
+                                        <template #content> {{ item.details.description }}</template>
+                                        <!-- show question mark button-->
+                                        <font-awesome-icon :icon="['fas', 'info-circle']" />
+                                    </el-tooltip>
+                                </span>
+                            </template>
 
-                        <el-input
-                            v-if="inputType(item) == 'input-number'"
-                            v-model="formData[item.field]"
-                            type="text"
-                            inputmode="decimal"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            class="input-fullwidth"
-                            @input="$refs.form.validate()"
-                        ></el-input>
+                            <el-input
+                                v-if="inputType(item) == 'input'"
+                                v-model="formData[item.field]"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                class="input-fullwidth"
+                                @input="$refs.form.validate()"
+                            ></el-input>
 
-                        <el-input
-                            v-if="inputType(item) == 'input-integer'"
-                            v-model="formData[item.field]"
-                            type="text"
-                            inputmode="numeric"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            class="input-fullwidth"
-                            @input="$refs.form.validate()"
-                        ></el-input>
+                            <el-select
+                                v-if="inputType(item) == 'select-enum'"
+                                v-model="formData[item.field]"
+                                @change="$refs.form.validate()"
+                            >
+                                <el-option
+                                    v-for="option in parseOptionsEnum(item?.details?.enum)"
+                                    :key="option.value"
+                                    :label="option.label"
+                                    :value="option.value"
+                                />
+                            </el-select>
 
-                        <el-select
-                            v-if="inputType(item) == 'select-boolean'"
-                            v-model="formData[item.field]"
-                            class="m-2"
-                            placeholder="Select"
-                            size="large"
-                            @change="$refs.form.validate()"
-                        >
-                            <el-option
-                                v-for="item in optionsBoolean"
-                                :key="item.value"
-                                :label="item.label"
-                                :value="item.value"
-                            />
-                        </el-select>
+                            <el-input
+                                v-if="inputType(item) == 'input-number'"
+                                v-model="formData[item.field]"
+                                type="text"
+                                inputmode="decimal"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                class="input-fullwidth"
+                                @input="$refs.form.validate()"
+                            ></el-input>
 
-                        <div v-if="inputType(item) == 'select-type'">
-                            <el-row :gutter="5">
-                                <el-col :span="16">
-                                    <el-input
-                                        v-if="
-                                            formatType(item.details.type) == 'string' ||
-                                            formatType(item.details.type) == 'object' ||
-                                            formatType(item.details.type) == 'array'
-                                        "
-                                        v-model="formData[item.field]"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(item.details.type)"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
+                            <el-select
+                                v-if="inputType(item) == 'select-boolean'"
+                                v-model="formData[item.field]"
+                                class="m-2"
+                                placeholder="Select"
+                                size="large"
+                                @change="$refs.form.validate()"
+                            >
+                                <el-option
+                                    v-for="item in optionsBoolean"
+                                    :key="item.value"
+                                    :label="item.label"
+                                    :value="item.value"
+                                />
+                            </el-select>
 
-                                    <el-input
-                                        v-if="formatType(item.details.type) == 'number'"
-                                        v-model="formData[item.field]"
-                                        type="text"
-                                        inputmode="decimal"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
-
-                                    <el-input
-                                        v-if="formatType(item.details.type) == 'integer'"
-                                        v-model="formData[item.field]"
-                                        type="text"
-                                        inputmode="numeric"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
-                                </el-col>
-                                <el-col :span="8">
-                                    <el-select
-                                        v-model="item.details.type"
-                                        class="m-2"
-                                        placeholder="Select Type"
-                                        size="small"
-                                        @change="updateDetailsType(item, $event)"
-                                    >
-                                        <el-option
-                                            v-for="typeOption in item.details.anyOf"
-                                            :key="typeOption.value"
-                                            :label="
-                                                typeOption.format
-                                                    ? `${typeOption.type} (${typeOption.format})`
-                                                    : typeOption.type
+                            <!-- if inputType == select-type then show the options in the select box and change the type of the input box to select and add the place holder and add the validation rules -->
+                            <div v-if="inputType(item) == 'select-type'">
+                                <el-row :gutter="5">
+                                    <el-col :span="16">
+                                        <el-input
+                                            v-if="
+                                                formatType(item.details.type) == 'string' ||
+                                                formatType(item.details.type) == 'object' ||
+                                                formatType(item.details.type) == 'array'
                                             "
-                                            :value="
-                                                typeOption.format
-                                                    ? `${typeOption.type} (${typeOption.format})`
-                                                    : typeOption.type
-                                            "
-                                        />
-                                    </el-select>
-                                </el-col>
-                            </el-row>
+                                            v-model="formData[item.field]"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(item.details.type)"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+
+                                        <el-input
+                                            v-if="formatType(item.details.type) == 'number'"
+                                            v-model="formData[item.field]"
+                                            type="text"
+                                            inputmode="decimal"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+
+                                        <el-input
+                                            v-if="formatType(item.details.type) == 'integer'"
+                                            v-model="formData[item.field]"
+                                            type="text"
+                                            inputmode="numeric"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+                                    </el-col>
+                                    <el-col :span="8">
+                                        <el-select
+                                            v-model="item.details.type"
+                                            class="m-2"
+                                            placeholder="Select Type"
+                                            size="small"
+                                            @change="updateDetailsType(item, $event)"
+                                        >
+                                            <el-option
+                                                v-for="typeOption in item.details.anyOf"
+                                                :key="typeOption.value"
+                                                :label="
+                                                    typeOption.format
+                                                        ? `${typeOption.type} (${typeOption.format})`
+                                                        : typeOption.type
+                                                "
+                                                :value="
+                                                    typeOption.format
+                                                        ? `${typeOption.type} (${typeOption.format})`
+                                                        : typeOption.type
+                                                "
+                                            />
+                                        </el-select>
+                                    </el-col>
+                                </el-row>
+                            </div>
+                        </el-form-item>
+                    </el-col>
+
+                    <el-col :span="8" class="grid-content recommended-bg">
+                        <div class="centered-content">
+                            <h3>Recommended</h3>
                         </div>
-                    </el-form-item>
-                </el-col>
-
-                <el-col :span="8" class="grid-content optional-bg">
-                    <div class="centered-content">
-                        <h3>Optional</h3>
-                    </div>
-                    <el-form-item
-                        v-for="(item, index) in fields.optional"
-                        :key="'optional' + index"
-                        class="editModalityInputItem"
-                        :label="`${item.details.display_name}`"
-                        :prop="item.field"
-                    >
-                        <template #label>
-                            <span>
-                                {{ item.details.display_name }}
-                                <el-tooltip placement="top">
-                                    <template #content> {{ item.details.description }}</template>
-                                    <!-- show question mark button-->
-                                    <font-awesome-icon :icon="['fas', 'info-circle']" />
-                                </el-tooltip>
-                            </span>
-                        </template>
-
-                        <el-input
-                            v-if="inputType(item) == 'input'"
-                            v-model="formData[item.field]"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            @input="$refs.form.validate()"
-                        ></el-input>
-
-                        <el-select
-                            v-if="inputType(item) == 'select-enum'"
-                            v-model="formData[item.field]"
-                            @change="$refs.form.validate()"
+                        <el-form-item
+                            v-for="(item, index) in fields.recommended"
+                            :key="'recommended' + index"
+                            class="editModalityInputItem"
+                            :label="`${item.details.display_name}`"
+                            :prop="item.field"
                         >
-                            <el-option
-                                v-for="option in parseOptionsEnum(item?.details?.enum)"
-                                :key="option.value"
-                                :label="option.label"
-                                :value="option.value"
-                            />
-                        </el-select>
+                            <template #label>
+                                <span>
+                                    {{ item.details.display_name }}
+                                    <el-tooltip placement="top">
+                                        <template #content> {{ item.details.description }}</template>
+                                        <!-- show question mark button-->
+                                        <font-awesome-icon :icon="['fas', 'info-circle']" />
+                                    </el-tooltip>
+                                </span>
+                            </template>
 
-                        <el-input
-                            v-if="inputType(item) == 'input-number'"
-                            v-model="formData[item.field]"
-                            type="text"
-                            inputmode="decimal"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            @input="$refs.form.validate()"
-                        ></el-input>
+                            <el-input
+                                v-if="inputType(item) == 'input'"
+                                v-model="formData[item.field]"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                class="input-fullwidth"
+                                @input="$refs.form.validate()"
+                            ></el-input>
 
-                        <el-input
-                            v-if="inputType(item) == 'input-integer'"
-                            v-model="formData[item.field]"
-                            type="text"
-                            inputmode="numeric"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            @input="$refs.form.validate()"
-                        ></el-input>
+                            <el-select
+                                v-if="inputType(item) == 'select-enum'"
+                                v-model="formData[item.field]"
+                                @change="$refs.form.validate()"
+                            >
+                                <el-option
+                                    v-for="option in parseOptionsEnum(item?.details?.enum)"
+                                    :key="option.value"
+                                    :label="option.label"
+                                    :value="option.value"
+                                />
+                            </el-select>
 
-                        <el-select
-                            v-if="inputType(item) == 'select-boolean'"
-                            v-model="formData[item.field]"
-                            class="m-2"
-                            placeholder="Select"
-                            size="large"
-                            @change="$refs.form.validate()"
-                        >
-                            <el-option
-                                v-for="item in optionsBoolean"
-                                :key="item.value"
-                                :label="item.label"
-                                :value="item.value"
-                            />
-                        </el-select>
+                            <el-input
+                                v-if="inputType(item) == 'input-number'"
+                                v-model="formData[item.field]"
+                                type="text"
+                                inputmode="decimal"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                class="input-fullwidth"
+                                @input="$refs.form.validate()"
+                            ></el-input>
 
-                        <div v-if="inputType(item) == 'select-type'">
-                            <el-row :gutter="5">
-                                <el-col :span="16">
-                                    <el-input
-                                        v-if="
-                                            formatType(item.details.type) == 'string' ||
-                                            formatType(item.details.type) == 'object' ||
-                                            formatType(item.details.type) == 'array'
-                                        "
-                                        v-model="formData[item.field]"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
+                            <el-input
+                                v-if="inputType(item) == 'input-integer'"
+                                v-model="formData[item.field]"
+                                type="text"
+                                inputmode="numeric"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                class="input-fullwidth"
+                                @input="$refs.form.validate()"
+                            ></el-input>
 
-                                    <el-input
-                                        v-if="formatType(item.details.type) == 'number'"
-                                        v-model="formData[item.field]"
-                                        type="text"
-                                        inputmode="decimal"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
+                            <el-select
+                                v-if="inputType(item) == 'select-boolean'"
+                                v-model="formData[item.field]"
+                                class="m-2"
+                                placeholder="Select"
+                                size="large"
+                                @change="$refs.form.validate()"
+                            >
+                                <el-option
+                                    v-for="item in optionsBoolean"
+                                    :key="item.value"
+                                    :label="item.label"
+                                    :value="item.value"
+                                />
+                            </el-select>
 
-                                    <el-input
-                                        v-if="formatType(item.details.type) == 'integer'"
-                                        v-model="formData[item.field]"
-                                        type="text"
-                                        inputmode="numeric"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
-                                </el-col>
-                                <el-col :span="8">
-                                    <el-select
-                                        v-model="item.details.type"
-                                        class="m-2"
-                                        placeholder="Select Type"
-                                        size="small"
-                                        @change="updateDetailsType(item, $event)"
-                                    >
-                                        <el-option
-                                            v-for="typeOption in item.details.anyOf"
-                                            :key="typeOption.value"
-                                            :label="
-                                                typeOption.format
-                                                    ? `${typeOption.type} (${typeOption.format})`
-                                                    : typeOption.type
+                            <div v-if="inputType(item) == 'select-type'">
+                                <el-row :gutter="5">
+                                    <el-col :span="16">
+                                        <el-input
+                                            v-if="
+                                                formatType(item.details.type) == 'string' ||
+                                                formatType(item.details.type) == 'object' ||
+                                                formatType(item.details.type) == 'array'
                                             "
-                                            :value="
-                                                typeOption.format
-                                                    ? `${typeOption.type} (${typeOption.format})`
-                                                    : typeOption.type
-                                            "
-                                        />
-                                    </el-select>
-                                </el-col>
-                            </el-row>
+                                            v-model="formData[item.field]"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(item.details.type)"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+
+                                        <el-input
+                                            v-if="formatType(item.details.type) == 'number'"
+                                            v-model="formData[item.field]"
+                                            type="text"
+                                            inputmode="decimal"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+
+                                        <el-input
+                                            v-if="formatType(item.details.type) == 'integer'"
+                                            v-model="formData[item.field]"
+                                            type="text"
+                                            inputmode="numeric"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+                                    </el-col>
+                                    <el-col :span="8">
+                                        <el-select
+                                            v-model="item.details.type"
+                                            class="m-2"
+                                            placeholder="Select Type"
+                                            size="small"
+                                            @change="updateDetailsType(item, $event)"
+                                        >
+                                            <el-option
+                                                v-for="typeOption in item.details.anyOf"
+                                                :key="typeOption.value"
+                                                :label="
+                                                    typeOption.format
+                                                        ? `${typeOption.type} (${typeOption.format})`
+                                                        : typeOption.type
+                                                "
+                                                :value="
+                                                    typeOption.format
+                                                        ? `${typeOption.type} (${typeOption.format})`
+                                                        : typeOption.type
+                                                "
+                                            />
+                                        </el-select>
+                                    </el-col>
+                                </el-row>
+                            </div>
+                        </el-form-item>
+                    </el-col>
+
+                    <el-col :span="8" class="grid-content optional-bg">
+                        <div class="centered-content">
+                            <h3>Optional</h3>
                         </div>
-                    </el-form-item>
-
-                    <el-form-item
-                        v-for="(item, index) in fields.conditional"
-                        :key="'conditional' + index"
-                        class="editModalityInputItem"
-                        :label="`${item.details.display_name}`"
-                        :prop="item.field"
-                    >
-                        <template #label>
-                            <span>
-                                {{ item.details.display_name }}
-                                <el-tooltip placement="top">
-                                    <template #content> {{ item.details.description }}</template>
-                                    <!-- show question mark button-->
-                                    <font-awesome-icon :icon="['fas', 'info-circle']" />
-                                </el-tooltip>
-                            </span>
-                        </template>
-                        <el-input
-                            v-if="inputType(item) == 'input'"
-                            v-model="formData[item.field]"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            @change="$refs.form.validate()"
-                        ></el-input>
-
-                        <el-select
-                            v-if="inputType(item) == 'select-enum'"
-                            v-model="formData[item.field]"
-                            @change="$refs.form.validate()"
+                        <el-form-item
+                            v-for="(item, index) in fields.optional"
+                            :key="'optional' + index"
+                            class="editModalityInputItem"
+                            :label="`${item.details.display_name}`"
+                            :prop="item.field"
                         >
-                            <el-option
-                                v-for="option in parseOptionsEnum(item?.details?.enum)"
-                                :key="option.value"
-                                :label="option.label"
-                                :value="option.value"
-                            />
-                        </el-select>
+                            <template #label>
+                                <span>
+                                    {{ item.details.display_name }}
+                                    <el-tooltip placement="top">
+                                        <template #content> {{ item.details.description }}</template>
+                                        <!-- show question mark button-->
+                                        <font-awesome-icon :icon="['fas', 'info-circle']" />
+                                    </el-tooltip>
+                                </span>
+                            </template>
 
-                        <el-input
-                            v-if="inputType(item) == 'input-number'"
-                            v-model="formData[item.field]"
-                            type="text"
-                            inputmode="decimal"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            @input="$refs.form.validate()"
-                        ></el-input>
+                            <el-input
+                                v-if="inputType(item) == 'input'"
+                                v-model="formData[item.field]"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                @input="$refs.form.validate()"
+                            ></el-input>
 
-                        <el-input
-                            v-if="inputType(item) == 'input-integer'"
-                            v-model="formData[item.field]"
-                            type="text"
-                            inputmode="numeric"
-                            :name="item.field"
-                            :placeholder="getPlaceholderByType(item.details.type)"
-                            @input="$refs.form.validate()"
-                        ></el-input>
+                            <el-select
+                                v-if="inputType(item) == 'select-enum'"
+                                v-model="formData[item.field]"
+                                @change="$refs.form.validate()"
+                            >
+                                <el-option
+                                    v-for="option in parseOptionsEnum(item?.details?.enum)"
+                                    :key="option.value"
+                                    :label="option.label"
+                                    :value="option.value"
+                                />
+                            </el-select>
 
-                        <el-select
-                            v-if="inputType(item) == 'select-boolean'"
-                            v-model="formData[item.field]"
-                            class="m-2"
-                            placeholder="Select"
-                            size="large"
-                            @change="$refs.form.validate()"
+                            <el-input
+                                v-if="inputType(item) == 'input-number'"
+                                v-model="formData[item.field]"
+                                type="text"
+                                inputmode="decimal"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                @input="$refs.form.validate()"
+                            ></el-input>
+
+                            <el-input
+                                v-if="inputType(item) == 'input-integer'"
+                                v-model="formData[item.field]"
+                                type="text"
+                                inputmode="numeric"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                @input="$refs.form.validate()"
+                            ></el-input>
+
+                            <el-select
+                                v-if="inputType(item) == 'select-boolean'"
+                                v-model="formData[item.field]"
+                                class="m-2"
+                                placeholder="Select"
+                                size="large"
+                                @change="$refs.form.validate()"
+                            >
+                                <el-option
+                                    v-for="item in optionsBoolean"
+                                    :key="item.value"
+                                    :label="item.label"
+                                    :value="item.value"
+                                />
+                            </el-select>
+
+                            <div v-if="inputType(item) == 'select-type'">
+                                <el-row :gutter="5">
+                                    <el-col :span="16">
+                                        <el-input
+                                            v-if="
+                                                formatType(item.details.type) == 'string' ||
+                                                formatType(item.details.type) == 'object' ||
+                                                formatType(item.details.type) == 'array'
+                                            "
+                                            v-model="formData[item.field]"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+
+                                        <el-input
+                                            v-if="formatType(item.details.type) == 'number'"
+                                            v-model="formData[item.field]"
+                                            type="text"
+                                            inputmode="decimal"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+
+                                        <el-input
+                                            v-if="formatType(item.details.type) == 'integer'"
+                                            v-model="formData[item.field]"
+                                            type="text"
+                                            inputmode="numeric"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+                                    </el-col>
+                                    <el-col :span="8">
+                                        <el-select
+                                            v-model="item.details.type"
+                                            class="m-2"
+                                            placeholder="Select Type"
+                                            size="small"
+                                            @change="updateDetailsType(item, $event)"
+                                        >
+                                            <el-option
+                                                v-for="typeOption in item.details.anyOf"
+                                                :key="typeOption.value"
+                                                :label="
+                                                    typeOption.format
+                                                        ? `${typeOption.type} (${typeOption.format})`
+                                                        : typeOption.type
+                                                "
+                                                :value="
+                                                    typeOption.format
+                                                        ? `${typeOption.type} (${typeOption.format})`
+                                                        : typeOption.type
+                                                "
+                                            />
+                                        </el-select>
+                                    </el-col>
+                                </el-row>
+                            </div>
+                        </el-form-item>
+
+                        <el-form-item
+                            v-for="(item, index) in fields.conditional"
+                            :key="'conditional' + index"
+                            class="editModalityInputItem"
+                            :label="`${item.details.display_name}`"
+                            :prop="item.field"
                         >
-                            <el-option
-                                v-for="item in optionsBoolean"
-                                :key="item.value"
-                                :label="item.label"
-                                :value="item.value"
-                            />
-                        </el-select>
+                            <template #label>
+                                <span>
+                                    {{ item.details.display_name }}
+                                    <el-tooltip placement="top">
+                                        <template #content> {{ item.details.description }}</template>
+                                        <!-- show question mark button-->
+                                        <font-awesome-icon :icon="['fas', 'info-circle']" />
+                                    </el-tooltip>
+                                </span>
+                            </template>
+                            <el-input
+                                v-if="inputType(item) == 'input'"
+                                v-model="formData[item.field]"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                @change="$refs.form.validate()"
+                            ></el-input>
 
-                        <div v-if="inputType(item) == 'select-type'">
-                            <el-row :gutter="5">
-                                <el-col :span="16">
-                                    <el-input
-                                        v-if="
-                                            formatType(item.details.type) == 'string' ||
-                                            formatType(item.details.type) == 'object' ||
-                                            formatType(item.details.type) == 'array'
-                                        "
-                                        v-model="formData[item.field]"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
+                            <el-select
+                                v-if="inputType(item) == 'select-enum'"
+                                v-model="formData[item.field]"
+                                @change="$refs.form.validate()"
+                            >
+                                <el-option
+                                    v-for="option in parseOptionsEnum(item?.details?.enum)"
+                                    :key="option.value"
+                                    :label="option.label"
+                                    :value="option.value"
+                                />
+                            </el-select>
 
-                                    <el-input
-                                        v-if="formatType(item.details.type) == 'number'"
-                                        v-model="formData[item.field]"
-                                        type="text"
-                                        inputmode="decimal"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
+                            <el-input
+                                v-if="inputType(item) == 'input-number'"
+                                v-model="formData[item.field]"
+                                type="text"
+                                inputmode="decimal"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                @input="$refs.form.validate()"
+                            ></el-input>
 
-                                    <el-input
-                                        v-if="formatType(item.details.type) == 'integer'"
-                                        v-model="formData[item.field]"
-                                        type="text"
-                                        inputmode="numeric"
-                                        :name="item.field"
-                                        :placeholder="getPlaceholderByType(formatType(item.details.type))"
-                                        @input="$refs.form.validate()"
-                                    ></el-input>
-                                </el-col>
-                                <el-col :span="8">
-                                    <el-select
-                                        v-model="item.details.type"
-                                        class="m-2"
-                                        placeholder="Select Type"
-                                        size="small"
-                                        @change="updateDetailsType(item, $event)"
-                                    >
-                                        <el-option
-                                            v-for="typeOption in item.details.anyOf"
-                                            :key="typeOption.value"
-                                            :label="
-                                                typeOption.format
-                                                    ? `${typeOption.type} (${typeOption.format})`
-                                                    : typeOption.type
+                            <el-input
+                                v-if="inputType(item) == 'input-integer'"
+                                v-model="formData[item.field]"
+                                type="text"
+                                inputmode="numeric"
+                                :name="item.field"
+                                :placeholder="getPlaceholderByType(item.details.type)"
+                                @input="$refs.form.validate()"
+                            ></el-input>
+
+                            <el-select
+                                v-if="inputType(item) == 'select-boolean'"
+                                v-model="formData[item.field]"
+                                class="m-2"
+                                placeholder="Select"
+                                size="large"
+                                @change="$refs.form.validate()"
+                            >
+                                <el-option
+                                    v-for="item in optionsBoolean"
+                                    :key="item.value"
+                                    :label="item.label"
+                                    :value="item.value"
+                                />
+                            </el-select>
+
+                            <div v-if="inputType(item) == 'select-type'">
+                                <el-row :gutter="5">
+                                    <el-col :span="16">
+                                        <el-input
+                                            v-if="
+                                                formatType(item.details.type) == 'string' ||
+                                                formatType(item.details.type) == 'object' ||
+                                                formatType(item.details.type) == 'array'
                                             "
-                                            :value="
-                                                typeOption.format
-                                                    ? `${typeOption.type} (${typeOption.format})`
-                                                    : typeOption.type
-                                            "
-                                        />
-                                    </el-select>
-                                </el-col>
-                            </el-row>
-                        </div>
-                    </el-form-item>
-                </el-col>
-            </el-row>
-        </el-form>
+                                            v-model="formData[item.field]"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+
+                                        <el-input
+                                            v-if="formatType(item.details.type) == 'number'"
+                                            v-model="formData[item.field]"
+                                            type="text"
+                                            inputmode="decimal"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+
+                                        <el-input
+                                            v-if="formatType(item.details.type) == 'integer'"
+                                            v-model="formData[item.field]"
+                                            type="text"
+                                            inputmode="numeric"
+                                            :name="item.field"
+                                            :placeholder="getPlaceholderByType(formatType(item.details.type))"
+                                            @input="$refs.form.validate()"
+                                        ></el-input>
+                                    </el-col>
+                                    <el-col :span="8">
+                                        <el-select
+                                            v-model="item.details.type"
+                                            class="m-2"
+                                            placeholder="Select Type"
+                                            size="small"
+                                            @change="updateDetailsType(item, $event)"
+                                        >
+                                            <el-option
+                                                v-for="typeOption in item.details.anyOf"
+                                                :key="typeOption.value"
+                                                :label="
+                                                    typeOption.format
+                                                        ? `${typeOption.type} (${typeOption.format})`
+                                                        : typeOption.type
+                                                "
+                                                :value="
+                                                    typeOption.format
+                                                        ? `${typeOption.type} (${typeOption.format})`
+                                                        : typeOption.type
+                                                "
+                                            />
+                                        </el-select>
+                                    </el-col>
+                                </el-row>
+                            </div>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+            </el-form>
         </div>
 
         <template #footer>
@@ -735,7 +742,7 @@ export default defineComponent({
                 ];
 
                 function removeEntryByFieldValue(arr, bad_key) {
-                    return arr.filter(obj => obj.field !== bad_key);
+                    return arr.filter((obj) => obj.field !== bad_key);
                 }
 
                 for (let bad_key of bad_keys) {
@@ -810,16 +817,25 @@ export default defineComponent({
                     if (type === 'fmap/epi' && ['EchoTime__fmap', 'EchoTime1', 'EchoTime2', 'Units'].includes(field)) {
                         continue;
                     }
-                    if (['fmap/magnitude1', 'fmap/magnitude2'].includes(type) && ['EchoTime__fmap', 'EchoTime1', 'EchoTime2', 'Units', 'TotalReadoutTime'].includes(field)) {
+                    if (
+                        ['fmap/magnitude1', 'fmap/magnitude2'].includes(type) &&
+                        ['EchoTime__fmap', 'EchoTime1', 'EchoTime2', 'Units', 'TotalReadoutTime'].includes(field)
+                    ) {
                         continue;
                     }
                     if (type === 'fmap/phasediff' && ['EchoTime__fmap', 'Units', 'TotalReadoutTime'].includes(field)) {
                         continue;
                     }
-                    if (['fmap/phase1', 'fmap/phase2'].includes(type) && ['EchoTime1', 'EchoTime2', 'Units', 'TotalReadoutTime'].includes(field)) {
+                    if (
+                        ['fmap/phase1', 'fmap/phase2'].includes(type) &&
+                        ['EchoTime1', 'EchoTime2', 'Units', 'TotalReadoutTime'].includes(field)
+                    ) {
                         continue;
                     }
-                    if (type === 'fmap/fieldmap' && ['EchoTime__fmap', 'EchoTime1', 'EchoTime2', 'TotalReadoutTime'].includes(field)) {
+                    if (
+                        type === 'fmap/fieldmap' &&
+                        ['EchoTime__fmap', 'EchoTime1', 'EchoTime2', 'TotalReadoutTime'].includes(field)
+                    ) {
                         continue;
                     }
                     // Skip all metadata in perf/m0scan except for RepetitionTimePreparation

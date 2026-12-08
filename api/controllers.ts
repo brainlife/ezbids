@@ -315,7 +315,10 @@ router.post(
         fs.writeFile(`${config.workdir}/${session._id}/deface.json`, JSON.stringify(req.body), () => {
             session.status = 'deface';
             session.status_msg = 'Waiting to be defaced';
-            sessionStore.save(session).then(() => res.send('ok')).catch((err) => next(err));
+            sessionStore
+                .save(session)
+                .then(() => res.send('ok'))
+                .catch((err) => next(err));
         });
     }
 );
@@ -365,7 +368,10 @@ router.post(
             //be necessary.. but right now kill() doesn't work.. so
             session.deface_begin_date = undefined;
             session.status = 'analyzed';
-            sessionStore.save(session).then(() => res.send('ok')).catch((err) => next(err));
+            sessionStore
+                .save(session)
+                .then(() => res.send('ok'))
+                .catch((err) => next(err));
         });
     }
 );
@@ -417,7 +423,10 @@ router.post(
         session.status_msg = 'reset defacing';
         session.deface_begin_date = undefined;
         session.deface_finish_date = undefined;
-        sessionStore.save(session).then(() => res.send('ok')).catch((err) => next(err));
+        sessionStore
+            .save(session)
+            .then(() => res.send('ok'))
+            .catch((err) => next(err));
     }
 );
 
@@ -440,7 +449,10 @@ router.post(
                 .then(() => {
                     session.status = 'finalized';
                     session.status_msg = 'Waiting to be finalized';
-                    return sessionStore.save(session).then(() => res.send('ok')).catch((err) => next(err));
+                    return sessionStore
+                        .save(session)
+                        .then(() => res.send('ok'))
+                        .catch((err) => next(err));
                 })
                 .catch((err) => next(err));
         });
@@ -511,41 +523,43 @@ router.get('/download/:session_id/*', (req, res, next) => {
         return;
     }
 
-    sessionStore.findById(validJWTPayload?.sessionId as string).then((session) => {
-        if (!session) {
-            return res.status(HTTP_STATUS.NOT_FOUND).json({ err: 'session not found' });
-        }
-        const basepath = path.resolve(config.workdir, String(session._id));
+    sessionStore
+        .findById(validJWTPayload?.sessionId as string)
+        .then((session) => {
+            if (!session) {
+                return res.status(HTTP_STATUS.NOT_FOUND).json({ err: 'session not found' });
+            }
+            const basepath = path.resolve(config.workdir, String(session._id));
 
-        // validate path stays inside session dir (avoid mixed / vs \\ breaking startsWith on Windows)
-        const fullpath = path.resolve(basepath, req.params[0] as string);
-        const rel = path.relative(basepath, fullpath);
-        if (rel.startsWith('..') || path.isAbsolute(rel)) return next('invalid path');
+            // validate path stays inside session dir (avoid mixed / vs \\ breaking startsWith on Windows)
+            const fullpath = path.resolve(basepath, req.params[0] as string);
+            const rel = path.relative(basepath, fullpath);
+            if (rel.startsWith('..') || path.isAbsolute(rel)) return next('invalid path');
 
-        //TODO - if requested path is a file, thenstream
-        const stats = fs.lstatSync(fullpath);
-        if (stats.isFile()) {
-            res.setHeader('Content-disposition', 'attachment; filename=' + path.basename(fullpath));
-            res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
-            return fs.createReadStream(fullpath).pipe(res);
-        } else if (stats.isDirectory()) {
-            res.setHeader('Content-disposition', 'attachment; filename=' + path.basename(fullpath) + '.zip');
-            res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
-            const archive = archiver('zip', {
-                zlib: { level: 0 },
-            });
-            archive.directory(fullpath, 'bids');
-            archive.finalize();
-            return archive.pipe(res);
-        } else return next('weird file');
-    })
-    .catch((err) => {
-        if (err?.code === 'ENOENT') {
-            return res.status(HTTP_STATUS.NOT_FOUND).json(err);
-        } else {
-            return next(err);
-        }
-    });
+            //TODO - if requested path is a file, thenstream
+            const stats = fs.lstatSync(fullpath);
+            if (stats.isFile()) {
+                res.setHeader('Content-disposition', 'attachment; filename=' + path.basename(fullpath));
+                res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+                return fs.createReadStream(fullpath).pipe(res);
+            } else if (stats.isDirectory()) {
+                res.setHeader('Content-disposition', 'attachment; filename=' + path.basename(fullpath) + '.zip');
+                res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+                const archive = archiver('zip', {
+                    zlib: { level: 0 },
+                });
+                archive.directory(fullpath, 'bids');
+                archive.finalize();
+                return archive.pipe(res);
+            } else return next('weird file');
+        })
+        .catch((err) => {
+            if (err?.code === 'ENOENT') {
+                return res.status(HTTP_STATUS.NOT_FOUND).json(err);
+            } else {
+                return next(err);
+            }
+        });
 });
 
 router.post(
@@ -611,7 +625,10 @@ router.patch(
         session.status = 'uploaded';
         session.status_msg = 'Waiting in the queue..';
         session.upload_finish_date = new Date();
-        sessionStore.save(session).then(() => res.send('ok')).catch((err) => next(err));
+        sessionStore
+            .save(session)
+            .then(() => res.send('ok'))
+            .catch((err) => next(err));
     }
 );
 
