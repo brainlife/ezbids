@@ -610,7 +610,7 @@ def modify_uploaded_dataset_list(uploaded_img_list):
         ):
             try:
                 nib.load(img_file)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - malformed imaging files are skipped
                 msg = str(e).split("\n")[0][:240]
                 print(
                     f"{img_file} is not a properly formatted imaging file. Skipping. {msg}"
@@ -905,7 +905,7 @@ def find_cog_atlas_tasks(url):
     try:
         url_contents = urlopen(url, timeout=30)
         data = json.load(url_contents)
-    except Exception as e:  # no network or Cognitive Atlas down: task-name guessing just gets fewer candidates
+    except Exception as e:  # noqa: BLE001 - no network or Cognitive Atlas down: fewer task candidates
         print(f"Could not fetch Cognitive Atlas tasks ({e}); continuing without them")
         return []
     # Remove non-alphanumeric terms and "task", "test" substrings
@@ -1273,7 +1273,7 @@ def generate_dataset_list(uploaded_files_list):
         if img_file.endswith(".nii.gz"):
             try:
                 image = nib.load(img_file)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - malformed NIfTI files have no image metadata
                 image = "n/a"
                 print(f"Error loading image {img_file}: {e}")
 

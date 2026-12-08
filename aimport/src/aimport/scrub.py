@@ -230,11 +230,11 @@ def _read_dicom(path: Path):
         return pydicom.dcmread(str(path), stop_before_pixels=True)
     except pydicom.errors.InvalidDicomError:
         pass
-    except Exception:
+    except Exception:  # noqa: BLE001 - unreadable files are not DICOM metadata
         return None
     try:  # raw / implicit-VR DICOM without the DICM preamble
         ds = pydicom.dcmread(str(path), stop_before_pixels=True, force=True)
-    except Exception:
+    except Exception:  # noqa: BLE001 - forced DICOM parsing can fail on arbitrary files
         return None
     return ds if ("PatientName" in ds or "SOPClassUID" in ds) else None
 
@@ -413,7 +413,7 @@ def _nifti_fields(nifti_path: Path, root: Path | None) -> dict[str, Any]:
         shape = [int(n) for n in header.get_data_shape()]
         zooms = [float(z) for z in header.get_zooms()[:3]]
         unit = header.get_xyzt_units()[0]
-    except Exception:
+    except Exception:  # noqa: BLE001 - unreadable NIfTI headers have no metadata
         return {}
     return {
         "NumberOfVolumes": shape[3] if len(shape) > 3 else 1,

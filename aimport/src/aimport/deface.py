@@ -105,7 +105,7 @@ def _defaced_copy(src: Path, tmp: Path, method: str, entry_id: str, n: int) -> P
         write_clean_nifti(src, final, zero_mask=face)
     except DefaceError:
         raise
-    except Exception as e:  # unreadable output, NIfTI-2, ...
+    except Exception as e:  # noqa: BLE001 - unreadable output, NIfTI-2, ...
         raise DefaceError(entry_id, f"the defaced image is unusable: {e}") from None
     return final
 
@@ -179,7 +179,7 @@ def deface(
                     target.unlink(missing_ok=True)
                 if saved.exists():
                     shutil.move(str(saved), str(target))
-            except Exception as e:  # keep restoring the others
+            except Exception as e:  # noqa: BLE001 - keep restoring the other originals
                 failed.append(f"{target} ({e})")
         if failed:
             raise RuntimeError(

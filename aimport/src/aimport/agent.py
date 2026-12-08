@@ -293,7 +293,7 @@ def classify(
     try:
         reply = client.complete(system, _payload(series, heuristic), "classify")
         answers = _extract(reply, "[", list)
-    except Exception as exc:  # any backend or parse failure degrades to "no guess"
+    except Exception as exc:  # noqa: BLE001 - any backend or parse failure degrades to "no guess"
         return all_with(f"model error: {type(exc).__name__}")
 
     by_idx: dict[int, dict] = {}
@@ -351,6 +351,6 @@ def draft_metadata(
         name, readme = data.get("name"), data.get("readme")
         if not isinstance(name, str) or not isinstance(readme, str) or not name.strip():
             return None
-    except Exception:
+    except Exception:  # noqa: BLE001 - malformed model metadata produces no draft
         return None
     return DatasetDraft(redact(name.strip(), terms), redact(readme, terms))

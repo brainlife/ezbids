@@ -480,7 +480,7 @@ class Server:
         paths, tails included), and the claimed roots' path components."""
         try:
             claims = list(self.claims().values())
-        except Exception:
+        except Exception:  # noqa: BLE001 - unavailable claims are treated as empty
             claims = []
         claims += self.scan_claims
         inp = Path(self.input_dir)
@@ -498,7 +498,7 @@ class Server:
         """text with the run's terms redacted; text that cannot be checked is withheld."""
         try:
             terms = self.get_terms()
-        except Exception:
+        except Exception:  # noqa: BLE001 - unavailable terms withhold the text
             terms = None
         if terms is None:
             return "(details withheld: the identifying terms of this run are not known yet)"
@@ -509,7 +509,7 @@ class Server:
         """value (strings anywhere inside) with the run's terms redacted; reviewer text is stored this way."""
         try:
             terms = self.get_terms()
-        except Exception:
+        except Exception:  # noqa: BLE001 - unavailable terms withhold the object
             terms = None
         if terms is None:
             raise HTTPException(409, "the ezBIDS output is missing: scan again")
@@ -782,7 +782,7 @@ class Server:
             with self.plan_lock:
                 self.save_plan(plan)
             self.set_status("planned", "plan ready for review")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - execution failures are recorded and reported
             note = (
                 f"; ezBIDS output: {self.ezbids_log}"
                 if self.ezbids_log.exists()
@@ -883,7 +883,7 @@ class Server:
                 validation=validation,
                 refused=_redact_obj(refused, terms),
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - failed executions are moved aside
             self.fail(e, key, self.set_aside(scan_id))
 
     def validate_output(self, terms: set[str]) -> tuple[str, str, dict]:
@@ -938,7 +938,7 @@ class Server:
                 ephys_qa.qa_root(self.work) / eid,
                 event_names=event_names,
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - QA failures must not fail the run
             log.warning("QA snapshot failed: %s", type(e).__name__)
 
     def set_aside(self, scan_id: str) -> str:
@@ -1049,7 +1049,7 @@ class Server:
                 items = writer.items()
                 written = {os.path.normpath(str(it.nifti)): it.rel for it in items}
                 ids = id_maps(core, [it.entry for it in items], written=written)
-            except Exception:
+            except Exception:  # noqa: BLE001 - retry without the transient written-ID map
                 ids = id_maps(core, plan.entries)
             all_ids = id_maps(core, plan.entries)
             defaults = plan_ancillary(
@@ -2023,7 +2023,7 @@ def create_app(
             )
         except ephys_qa.WindowError as e:
             raise HTTPException(400, str(e)) from None
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - malformed trace requests become HTTP 500
             log.warning("trace window failed: %s", type(e).__name__)
             raise HTTPException(500, "the recording could not be read") from None
 
@@ -2141,7 +2141,7 @@ def create_app(
             stage, outcome, validation = srv.validate_output(terms)
         except HTTPException:
             raise
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - channel-mark failures become HTTP 500
             log.warning("channel marks failed: %s", type(e).__name__)
             with srv.lock:
                 srv.set_status(
