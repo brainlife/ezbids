@@ -360,8 +360,10 @@ def _redact_value(value: Any, terms: set[str]) -> Any:
         return {k: _redact_value(v, terms) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_redact_value(v, terms) for v in value]
-    if isinstance(value, (int, float)) and not isinstance(value, bool) and (
-        _fold(str(value)) in _compiled(frozenset(terms))[0]
+    if (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and (_fold(str(value)) in _compiled(frozenset(terms))[0])
     ):  # equal to a term, not merely containing it
         return REDACTED
     return value

@@ -108,9 +108,7 @@ if pet_folders:
         dcms = [
             x
             for x in os.listdir(pet)
-            if not x.endswith(
-                (".nii", ".nii.gz", ".v", ".v.gz", ".json", ".tsv")
-            )
+            if not x.endswith((".nii", ".nii.gz", ".v", ".v.gz", ".json", ".tsv"))
         ]
         if len(dcms) and pet not in pet_dcm_dirs_list:
             pet_dcm_dirs_list.append(pet)

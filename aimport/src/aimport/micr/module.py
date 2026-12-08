@@ -949,7 +949,11 @@ def plan_entries(
         else:
             write_mode = "reference" if rec["family"] == "ome-zarr" else "convert"
             d = (
-                {"status": "ok", "exclude": False, "reason": f"microscopy heuristic: {why}"}
+                {
+                    "status": "ok",
+                    "exclude": False,
+                    "reason": f"microscopy heuristic: {why}",
+                }
                 if suffix
                 else {"status": "unknown", "exclude": True, "reason": why}
             )

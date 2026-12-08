@@ -756,8 +756,10 @@ def generate_readme(DATA_DIR, bids_compliant):
             lines = []
     else:
         lines = [
-            ("This data was converted using ezBIDS (https://brainlife.io/ezbids). "
-            "Additional information regarding this dataset can be entered in this file.")
+            (
+                "This data was converted using ezBIDS (https://brainlife.io/ezbids). "
+                "Additional information regarding this dataset can be entered in this file."
+            )
         ]
 
     readme = "\n".join(lines)
@@ -979,9 +981,10 @@ def correct_pe(pe_direction, ornt, correction):
         else:
             polarity = ""
 
-        proper_pe_direction = next(
-            key for key, value in proper_ax_idcs.items() if value == axcode_index
-        ) + polarity
+        proper_pe_direction = (
+            next(key for key, value in proper_ax_idcs.items() if value == axcode_index)
+            + polarity
+        )
 
     # Weird issue where the polarity sign (-) comes before the axis letter (e.g. -j instead of j-).
     # Only witnessed in Philips data.
@@ -1075,7 +1078,9 @@ def generate_dataset_list(uploaded_files_list):
         [
             x
             for x in uploaded_files_list
-            if x.endswith((".json", ".bval", ".bvec", tuple(MEG_extensions), "blood.tsv"))  # do we need this last one?
+            if x.endswith(
+                (".json", ".bval", ".bvec", tuple(MEG_extensions), "blood.tsv")
+            )  # do we need this last one?
         ]
     )
 
@@ -1665,9 +1670,7 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
         # Determine all unique sessions (if applicable) per subject
         unique_ses_date_times = []
         session_idx_counter = 0
-        ses_dates = list(
-            {(x["session"], x["AcquisitionDate"]) for x in sub_dics_list}
-        )
+        ses_dates = list({(x["session"], x["AcquisitionDate"]) for x in sub_dics_list})
 
         # Session information includes the following metadata: session, AcquisitionDate, and AcquisitionTime
         for ses_date in ses_dates:
@@ -2194,9 +2197,7 @@ def create_lookup_info():
                         entities = rule[key]["entities"]
 
                         accepted_entities = [
-                            x
-                            for x in entities
-                            if x not in ["subject", "session"]
+                            x for x in entities if x not in ["subject", "session"]
                         ]
                         lookup_dic[datatype][suffix]["accepted_entities"] = (
                             accepted_entities
@@ -2326,8 +2327,10 @@ def create_lookup_info():
                                             'unique_dic["ndim"] == 4',
                                             'unique_dic["NumVolumes"] > 1',
                                             'unique_dic["RepetitionTime"] > 0',
-                                            ('not any(x in unique_dic["ImageType"] '
-                                            'for x in ["DERIVED", "PERFUSION", "DIFFUSION", "ASL", "UNI"])'),
+                                            (
+                                                'not any(x in unique_dic["ImageType"] '
+                                                'for x in ["DERIVED", "PERFUSION", "DIFFUSION", "ASL", "UNI"])'
+                                            ),
                                         ]
                                     )
                                 elif suffix == "sbref":
@@ -2336,8 +2339,10 @@ def create_lookup_info():
                                             '"DIFFUSION" not in unique_dic["ImageType"]',
                                             '"sbref" in sd and unique_dic["NumVolumes"] == 1',
                                             'unique_dic["ndim"] == 3',
-                                            ('not any(x in unique_dic["ImageType"] '
-                                            'for x in ["DERIVED", "PERFUSION", "DIFFUSION", "ASL", "UNI"])'),
+                                            (
+                                                'not any(x in unique_dic["ImageType"] '
+                                                'for x in ["DERIVED", "PERFUSION", "DIFFUSION", "ASL", "UNI"])'
+                                            ),
                                         ]
                                     )
                         elif datatype == "dwi":
@@ -2361,8 +2366,10 @@ def create_lookup_info():
                                             # '"DIFFUSION" in unique_dic["ImageType"]',
                                             'not any(x in sd for x in ["trace", "_fa_", "adc"])',
                                             'unique_dic["ndim"] == 3',
-                                            ('("b0" in sd or "bzero" in sd or "sbref" in sd) '
-                                            'and unique_dic["NumVolumes"] == 1'),
+                                            (
+                                                '("b0" in sd or "bzero" in sd or "sbref" in sd) '
+                                                'and unique_dic["NumVolumes"] == 1'
+                                            ),
                                         ]
                                     )
                         elif datatype == "fmap":
@@ -2435,8 +2442,10 @@ def create_lookup_info():
                                             '"EchoNumber" in unique_dic["sidecar"]',
                                             'unique_dic["EchoNumber"] == 2',
                                             '"_e2_ph" in unique_dic["json_path"]',
-                                            ('len(dataset_list_unique_series) > 2 and "_e1_ph" not in '
-                                            'dataset_list_unique_series[index - 2]["json_path"]'),
+                                            (
+                                                'len(dataset_list_unique_series) > 2 and "_e1_ph" not in '
+                                                'dataset_list_unique_series[index - 2]["json_path"]'
+                                            ),
                                         ]
                                     )
                                 elif suffix == "phase1":
@@ -2453,8 +2462,10 @@ def create_lookup_info():
                                             '"EchoNumber" in unique_dic["sidecar"]',
                                             'unique_dic["EchoNumber"] == 2',
                                             '"_e2_ph" in unique_dic["json_path"]',
-                                            ('len(dataset_list_unique_series) > 2 and "_e1_ph" in '
-                                            'dataset_list_unique_series[index - 2]["json_path"]'),
+                                            (
+                                                'len(dataset_list_unique_series) > 2 and "_e1_ph" in '
+                                                'dataset_list_unique_series[index - 2]["json_path"]'
+                                            ),
                                         ]
                                     )
                                 elif suffix in [
@@ -2478,8 +2489,10 @@ def create_lookup_info():
                             if suffix == "pet":
                                 lookup_dic[datatype][suffix]["conditions"].extend(
                                     [
-                                        ('"pypet2bids" in unique_dic["sidecar"]["ConversionSoftware"] '
-                                        'or unique_dic["Modality"] == "PT"')
+                                        (
+                                            '"pypet2bids" in unique_dic["sidecar"]["ConversionSoftware"] '
+                                            'or unique_dic["Modality"] == "PT"'
+                                        )
                                     ]
                                 )
                             elif suffix == "blood":
@@ -2507,8 +2520,10 @@ def create_lookup_info():
                                 )
                                 lookup_dic[datatype][suffix]["conditions"].extend(
                                     [
-                                        ('"MNE-BIDS" in unique_dic["sidecar"]["ConversionSoftware"] '
-                                        'and unique_dic["Modality"] == "MEG"')
+                                        (
+                                            '"MNE-BIDS" in unique_dic["sidecar"]["ConversionSoftware"] '
+                                            'and unique_dic["Modality"] == "MEG"'
+                                        )
                                     ]
                                 )
 
