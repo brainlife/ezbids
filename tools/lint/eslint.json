@@ -1,7 +1,17 @@
 {
     "root": true,
     "env": { "node": true, "es2021": true },
-    "ignorePatterns": ["**/test/**", "**/tests/**", "**/__tests__/**", "**/*.map"],
+    "ignorePatterns": [
+        "**/test/**",
+        "**/tests/**",
+        "**/__tests__/**",
+        "**/test.*",
+        "**/test_*",
+        "**/*_test.*",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.map"
+    ],
     "parser": "@typescript-eslint/parser",
     "parserOptions": { "ecmaVersion": 2021, "sourceType": "module" },
     "plugins": ["@typescript-eslint"],

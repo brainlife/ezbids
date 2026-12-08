@@ -18,6 +18,11 @@ test_paths=(
     ':(exclude,glob)**/test/**'
     ':(exclude,glob)**/tests/**'
     ':(exclude,glob)**/__tests__/**'
+    ':(exclude,glob)**/test.*'
+    ':(exclude,glob)**/test_*'
+    ':(exclude,glob)**/*_test.*'
+    ':(exclude,glob)**/*.test.*'
+    ':(exclude,glob)**/*.spec.*'
 )
 
 javascript_paths=(

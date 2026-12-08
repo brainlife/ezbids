@@ -4,6 +4,11 @@ ui/node_modules
 **/test/**
 **/tests/**
 **/__tests__/**
+**/test.*
+**/test_*
+**/*_test.*
+**/*.test.*
+**/*.spec.*
 **/package-lock.json
 **/npm-shrinkwrap.json
 **/*.map
