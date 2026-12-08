@@ -453,34 +453,34 @@ def _decide(
 ) -> dict:
     """datatype/suffix/entities/source/confidence/status/reason/agent_note for one series."""
     if is_secondary_capture(series):
-        return dict(
-            datatype=None,
-            suffix=None,
-            entities={},
-            source="none",
-            confidence=0.0,
-            status="excluded_by_default",
-            exclude=True,
-            reason="may contain burned-in identifiers",
-            agent_note="",
-        )
+        return {
+            "datatype": None,
+            "suffix": None,
+            "entities": {},
+            "source": "none",
+            "confidence": 0.0,
+            "status": "excluded_by_default",
+            "exclude": True,
+            "reason": "may contain burned-in identifiers",
+            "agent_note": "",
+        }
     heuristic = _ezbids_type(series, schema)
     has_answer = guess is not None and guess.datatype is not None
     agent_reason = _agent_text(guess.reason, terms) if guess is not None else ""
     if heuristic is not None:
         entities = _clean_entities(series.entities, terms)
         reason = redact(series.message, terms) if series.message else "ezBIDS heuristic"
-        out = dict(
-            datatype=heuristic[0],
-            suffix=heuristic[1],
-            entities=entities,
-            source="heuristic",
-            confidence=AGREE_MIN,
-            status="ok",
-            exclude=False,
-            reason=reason,
-            agent_note="",
-        )
+        out = {
+            "datatype": heuristic[0],
+            "suffix": heuristic[1],
+            "entities": entities,
+            "source": "heuristic",
+            "confidence": AGREE_MIN,
+            "status": "ok",
+            "exclude": False,
+            "reason": reason,
+            "agent_note": "",
+        }
         if has_answer and (guess.datatype, guess.suffix) == heuristic:
             out["confidence"] = max(AGREE_MIN, guess.confidence)
             for k, v in _clean_entities(guess.entities, terms).items():
@@ -490,33 +490,33 @@ def _decide(
             out["agent_note"] = _agent_text(_guess_text(guess), terms)
         return out
     if has_answer and guess.confidence >= AGENT_MIN:
-        return dict(
-            datatype=guess.datatype,
-            suffix=guess.suffix,
-            entities=_clean_entities(guess.entities, terms),
-            source="agent",
-            confidence=guess.confidence,
-            status="ok",
-            exclude=False,
-            reason=agent_reason or "agent",
-            agent_note="",
-        )
+        return {
+            "datatype": guess.datatype,
+            "suffix": guess.suffix,
+            "entities": _clean_entities(guess.entities, terms),
+            "source": "agent",
+            "confidence": guess.confidence,
+            "status": "ok",
+            "exclude": False,
+            "reason": agent_reason or "agent",
+            "agent_note": "",
+        }
     reason = (
         redact(series.message, terms)
         if series.message
         else f"ezBIDS type {series.type!r} is not BIDS"
     )
-    return dict(
-        datatype=None,
-        suffix=None,
-        entities={},
-        source="none",
-        confidence=0.0,
-        status="unknown",
-        exclude=True,
-        reason=reason,
-        agent_note=_agent_text(_guess_text(guess), terms) if has_answer else "",
-    )
+    return {
+        "datatype": None,
+        "suffix": None,
+        "entities": {},
+        "source": "none",
+        "confidence": 0.0,
+        "status": "unknown",
+        "exclude": True,
+        "reason": reason,
+        "agent_note": _agent_text(_guess_text(guess), terms) if has_answer else "",
+    }
 
 
 def _modality_reason(modality: str, datatype: str | None) -> str | None:
@@ -779,14 +779,14 @@ def _rederive(
     if e.modality == "ephys":
         _ephys_format(e)
     reason = EDITED if keys & _NAMING or not was_ok else e.reason
-    d = dict(
-        datatype=e.datatype,
-        suffix=e.suffix,
-        entities=e.entities,
-        status="ok",
-        exclude=e.exclude,
-        reason=reason,
-    )
+    d = {
+        "datatype": e.datatype,
+        "suffix": e.suffix,
+        "entities": e.entities,
+        "status": "ok",
+        "exclude": e.exclude,
+        "reason": reason,
+    }
     why = _modality_reason(e.modality, e.datatype)
     if why is not None:
         d.update(status="unknown", exclude=True, reason=why)

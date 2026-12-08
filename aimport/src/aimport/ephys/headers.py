@@ -788,7 +788,7 @@ def _eeglab(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
         import h5py
 
         with h5py.File(path, "r") as f:
-            eeg = f["EEG"] if "EEG" in f else f
+            eeg = f.get("EEG", f)
             for k, v in eeg.items():
                 if k in _EEGLAB_SKIP or k.startswith("#"):
                     continue
@@ -960,7 +960,7 @@ def _ctf(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
                 t.name(value)
             elif "/" in value:
                 t.path(value)
-            elif key.endswith("_ID") or key.endswith("_UID"):
+            elif key.endswith(("_ID", "_UID")):
                 t.ident(value)
             else:
                 t.text(value)

@@ -516,8 +516,8 @@ def _window(
     picks = list(range(min(DEFAULT_CHANNELS, n_ch))) if ch is None else list(ch)
     if any(not 0 <= i < n_ch for i in picks):
         raise WindowError("a channel index is out of range")
-    start = min(max(0, int(round(max(t0, 0.0) * rec.sfreq))), max(rec.n_times - 1, 0))
-    stop = min(rec.n_times, max(start + 1, int(round(t1 * rec.sfreq))))
+    start = min(max(0, round(max(t0, 0.0) * rec.sfreq)), max(rec.n_times - 1, 0))
+    stop = min(rec.n_times, max(start + 1, round(t1 * rec.sfreq)))
     x, y = window_data(rec, start, stop, picks)
     shade = channel_colours(rec)
     channels, rows = [], []
@@ -635,9 +635,9 @@ def _traces_png(
 ) -> None:
     picks = list(range(min(PNG_CHANNELS, len(rec.ch_names))))
     t0 = min(PNG_START_S, rec.duration / 2)
-    start = int(round(t0 * rec.sfreq))
+    start = round(t0 * rec.sfreq)
     length = bounded_seconds(rec, len(picks), PNG_WINDOW_S)
-    stop = min(rec.n_times, start + max(1, int(round(length * rec.sfreq))))
+    stop = min(rec.n_times, start + max(1, round(length * rec.sfreq)))
     x, y = window_data(rec, start, stop, picks)
     types = [rec.ch_types[i] for i in picks]
     y = y * np.array([[_scale(t)[0]] for t in types])
@@ -723,7 +723,7 @@ def _psd_png(rec: _Recording, dest: Path, title: str) -> None:
         )
         del arr
         psd, freqs = spec.get_data(picks="all", return_freqs=True)
-        factor, unit = _scale(t)
+        factor, _unit = _scale(t)
         mean = np.nanmean(psd * factor**2, axis=0)
         with np.errstate(divide="ignore"):
             ax.plot(

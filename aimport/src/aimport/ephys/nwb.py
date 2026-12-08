@@ -367,7 +367,7 @@ def intervals(f) -> list[tuple[str, float, float, str]]:
 
 def _date(value: str):
     try:
-        return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        return datetime.fromisoformat(value.strip())
     except (TypeError, ValueError):
         return None
 
@@ -660,18 +660,18 @@ def write(
         for k, s in enumerate(series, 1):
             region = _region(s)
             data_attrs = s["data"].attrs
-            kw: dict[str, Any] = dict(
-                name="ElectricalSeries" if k == 1 else f"ElectricalSeries{k}",
-                data=_iterator(s["data"], chunk_bytes),
-                electrodes=nwb.create_electrode_table_region(
+            kw: dict[str, Any] = {
+                "name": "ElectricalSeries" if k == 1 else f"ElectricalSeries{k}",
+                "data": _iterator(s["data"], chunk_bytes),
+                "electrodes": nwb.create_electrode_table_region(
                     region, "the recorded electrodes"
                 ),
-                conversion=float(data_attrs.get("conversion", 1.0)),
-                offset=float(data_attrs.get("offset", 0.0)),
-                resolution=float(data_attrs.get("resolution", -1.0)),
-                description=NA,
-                comments=NA,
-            )
+                "conversion": float(data_attrs.get("conversion", 1.0)),
+                "offset": float(data_attrs.get("offset", 0.0)),
+                "resolution": float(data_attrs.get("resolution", -1.0)),
+                "description": NA,
+                "comments": NA,
+            }
             if "starting_time" in s:
                 kw.update(
                     rate=float(s["starting_time"].attrs["rate"]),

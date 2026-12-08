@@ -645,7 +645,7 @@ def _untokenize(source: str, ids: ImportMap, original: bool) -> str | None:
 
 
 def _token_ids(source: str) -> tuple[int | None, int | None]:
-    found = dict((k, int(v)) for k, v in _TOKEN.findall(source))
+    found = {k: int(v) for k, v in _TOKEN.findall(source)}
     return found.get("sub"), found.get("ses")
 
 

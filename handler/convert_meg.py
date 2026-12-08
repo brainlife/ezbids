@@ -159,12 +159,12 @@ for obj in objects:
                 # extracting minimum key using min()
                 res = clos_dict[min(clos_dict.keys())]
 
-                corr_er = [
+                corr_er = next(
                     x
                     for x in er_objs
                     if x["AcquisitionDate"] == res.strftime("%Y-%m-%d")
                     and res.strftime("%H:%M") in x["AcquisitionTime"]
-                ][0]  # Should only be length of 1
+                )  # Should only be length of 1
 
                 raw_er = read_raw(corr_er["_SeriesDescription"], verbose=0)
 

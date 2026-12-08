@@ -99,7 +99,7 @@ pet_folders = [os.path.join(".", x) for x in pet_folders]
 if pet_folders:
     for pet in pet_folders:
         # See if we're dealing ECAT-formatted file(s)
-        ecats = [x for x in os.listdir(pet) if x.endswith(tuple([".v", ".v.gz"]))]
+        ecats = [x for x in os.listdir(pet) if x.endswith((".v", ".v.gz"))]
         if len(ecats):
             for ecat in ecats:
                 if ecat not in pet_ecat_files_list:
@@ -109,7 +109,7 @@ if pet_folders:
             x
             for x in os.listdir(pet)
             if not x.endswith(
-                tuple([".nii", ".nii.gz", ".v", ".v.gz", ".json", ".tsv"])
+                (".nii", ".nii.gz", ".v", ".v.gz", ".json", ".tsv")
             )
         ]
         if len(dcms) and pet not in pet_dcm_dirs_list:

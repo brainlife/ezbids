@@ -875,20 +875,20 @@ def plan_entries(
         subject = subject_ids[o] if o is not None else EMPTY_ROOM_SUBJECT
         info = rec.get("info") or {}
         if not fmt:
-            d = dict(
-                status="unsupported",
-                exclude=True,
-                reason=rec.get("error") or UNREADABLE_REASON,
-            )
+            d = {
+                "status": "unsupported",
+                "exclude": True,
+                "reason": rec.get("error") or UNREADABLE_REASON,
+            }
         else:
-            d = dict(
-                datatype=datatype,
-                suffix=datatype,
-                entities=entities[i],
-                status="ok",
-                exclude=False,
-                reason=f"electrophysiology heuristic: {why}",
-            )
+            d = {
+                "datatype": datatype,
+                "suffix": datatype,
+                "entities": entities[i],
+                "status": "ok",
+                "exclude": False,
+                "reason": f"electrophysiology heuristic: {why}",
+            }
             _check_nameable(
                 d,
                 subject,

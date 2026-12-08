@@ -15,6 +15,7 @@ import re
 import secrets
 import tempfile
 from pathlib import Path
+from typing import Self
 
 if (
     os.name == "nt"
@@ -126,7 +127,7 @@ class PseudonymKey:
                 os.close(self._lock_fd)
                 self._lock_fd = None
 
-    def __enter__(self) -> PseudonymKey:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc) -> None:

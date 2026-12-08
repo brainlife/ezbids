@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from importlib.metadata import entry_points
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, Self, runtime_checkable
 
 import numpy as np
 
@@ -227,7 +227,7 @@ class _Source:
             close, self._close = self._close, None
             close()
 
-    def __enter__(self) -> _Source:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -1040,7 +1040,7 @@ def _open_mat73(path: Path) -> _Source:
             if obj.dtype.kind in "biuf" and obj.ndim >= 2:
                 datasets.append(obj)
 
-        for k, v in f.attrs.items():
+        for v in f.attrs.values():
             terms |= collect_terms(v.tolist() if isinstance(v, np.ndarray) else v)
         f.visititems(visit)
         if not datasets:

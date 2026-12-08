@@ -925,33 +925,33 @@ def plan_entries(
         if stain:
             entities["stain"] = stain
         if rec["family"] == "raw-psoct":
-            d = dict(status="unsupported", exclude=True, reason=RAW_REASON)
+            d = {"status": "unsupported", "exclude": True, "reason": RAW_REASON}
             write_mode = ""
         elif info is None:
-            d = dict(
-                status="unsupported",
-                exclude=True,
-                reason=rec.get("error") or UNREADABLE_REASON,
-            )
+            d = {
+                "status": "unsupported",
+                "exclude": True,
+                "reason": rec.get("error") or UNREADABLE_REASON,
+            }
             write_mode = ""
         elif is_mosaic(rec):
-            d = dict(status="unsupported", exclude=True, reason=MOSAIC_REASON)
+            d = {"status": "unsupported", "exclude": True, "reason": MOSAIC_REASON}
             write_mode = ""
         elif rec["family"] == "ome-zarr" and layout_refusal(
             info.get("reference_layout")
         ):
-            d = dict(
-                status="unsupported",
-                exclude=True,
-                reason=layout_refusal(info.get("reference_layout")),
-            )
+            d = {
+                "status": "unsupported",
+                "exclude": True,
+                "reason": layout_refusal(info.get("reference_layout")),
+            }
             write_mode = ""
         else:
             write_mode = "reference" if rec["family"] == "ome-zarr" else "convert"
             d = (
-                dict(status="ok", exclude=False, reason=f"microscopy heuristic: {why}")
+                {"status": "ok", "exclude": False, "reason": f"microscopy heuristic: {why}"}
                 if suffix
-                else dict(status="unknown", exclude=True, reason=why)
+                else {"status": "unknown", "exclude": True, "reason": why}
             )
         if i in renumbered:
             d["reason"] = f"{d['reason']}; {RENUMBERED_NOTE}"
@@ -1010,14 +1010,14 @@ def plan_entries(
     _apply_agent(mp, records, client, schema, terms)
     for e in entries:
         if e.status == "ok":
-            d = dict(
-                datatype=e.datatype,
-                suffix=e.suffix,
-                entities=e.entities,
-                status=e.status,
-                exclude=e.exclude,
-                reason=e.reason,
-            )
+            d = {
+                "datatype": e.datatype,
+                "suffix": e.suffix,
+                "entities": e.entities,
+                "status": e.status,
+                "exclude": e.exclude,
+                "reason": e.reason,
+            }
             _check_nameable(d, e.subject, e.session, schema, "micr")
             check_pixel_size(d, e)
             e.status, e.exclude, e.reason = d["status"], d["exclude"], d["reason"]

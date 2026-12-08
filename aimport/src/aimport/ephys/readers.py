@@ -278,7 +278,7 @@ def info_from_raw(rec: Recording, raw) -> RecordingInfo:
     dig = info.get("dig") or []
     waves = sorted(
         {
-            int(round(float(ch["loc"][9])))
+            round(float(ch["loc"][9]))
             for ch, t in zip(info["chs"], types)
             if t.startswith("fnirs") and float(ch["loc"][9]) > 0
         }

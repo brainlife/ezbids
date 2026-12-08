@@ -343,10 +343,10 @@ def _factor(base: int, n: int, ratio: float) -> float:
     def fits(f: int) -> bool:
         return f >= 1 and n in (base // f, -(-base // f))
 
-    whole = int(round(ratio))
+    whole = round(ratio)
     candidates = [whole] if math.isclose(ratio, whole, rel_tol=1e-6) else []
     if n > 0:
-        candidates += [base // n, int(round(base / n))]
+        candidates += [base // n, round(base / n)]
     candidates += [2**k for k in range(40)]
     for f in candidates:
         if fits(f):
@@ -379,7 +379,7 @@ def source_factors(info: ImageInfo, layout: Any) -> list[dict[str, int]]:
         for k, a in enumerate(info.axes):
             if a in "zyx" and scales[0][k] > 0:
                 ratio = scale[k] / scales[0][k]
-                f = int(round(ratio))
+                f = round(ratio)
                 if (
                     f >= 1
                     and math.isclose(ratio, f, rel_tol=1e-6)

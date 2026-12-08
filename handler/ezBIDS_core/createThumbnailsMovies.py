@@ -98,7 +98,7 @@ def create_thumbnail(img_file, image):
 
     buf = np.roll(buf, 3, axis=2)
 
-    w, h, d = buf.shape
+    w, h, _d = buf.shape
     png = Image.frombytes("RGBA", (w, h), buf.tobytes())
     png.save(output_file)
 
@@ -150,7 +150,7 @@ def create_DWIshell_thumbnails(img_file, image, bval_file):
 
         buf = np.roll(buf, 3, axis=2)
 
-        w, h, d = buf.shape
+        w, h, _d = buf.shape
         png = Image.frombytes("RGBA", (w, h), buf.tobytes())
         png.save(f"{output_file}_shell-{bval}.png")
 
@@ -205,9 +205,9 @@ else:
                 if not os.path.isfile(str(Path(data_dir) / bval_file)):
                     bval_file = "n/a"
                 else:
-                    bvals = [
+                    bvals = next(
                         x.split(" ") for x in pd.read_csv(bval_file).columns.tolist()
-                    ][0]
+                    )
                     bvals = [floor(float(x)) for x in bvals if not isinstance(x, str)]
 
                     if len(bvals) <= 1:  # just b0, so unhelpful
