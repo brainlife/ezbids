@@ -55,6 +55,7 @@ export const validateUserCanAccessSession = (onlyOwnerCanAccess: boolean) => {
 
                 req.ezBIDS = { session };
                 next();
+                return undefined;
             })
             .catch((err) => {
                 console.error(err);

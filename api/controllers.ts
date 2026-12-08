@@ -152,6 +152,7 @@ router.post('/session', validateWithJWTConfig(), (req: Request, res: express.Res
             console.error(err);
             return next(err);
         });
+    return undefined;
 });
 
 /**
@@ -320,6 +321,7 @@ router.post(
                 .then(() => res.send('ok'))
                 .catch((err) => next(err));
         });
+        return undefined;
     }
 );
 
@@ -373,6 +375,7 @@ router.post(
                 .then(() => res.send('ok'))
                 .catch((err) => next(err));
         });
+        return undefined;
     }
 );
 
@@ -427,6 +430,7 @@ router.post(
             .save(session)
             .then(() => res.send('ok'))
             .catch((err) => next(err));
+        return undefined;
     }
 );
 
@@ -456,6 +460,7 @@ router.post(
                 })
                 .catch((err) => next(err));
         });
+        return undefined;
     }
 );
 
@@ -485,6 +490,7 @@ router.get(
                 return res.status(HTTP_STATUS.OK).json(ezBIDS.updated);
             })
             .catch((err) => next(err));
+        return undefined;
     }
 );
 
@@ -609,6 +615,7 @@ router.post(
                 return res.send('ok');
             }
         );
+        return undefined;
     }
 );
 
@@ -629,6 +636,7 @@ router.patch(
             .save(session)
             .then(() => res.send('ok'))
             .catch((err) => next(err));
+        return undefined;
     }
 );
 

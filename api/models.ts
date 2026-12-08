@@ -35,6 +35,7 @@ export function connect(cb: CallbackWithoutResult) {
                 return cb(null);
             }
         );
+        return undefined;
     }
 }
 

@@ -178,7 +178,7 @@ async function handleUploaded(session) {
                     return cb(err);
                 }
                 await sessionStore.save(session);
-                cb();
+                return cb();
             });
         }
     );
