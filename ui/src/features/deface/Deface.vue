@@ -306,7 +306,7 @@ export default defineComponent({
             if (!this.session.deface_finish_date) {
                 return cb('Please wait for defacing to finish');
             }
-            cb();
+            return cb();
         },
     },
 });

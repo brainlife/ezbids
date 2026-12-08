@@ -687,6 +687,7 @@ export default defineComponent({
             if (item.details.type === 'integer') return 'input-integer';
             if (item.details.type === 'boolean') return 'select-boolean';
             if (item.details.enum) return 'select-enum';
+            return undefined;
         },
         parseArrayValues(value, details) {
             // type of value is stored details.
@@ -1224,9 +1225,9 @@ export default defineComponent({
             if (details?.anyOf?.length > 0) {
                 if (details.anyOf[0].type) return this.parseDefaultValue(details.anyOf[0].type);
                 else {
-                    details.anyOf.forEach((item: any) => {
+                    for (const item of details.anyOf) {
                         if (item.type) return this.parseDefaultValue(item.type);
-                    });
+                    }
                     return '';
                 }
             }
@@ -1237,9 +1238,9 @@ export default defineComponent({
             if (details?.anyOf?.length > 0) {
                 if (details.anyOf[0].type) return details.anyOf[0].type;
                 else {
-                    details.anyOf.forEach((item: any) => {
+                    for (const item of details.anyOf) {
                         if (item.type) return item.type;
-                    });
+                    }
                     return 'string';
                 }
             }
@@ -1265,6 +1266,7 @@ export default defineComponent({
             if (type === 'boolean') return 'Select';
             if (type === 'array') return 'Enter array []';
             if (type === 'object') return 'Enter object {}';
+            return undefined;
         },
         formatType(type) {
             //string (bids_uri) -> string
