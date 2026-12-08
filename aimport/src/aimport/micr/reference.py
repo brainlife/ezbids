@@ -557,7 +557,7 @@ def key_ok(array_meta: Mapping[str, Any], key: str) -> bool:
 def _array_of(chunks: Mapping[str, Any], out_rel: str) -> tuple[str, dict, str]:
     arrays = chunks.get("arrays") if isinstance(chunks, Mapping) else None
     if not isinstance(arrays, Mapping):
-        raise ValueError("not a chunk map")
+        raise TypeError("not a chunk map")
     _segments(out_rel)
     best = None
     for prefix, meta in arrays.items():
@@ -647,7 +647,7 @@ def read_array(
     arrays = chunks.get("arrays") if isinstance(chunks, Mapping) else None
     meta = arrays.get(array_rel) if isinstance(arrays, Mapping) else None
     if not isinstance(meta, Mapping):
-        raise ValueError("not a referenced array")
+        raise TypeError("not a referenced array")
     keys = list(chunk_keys(meta))
     name = "zarr.json" if meta.get("zarr_format") == 3 else ".zarray"
     doc = Path(bids_root).joinpath(*_segments(array_rel), name).read_bytes()

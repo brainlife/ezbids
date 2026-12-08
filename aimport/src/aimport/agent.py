@@ -169,9 +169,10 @@ def client_from_env() -> LLMClient | None:
         return ClaudeClient(model) if os.environ.get("ANTHROPIC_API_KEY") else None
     if low.startswith(("gpt", "o1", "o3")):
         return AutobidsifyClient(model) if os.environ.get("OPENAI_API_KEY") else None
-    if low.startswith("qwen"):
-        if os.environ.get("OLLAMA_BASE_URL") or os.environ.get("DASHSCOPE_API_KEY"):
-            return AutobidsifyClient(model)
+    if low.startswith("qwen") and (
+        os.environ.get("OLLAMA_BASE_URL") or os.environ.get("DASHSCOPE_API_KEY")
+    ):
+        return AutobidsifyClient(model)
     return None
 
 

@@ -21,7 +21,7 @@ ExtTable = dict[tuple[str, str, str], tuple[str, list[str] | None]]
 def _validate_row(i: int, row: object) -> None:
     where = f"mappings[{i}]"
     if not isinstance(row, dict):
-        raise ValueError(f"{where}: row must be a mapping")
+        raise TypeError(f"{where}: row must be a mapping")
     bids, bl = row.get("bids"), row.get("brainlife")
     if not isinstance(bids, dict) or not bids.get("datatype"):
         raise ValueError(f"{where} ({row}): missing bids.datatype")

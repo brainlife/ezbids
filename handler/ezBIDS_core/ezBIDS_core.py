@@ -368,8 +368,7 @@ def fix_multiple_dots(uploaded_img_list):
             ]
 
             if len(corresponding_files):
-                for f in corresponding_files:
-                    typo_files.append(f)
+                typo_files.extend(corresponding_files)
 
         if len(typo_files):
             for typo in typo_files:
@@ -1592,17 +1591,17 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
         Information pertaining to phenotype and metadata of subjects.
     """
     date_counter = 1
-    subject_idx_counter = 0
     subs_information = []
     participants_info = {}
     # Determine unique subjects from uploaded dataset
-    for sub in np.unique([x["subject"] for x in dataset_list]):
+    for subject_idx_counter, sub in enumerate(
+        np.unique([x["subject"] for x in dataset_list])
+    ):
         sub_dics_list = [x for x in dataset_list if x["subject"] == sub]
 
         # Give each subject a unique subject_idx value
         for x in sub_dics_list:
             x["subject_idx"] = subject_idx_counter
-        subject_idx_counter += 1
 
         # Organize phenotype (e.g., species, sex, age, handedness) information
         bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[
@@ -1669,7 +1668,6 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
 
         # Determine all unique sessions (if applicable) per subject
         unique_ses_date_times = []
-        session_idx_counter = 0
         ses_dates = list({(x["session"], x["AcquisitionDate"]) for x in sub_dics_list})
 
         # Session information includes the following metadata: session, AcquisitionDate, and AcquisitionTime
@@ -1702,9 +1700,8 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
             )
 
         # For each session per subject, give a unique session_idx value
-        for dic in unique_ses_date_times:
+        for session_idx_counter, dic in enumerate(unique_ses_date_times):
             dic["session_idx"] = session_idx_counter
-            session_idx_counter += 1
 
         # Pair patient information (PatientID, PatientName, PatientBirthDate) with corresponding session information
         patient_info = []

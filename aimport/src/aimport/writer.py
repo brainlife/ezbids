@@ -133,7 +133,7 @@ def write_clean_nifti(
     """
     img = nib.load(str(src))
     if not isinstance(img, nib.Nifti1Image) or isinstance(img, nib.Nifti2Image):
-        raise ValueError(
+        raise TypeError(
             f"only NIfTI-1 images can be written, not {type(img).__name__}: {src.name}"
         )
     hdr = img.header.copy()

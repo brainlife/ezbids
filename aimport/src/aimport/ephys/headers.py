@@ -361,13 +361,7 @@ def _keep(t: str, ident: bool) -> bool:
         return False
     if not ident and _TIME.fullmatch(t):
         return False  # a time of day alone identifies nothing and appears in acq_time
-    if (
-        not ident
-        and not any(c.isalpha() for c in t)
-        and sum(c.isdigit() for c in t) < 6
-    ):
-        return False  # numbers, versions and times
-    return True
+    return ident or any(c.isalpha() for c in t) or sum(c.isdigit() for c in t) >= 6
 
 
 def _strings(value: Any) -> list[str]:

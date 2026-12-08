@@ -171,8 +171,8 @@ def pyramid_levels(info: ImageInfo) -> list[dict[str, int]]:
     ):
         plane = max(size[a] * factors[a] for a in shape if a != "z")
         nxt = dict(factors)
-        for a in shape:
-            if shape[a] // factors[a] < 2:
+        for a, dimension in shape.items():
+            if dimension // factors[a] < 2:
                 continue
             if a == "z" and size[a] * factors[a] > plane:
                 continue

@@ -1570,7 +1570,7 @@ class _AncillaryWriter:
             except (ValueError, UnicodeDecodeError) as exc:
                 raise ValueError(f"{a.path}: not valid JSON") from exc
         if not isinstance(data, dict):
-            raise ValueError(f"{a.path}: not a JSON object")
+            raise TypeError(f"{a.path}: not a JSON object")
         data = clean_json(data, self.terms)
         table = dest[: -len(".json")] + ".tsv"
         if table in self.refused_paths:

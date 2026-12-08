@@ -301,7 +301,7 @@ class Plan:
         Raises ValueError (naming no value) for anything invalid; a bad edit changes nothing. Unapproves.
         """
         if not isinstance(edits, dict):
-            raise ValueError("event_names must be an object")
+            raise TypeError("event_names must be an object")
         for k, v in edits.items():
             if k not in self.event_names:
                 raise ValueError("unknown event code")
@@ -366,11 +366,11 @@ def _edit_action(a: AncillaryEntry, edit: dict) -> str:
 
 
 def _check_ancillary_edit(a: AncillaryEntry, edit: dict) -> None:
-    for k in edit:
+    for k, value in edit.items():
         if k == "id":
             continue
         if k == "path":
-            if edit[k] != a.path:
+            if value != a.path:
                 raise ValueError(
                     f"{a.id}: the path of an ancillary file cannot be changed"
                 )
