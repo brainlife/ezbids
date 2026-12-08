@@ -80,13 +80,13 @@
                         <Description v-if="page === 'description'" ref="description" />
                         <Subject v-if="page === 'subject'" ref="subject" />
                         <SeriesPage v-if="page === 'seriespage'" ref="seriespage" @niivue="openNiivue" />
-                        <Events v-if="page === 'event'" ref="event" @mapObjects="mapObjects" />
+                        <Events v-if="page === 'event'" ref="event" @map-objects="mapObjects" />
                         <Objects
                             v-if="page === 'object'"
                             ref="object"
                             @niivue="openNiivue"
-                            @mapObjects="mapObjects"
-                            @updateObject="updateObject"
+                            @map-objects="mapObjects"
+                            @update-object="updateObject"
                         />
                         <Deface v-if="page === 'deface'" ref="deface" @niivue="openNiivue" />
                         <Participant v-if="page === 'participant'" ref="participant" />
@@ -95,11 +95,11 @@
                     </div>
                 </div>
                 <footer v-if="session" class="page-action">
-                    <el-button style="width: 260px" v-if="backLabel" :type="backButtonType" @click="back">
+                    <el-button v-if="backLabel" style="width: 260px" :type="backButtonType" @click="back">
                         <font-awesome-icon :icon="['fas', 'angle-left']" />
                         {{ backLabel }}
                     </el-button>
-                    <el-button style="width: 260px" v-if="nextLabel" type="primary" @click="next">
+                    <el-button v-if="nextLabel" style="width: 260px" type="primary" @click="next">
                         {{ nextLabel }}
                         <font-awesome-icon :icon="['fas', 'angle-right']" />
                     </el-button>

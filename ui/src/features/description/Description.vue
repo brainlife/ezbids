@@ -230,7 +230,7 @@ export default defineComponent({
     methods: {
         isValid(cb: (v?: string) => void) {
             // @ts-ignore
-            return this.$refs['descForm'].validate((valid) => {
+            return this.$refs.descForm.validate((valid) => {
                 if (valid) return cb();
                 else cb('Please correct all issues on the form.');
             });

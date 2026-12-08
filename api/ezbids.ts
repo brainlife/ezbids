@@ -54,7 +54,7 @@ app.use('/', require('./controllers'));
 //error handling
 //app.use(expressWinston.errorLogger(config.logger.winston));
 app.use(function (err, req, res, next) {
-    if (typeof err == 'string') err = { message: err };
+    if (typeof err === 'string') err = { message: err };
 
     if (!err.name || err.name != 'UnauthorizedError') {
         console.error(err);

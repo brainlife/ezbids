@@ -317,7 +317,7 @@ const store = createStore({
                         // }
 
                         item.sidecar = sidecar;
-                        item['sidecar_json'] = JSON.stringify(sidecar, null, 4);
+                        item.sidecar_json = JSON.stringify(sidecar, null, 4);
                     }
                 });
             });

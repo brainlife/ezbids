@@ -731,7 +731,7 @@ export default defineComponent({
                 - BolusCutOffDelayTime
                 - BolusCutOffTechnique
             */
-            if (type_str === 'perf/asl' && ['CASL', 'PCASL'].includes(this.formData['ArterialSpinLabelingType'])) {
+            if (type_str === 'perf/asl' && ['CASL', 'PCASL'].includes(this.formData.ArterialSpinLabelingType)) {
                 let bad_keys = [
                     'PASLType',
                     'LabelingSlabThickness',
@@ -1178,7 +1178,7 @@ export default defineComponent({
 
             if (item.details.items.type == 'number') {
                 // If the value is a string that represents a single number or a list of numbers separated by commas
-                if (typeof value == 'string') {
+                if (typeof value === 'string') {
                     // If it’s a single number, try to parse it
                     if (!isNaN(Number(value))) {
                         value = Number(value);
@@ -1200,7 +1200,7 @@ export default defineComponent({
                 }
 
                 // Check if value is a number
-                if (typeof value == 'number') return true;
+                if (typeof value === 'number') return true;
 
                 // Check if value is an array
                 if (Array.isArray(value)) {
@@ -1209,7 +1209,7 @@ export default defineComponent({
                     // Check if array has empty string
                     if (value.length == 1 && value[0] == '') return true;
                     // Check if array has only number values
-                    if (value.every((item: any) => typeof item == 'number')) return true;
+                    if (value.every((item: any) => typeof item === 'number')) return true;
                 }
 
                 return 'The value should be a number or an array of numbers';
@@ -1275,13 +1275,13 @@ export default defineComponent({
         parseOptionsEnum(enumArray) {
             // return enumArray;
             const array = enumArray.map((item: any) => {
-                if (typeof item == 'object') {
+                if (typeof item === 'object') {
                     // "$ref": "objects.enums.CASL.value"
-                    if (item['$ref']) {
+                    if (item.$ref) {
                         // objects.enums.CASL.value -> CASL
                         // regex to get CASL
                         const regex = /objects.enums.(\w+).value/;
-                        const refObject = regex.exec(item['$ref']);
+                        const refObject = regex.exec(item.$ref);
                         // Spec PED info contains the phrase "Minus" rather than the actual symbol (-). Correct this here
                         if (refObject[1].endsWith('Minus')) {
                             refObject[1] = refObject[1].replace('Minus', '-');
