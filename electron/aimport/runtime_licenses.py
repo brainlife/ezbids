@@ -10,6 +10,7 @@ Reads every installed distribution's metadata (importlib.metadata, so exactly th
   licence files, then the extra licence files given on the command line (e.g. the Neuroglancer client's).
 Standard library only.
 """
+
 from __future__ import annotations
 
 import re
@@ -36,7 +37,11 @@ def licence_of(meta) -> str:
     field = (meta.get("License") or "").strip()
     if field and "\n" not in field and len(field) <= 120 and field.upper() != "UNKNOWN":
         return field
-    trove = [c.split("::")[-1].strip() for c in meta.get_all("Classifier") or [] if c.startswith("License ::")]
+    trove = [
+        c.split("::")[-1].strip()
+        for c in meta.get_all("Classifier") or []
+        if c.startswith("License ::")
+    ]
     return "; ".join(trove) or "UNKNOWN"
 
 
@@ -55,8 +60,15 @@ def licence_files(dist) -> list[Path]:
     out = []
     for f in dist.files or []:
         parts = Path(str(f)).parts
-        if parts and parts[0].endswith(".dist-info") and (
-                "licenses" in parts[1:-1] or "license_files" in parts[1:-1] or _LICENCE_FILE.match(parts[-1])):
+        if (
+            parts
+            and parts[0].endswith(".dist-info")
+            and (
+                "licenses" in parts[1:-1]
+                or "license_files" in parts[1:-1]
+                or _LICENCE_FILE.match(parts[-1])
+            )
+        ):
             out.append(Path(dist.locate_file(f)))
     return sorted(out)
 
@@ -84,8 +96,10 @@ def main(argv: list[str]) -> int:
             unknown.append(f"{name} {version}")
 
     with out.open("w", encoding="utf-8") as fh:
-        fh.write("Third-party software in the ezBIDS desktop aimport runtime\n"
-                 "(Python packages from aimport/uv.lock, without the GPL-licensed \"czi\" extra)\n\n")
+        fh.write(
+            "Third-party software in the ezBIDS desktop aimport runtime\n"
+            '(Python packages from aimport/uv.lock, without the GPL-licensed "czi" extra)\n\n'
+        )
         width = max(len(f"{n} {v}") for n, v, _ in rows)
         for n, v, lic in rows:
             fh.write(f"{f'{n} {v}':<{width}}  {lic}\n")
@@ -98,13 +112,19 @@ def main(argv: list[str]) -> int:
             fh.write(Path(path).read_text(encoding="utf-8", errors="replace"))
 
     print(f"  {len(rows)} packages, licences written to {out.name}")
-    for title, items in (("LGPL (weak copyleft, allowed)", weak), ("licence not in metadata", unknown)):
+    for title, items in (
+        ("LGPL (weak copyleft, allowed)", weak),
+        ("licence not in metadata", unknown),
+    ):
         if items:
             print(f"  {title}:")
             for item in items:
                 print(f"    {item}")
     if bad:
-        print("ERROR: the desktop runtime must not ship these (GPL/AGPL or the CZI extra):", file=sys.stderr)
+        print(
+            "ERROR: the desktop runtime must not ship these (GPL/AGPL or the CZI extra):",
+            file=sys.stderr,
+        )
         for item in bad:
             print(f"    {item}", file=sys.stderr)
         return 1

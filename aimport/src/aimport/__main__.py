@@ -8,6 +8,7 @@ variable (preferred: --token is visible in the process list). Requests whose Hos
 127.0.0.1/localhost/[::1] with the port (or a --host-allow value, e.g. when the published port
 differs from --port) get 421, against DNS rebinding.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,19 +28,37 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--keys", required=True, type=Path)
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--host", default="127.0.0.1")
-    serve.add_argument("--token", default=None, help="prefer the AIMPORT_TOKEN environment variable")
-    serve.add_argument("--host-allow", action="append", default=[], help="allowed Host header (repeatable)")
-    serve.add_argument("--origin", action="append", default=[], help="allowed CORS origin (repeatable)")
+    serve.add_argument(
+        "--token", default=None, help="prefer the AIMPORT_TOKEN environment variable"
+    )
+    serve.add_argument(
+        "--host-allow",
+        action="append",
+        default=[],
+        help="allowed Host header (repeatable)",
+    )
+    serve.add_argument(
+        "--origin", action="append", default=[], help="allowed CORS origin (repeatable)"
+    )
     args = parser.parse_args(argv)
     token = os.environ.get("AIMPORT_TOKEN") or args.token
     if not token:
         parser.error("AIMPORT_TOKEN (or --token) is required")
     if not os.environ.get("AIMPORT_TOKEN"):
-        print("aimport: warning: --token is visible in the process list; use AIMPORT_TOKEN", file=sys.stderr)
+        print(
+            "aimport: warning: --token is visible in the process list; use AIMPORT_TOKEN",
+            file=sys.stderr,
+        )
     if args.host not in LOOPBACK and os.environ.get("AIMPORT_IN_CONTAINER") != "1":
-        parser.error(f"--host {args.host} is only allowed inside the container (AIMPORT_IN_CONTAINER=1); "
-                     f"outside it use {', '.join(LOOPBACK)}")
-    hosts = args.host_allow or [f"127.0.0.1:{args.port}", f"localhost:{args.port}", f"[::1]:{args.port}"]
+        parser.error(
+            f"--host {args.host} is only allowed inside the container (AIMPORT_IN_CONTAINER=1); "
+            f"outside it use {', '.join(LOOPBACK)}"
+        )
+    hosts = args.host_allow or [
+        f"127.0.0.1:{args.port}",
+        f"localhost:{args.port}",
+        f"[::1]:{args.port}",
+    ]
 
     import uvicorn
 

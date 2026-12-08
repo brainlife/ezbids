@@ -5,6 +5,7 @@
 label list, which the reviewer may rename. Raw annotation text never leaves this module's callers'
 local files: not to the LLM, the plan, the API or the output.
 """
+
 from __future__ import annotations
 
 import re
@@ -14,14 +15,49 @@ from functools import lru_cache
 from aimport.scrub import redact
 
 SAFE_WORDS: tuple[str, ...] = (
-    "rest", "eyes open", "eyes closed", "eo", "ec", "start", "stop", "begin", "end", "onset", "offset",
-    "stimulus", "response", "target", "standard", "deviant", "novel", "cue", "feedback", "button", "left",
-    "right", "correct", "incorrect", "blink", "artifact", "movement", "seizure", "spike", "sleep", "wake",
-    "photic", "hyperventilation", "baseline", "trigger", "marker", "task",
+    "rest",
+    "eyes open",
+    "eyes closed",
+    "eo",
+    "ec",
+    "start",
+    "stop",
+    "begin",
+    "end",
+    "onset",
+    "offset",
+    "stimulus",
+    "response",
+    "target",
+    "standard",
+    "deviant",
+    "novel",
+    "cue",
+    "feedback",
+    "button",
+    "left",
+    "right",
+    "correct",
+    "incorrect",
+    "blink",
+    "artifact",
+    "movement",
+    "seizure",
+    "spike",
+    "sleep",
+    "wake",
+    "photic",
+    "hyperventilation",
+    "baseline",
+    "trigger",
+    "marker",
+    "task",
 )
 
 SAFE_PATTERNS: tuple[re.Pattern, ...] = tuple(
-    re.compile(p, re.I | re.A)  # ASCII only: no non-ASCII digits, no case folds such as "ſ" or the Kelvin sign
+    re.compile(
+        p, re.I | re.A
+    )  # ASCII only: no non-ASCII digits, no case folds such as "ſ" or the Kelvin sign
     for p in (
         r"^\d{1,6}$",
         r"^(Stimulus|Response)/\s*[SR]\s*\d{1,4}$",
@@ -55,7 +91,9 @@ _NON_ALNUM = re.compile(r"[\W_]+")
 
 @lru_cache(maxsize=8)
 def _squashed_terms(terms: frozenset[str]) -> frozenset[str]:
-    return frozenset(q for q in (_NON_ALNUM.sub("", t).casefold() for t in terms) if len(q) >= 3)
+    return frozenset(
+        q for q in (_NON_ALNUM.sub("", t).casefold() for t in terms) if len(q) >= 3
+    )
 
 
 def holds_term(text: str, terms: set[str]) -> bool:
@@ -79,7 +117,9 @@ def _keep(text: str, terms: set[str]) -> bool:
     return is_safe(s) and not holds_term(s, terms)
 
 
-def code(descriptions_by_recording: list[list[str]], terms: set[str]) -> tuple[dict[str, str], dict[str, str]]:
+def code(
+    descriptions_by_recording: list[list[str]], terms: set[str]
+) -> tuple[dict[str, str], dict[str, str]]:
     """Map every description to a safe label (kept as written) or a code ``E001``, ``E002``, ...
 
     Recordings are taken in the order given (sorted record order), descriptions in onset order; codes

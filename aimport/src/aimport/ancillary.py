@@ -24,6 +24,7 @@ Privacy rules:
   current plan, so a subject renamed in review takes its files along. A file whose name holds a
   term is not listed.
 """
+
 from __future__ import annotations
 
 import gzip
@@ -61,9 +62,15 @@ DATE_SHARE = 0.8  # a column is a date column when this share of its non-n/a cel
 DATEISH_SHARE = 0.5  # ... and is dropped by default when this share looks like dates that cannot all be read
 FREE_TEXT_SHARE = 0.5  # a column is free text when more than this share of its cells have FREE_TEXT_WORDS words
 FREE_TEXT_WORDS = 4
-ROOT_DEPTH = 2  # how far below the input folder a dataset_description.json is looked for
+ROOT_DEPTH = (
+    2  # how far below the input folder a dataset_description.json is looked for
+)
 FOLDERS = ("code", "docs", "stimuli", "logs") + NEVER_KEEP
-TEXT_ONLY_FOLDERS = ("code", "docs", "logs")  # binary files are never uploaded from these
+TEXT_ONLY_FOLDERS = (
+    "code",
+    "docs",
+    "logs",
+)  # binary files are never uploaded from these
 TABLE_STEMS = ("participants", "samples")
 SUB_TABLES = ("sessions", "scans")
 KEY_NAME = "aimport-key"
@@ -74,12 +81,28 @@ COMPANION_EXTS = (".tsv.gz", ".tsv", ".json")
 # substring, so first_name/surname/dateofbirth are caught; a false match only drops a column by default.
 IDENTIFYING_COLUMNS = re.compile(
     r"name|birth|dob|mrn|ssn|address|street|zip|postal|e-?mail|phone|initials|notes?|comments?|remarks?"
-    r"|observation|history|free.?text", re.IGNORECASE)
-_ID_TOKEN = re.compile(r"(?:^|[^a-z0-9])id(?:$|[^a-z0-9])")  # hospital_id, id, record id (lowercased)
+    r"|observation|history|free.?text",
+    re.IGNORECASE,
+)
+_ID_TOKEN = re.compile(
+    r"(?:^|[^a-z0-9])id(?:$|[^a-z0-9])"
+)  # hospital_id, id, record id (lowercased)
 _ID_CAMEL = re.compile(r"[a-z]ID(?:$|[^a-zA-Z])")  # PatientID, StudyID
 _AGE = re.compile(r"age(?![a-z])", re.IGNORECASE)
-_AGE_PREFIXES = ("subject", "patient", "participant", "scan", "visit", "onset", "baseline", "enrollment",
-                 "enrolment", "diagnosis", "death", "gestational")
+_AGE_PREFIXES = (
+    "subject",
+    "patient",
+    "participant",
+    "scan",
+    "visit",
+    "onset",
+    "baseline",
+    "enrollment",
+    "enrolment",
+    "diagnosis",
+    "death",
+    "gestational",
+)
 _AGE_UNITS = (("month", 12), ("week", 52), ("day", 365))
 _ENTITY_STEM = re.compile(r"^((?:[a-zA-Z0-9]+-[a-zA-Z0-9]+_)*)([a-zA-Z0-9]+)$")
 _SUB_DIR = re.compile(r"^sub-[a-zA-Z0-9]+$")
@@ -88,13 +111,40 @@ _TOKEN = re.compile(r"(sub|ses)-<(\d+)>")
 _LEADING_NUMBER = re.compile(r"^\s*(\d+(?:\.\d+)?)")
 _RECORDING = re.compile(r"_recording-[a-zA-Z0-9]+")
 
-_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-_MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
-                "november", "december"]
+_MONTHS = [
+    "jan",
+    "feb",
+    "mar",
+    "apr",
+    "may",
+    "jun",
+    "jul",
+    "aug",
+    "sep",
+    "oct",
+    "nov",
+    "dec",
+]
+_MONTH_NAMES = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+]
 _MON = r"(?P<mon>[A-Za-z]{3,9})"
 _DATE_FORMATS = [  # each names its y/m/d (or mon) groups; s = time or separator tail kept as it is
-    re.compile(r"^(?P<y>\d{4})-(?P<m>\d{1,2})-(?P<d>\d{1,2})"
-               r"(?P<t>[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$"),
+    re.compile(
+        r"^(?P<y>\d{4})-(?P<m>\d{1,2})-(?P<d>\d{1,2})"
+        r"(?P<t>[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$"
+    ),
     re.compile(r"^(?P<y>(?:19|20)\d{2})(?P<m>\d{2})(?P<d>\d{2})$"),
     re.compile(r"^(?P<y>\d{4})/(?P<m>\d{1,2})/(?P<d>\d{1,2})$"),
     re.compile(r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<d>\d{1,2})$"),
@@ -106,27 +156,48 @@ _SLASH = {  # MM/DD/YYYY or DD/MM/YYYY: one reading per column
     "mdy": re.compile(r"^(?P<m>\d{1,2})/(?P<d>\d{1,2})/(?P<y>\d{4})$"),
     "dmy": re.compile(r"^(?P<d>\d{1,2})/(?P<m>\d{1,2})/(?P<y>\d{4})$"),
 }
-_DATEISH = re.compile(r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|^\d{8}$|(?:^|[^a-z])(?:jan|feb|mar|apr|may|jun|jul|aug|sep|"
-                      r"oct|nov|dec)[a-z]*\.?,?\s+\d|\d\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)",
-                      re.IGNORECASE)
+_DATEISH = re.compile(
+    r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|^\d{8}$|(?:^|[^a-z])(?:jan|feb|mar|apr|may|jun|jul|aug|sep|"
+    r"oct|nov|dec)[a-z]*\.?,?\s+\d|\d\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)",
+    re.IGNORECASE,
+)
 
-UNLINKED = ("participants.tsv and phenotype tables could not be linked to the imported subjects (the input has "
-            "no sub- folders): their rows are dropped and only the column descriptions are kept")
+UNLINKED = (
+    "participants.tsv and phenotype tables could not be linked to the imported subjects (the input has "
+    "no sub- folders): their rows are dropped and only the column descriptions are kept"
+)
 UNREVIEWED_TEXT = "kept columns are only redacted for known identifiers; other personal text may remain"
-NO_PARTICIPANT_ID = NOT_UPLOADABLE + "not linked by participant_id: cannot be de-identified per subject"
+NO_PARTICIPANT_ID = (
+    NOT_UPLOADABLE + "not linked by participant_id: cannot be de-identified per subject"
+)
 RAGGED = NOT_UPLOADABLE + "some rows do not have as many fields as the header"
 LINK = NOT_UPLOADABLE + "a symbolic link (links are never followed)"
 NO_IMAGE = NOT_UPLOADABLE + "no imaging file in this import matches it"
 # inherited (root, subject or session level) electrophysiology sidecars: aimport writes its own
-EPHYS_SIDECAR_SUFFIXES = frozenset({"eeg", "meg", "ieeg", "nirs", "emg", "channels", "electrodes", "coordsystem",
-                                    "optodes"})
+EPHYS_SIDECAR_SUFFIXES = frozenset(
+    {
+        "eeg",
+        "meg",
+        "ieeg",
+        "nirs",
+        "emg",
+        "channels",
+        "electrodes",
+        "coordsystem",
+        "optodes",
+    }
+)
 EPHYS_SIDECAR_REASON = "electrophysiology sidecars are generated by aimport"
 
 
 def path_terms(terms: set[str]) -> set[str]:
     """Terms checked in output names: short numbers ("01") would match the generated labels, and BIDS
     vocabulary (``sub``, ``task``, ``T1w``) names every output (scrub.without_bids_words)."""
-    return {t for t in without_bids_words(terms) if not (t.isdigit() and len(t) < PATH_NUMERIC_MIN)}
+    return {
+        t
+        for t in without_bids_words(terms)
+        if not (t.isdigit() and len(t) < PATH_NUMERIC_MIN)
+    }
 
 
 def _inside(path: Path, root: Path) -> bool:
@@ -138,6 +209,7 @@ def _skipped_name(name: str) -> bool:
 
 
 # --- the BIDS root, links and safe sources --------------------------------------------
+
 
 def bids_root(input_dir: Path) -> Path:
     """input_dir, or the first folder up to ROOT_DEPTH levels below it with a dataset_description.json.
@@ -156,8 +228,14 @@ def bids_root(input_dir: Path) -> Path:
                 children = sorted(d.iterdir())
             except OSError:
                 continue
-            nxt += [c for c in children if c.is_dir() and not c.is_symlink() and not _skipped_name(c.name)
-                    and c.name not in NEVER_KEEP]
+            nxt += [
+                c
+                for c in children
+                if c.is_dir()
+                and not c.is_symlink()
+                and not _skipped_name(c.name)
+                and c.name not in NEVER_KEEP
+            ]
         level = nxt
     return input_dir
 
@@ -214,6 +292,7 @@ def _folder_walk(src: Path, root: Path) -> tuple[list[Path], list[Path]]:
 
 # --- detection ---------------------------------------------------------------------
 
+
 def _split_ext(name: str) -> tuple[str, str] | None:
     for ext in COMPANION_EXTS:
         if name.endswith(ext):
@@ -226,13 +305,15 @@ def _entity_file(name: str, prefix: str, schema: Schema) -> tuple[str, str] | No
     split = _split_ext(name)
     if not name.startswith(prefix) or split is None:
         return None
-    m = _ENTITY_STEM.match(split[0][len(prefix):])
+    m = _ENTITY_STEM.match(split[0][len(prefix) :])
     if not m or not schema.is_suffix(m.group(2)):
         return None
     return m.group(1), m.group(2)
 
 
-def _level_file(name: str, prefix: str, tables: tuple[str, ...], schema: Schema) -> bool:
+def _level_file(
+    name: str, prefix: str, tables: tuple[str, ...], schema: Schema
+) -> bool:
     """A file directly in a sub-/ses- folder: a sessions/scans table or an inherited sidecar."""
     parts = _entity_file(name, prefix, schema)
     if parts is None or name.endswith(".tsv.gz"):
@@ -245,8 +326,12 @@ def _level_file(name: str, prefix: str, tables: tuple[str, ...], schema: Schema)
 
 def _root_inherited(name: str, schema: Schema) -> bool:
     parts = _entity_file(name, "", schema)
-    return (parts is not None and not name.startswith("sub-") and not name.endswith(".tsv.gz")
-            and parts[1] not in SUB_TABLES)
+    return (
+        parts is not None
+        and not name.startswith("sub-")
+        and not name.endswith(".tsv.gz")
+        and parts[1] not in SUB_TABLES
+    )
 
 
 def _root_names(schema: Schema) -> dict[str, str]:
@@ -261,8 +346,12 @@ def _root_names(schema: Schema) -> dict[str, str]:
     return names
 
 
-def find_ancillary(input_dir: Path, schema: Schema, exclude: Sequence[str] = (),
-                   hidden: list[Path] | None = None) -> list[Path]:
+def find_ancillary(
+    input_dir: Path,
+    schema: Schema,
+    exclude: Sequence[str] = (),
+    hidden: list[Path] | None = None,
+) -> list[Path]:
     """Ancillary files and folders under the BIDS root of input_dir (paths start with that root).
 
     The root: rules.files.common.core/tables (files, and code/ docs/ stimuli/ logs/ sourcedata/
@@ -278,7 +367,14 @@ def find_ancillary(input_dir: Path, schema: Schema, exclude: Sequence[str] = (),
     if not root.is_dir():
         return []
     names = _root_names(schema)
-    pheno = next((r["datatypes"][0] for r in schema.common_rules().values() if r.get("datatypes")), "phenotype")
+    pheno = next(
+        (
+            r["datatypes"][0]
+            for r in schema.common_rules().values()
+            if r.get("datatypes")
+        ),
+        "phenotype",
+    )
     found: list[Path] = []
     for child in _children(root):
         if child.is_symlink():
@@ -288,12 +384,19 @@ def find_ancillary(input_dir: Path, schema: Schema, exclude: Sequence[str] = (),
             if child.name in FOLDERS and child.name in names:
                 found.append(child)
             elif child.name == pheno:
-                found += [f for f in _children(child) if (f.is_symlink() or f.is_file())
-                          and f.name.endswith((".tsv", ".json"))]
+                found += [
+                    f
+                    for f in _children(child)
+                    if (f.is_symlink() or f.is_file())
+                    and f.name.endswith((".tsv", ".json"))
+                ]
             elif _SUB_DIR.match(child.name):
                 found += _subject_files(child, schema)
-        elif child.is_file() and child.name not in FOLDERS and (child.name in names
-                                                                or _root_inherited(child.name, schema)):
+        elif (
+            child.is_file()
+            and child.name not in FOLDERS
+            and (child.name in names or _root_inherited(child.name, schema))
+        ):
             found.append(child)
     if exclude:
         claimed = ClaimedPaths(input_dir, exclude)
@@ -310,12 +413,16 @@ def find_ancillary(input_dir: Path, schema: Schema, exclude: Sequence[str] = (),
 def _subject_files(sub: Path, schema: Schema) -> list[Path]:
     found = []
     for f in _children(sub):
-        if (f.is_symlink() or f.is_file()) and _level_file(f.name, sub.name + "_", SUB_TABLES, schema):
+        if (f.is_symlink() or f.is_file()) and _level_file(
+            f.name, sub.name + "_", SUB_TABLES, schema
+        ):
             found.append(f)
         elif f.is_dir() and not f.is_symlink() and _SES_DIR.match(f.name):
             prefix = f"{sub.name}_{f.name}_"
             for g in _children(f):
-                if (g.is_symlink() or g.is_file()) and _level_file(g.name, prefix, ("scans",), schema):
+                if (g.is_symlink() or g.is_file()) and _level_file(
+                    g.name, prefix, ("scans",), schema
+                ):
                     found.append(g)
                 elif g.is_dir() and not g.is_symlink() and schema.is_datatype(g.name):
                     found += _run_files(g, prefix, schema)
@@ -330,7 +437,10 @@ def _run_files(folder: Path, prefix: str, schema: Schema) -> list[Path]:
     names = {c.name for c in children}
     found = []
     for f in children:
-        if not (f.is_symlink() or f.is_file()) or _entity_file(f.name, prefix, schema) is None:
+        if (
+            not (f.is_symlink() or f.is_file())
+            or _entity_file(f.name, prefix, schema) is None
+        ):
             continue
         stem, ext = _split_ext(f.name)
         if ext == ".json" and any(stem + e in names for e in IMAGE_EXTS):
@@ -341,31 +451,62 @@ def _run_files(folder: Path, prefix: str, schema: Schema) -> list[Path]:
 
 # --- subjects, sessions and images of this import ------------------------------------------
 
+
 @dataclass
 class ImportMap:
     """Who and what this import holds. Never stored: labels are the input's own."""
 
-    labels: dict[int, str] = field(default_factory=dict)  # subject_idx -> original sub- folder label
-    subjects: dict[int, str] = field(default_factory=dict)  # subject_idx -> plan subject
-    session_labels: dict[tuple[int, int], str] = field(default_factory=dict)  # -> original ses- folder label
-    sessions: dict[tuple[int, int], str] = field(default_factory=dict)  # (subject_idx, session_idx) -> plan session
-    images: dict[str, str | None] = field(default_factory=dict)  # input-relative image -> written path (or None)
+    labels: dict[int, str] = field(
+        default_factory=dict
+    )  # subject_idx -> original sub- folder label
+    subjects: dict[int, str] = field(
+        default_factory=dict
+    )  # subject_idx -> plan subject
+    session_labels: dict[tuple[int, int], str] = field(
+        default_factory=dict
+    )  # -> original ses- folder label
+    sessions: dict[tuple[int, int], str] = field(
+        default_factory=dict
+    )  # (subject_idx, session_idx) -> plan session
+    images: dict[str, str | None] = field(
+        default_factory=dict
+    )  # input-relative image -> written path (or None)
 
     @property
     def subject_map(self) -> dict[str, str]:
-        return {label: self.subjects[i] for i, label in self.labels.items() if i in self.subjects}
+        return {
+            label: self.subjects[i]
+            for i, label in self.labels.items()
+            if i in self.subjects
+        }
 
     @property
     def session_map(self) -> dict[tuple[str, str], str]:
-        return {(self.labels[i], label): self.sessions[(i, j)] for (i, j), label in self.session_labels.items()
-                if i in self.labels and (i, j) in self.sessions}
+        return {
+            (self.labels[i], label): self.sessions[(i, j)]
+            for (i, j), label in self.session_labels.items()
+            if i in self.labels and (i, j) in self.sessions
+        }
 
     def subject_idx(self, label: str) -> int | None:
-        return next((i for i, lab in self.labels.items() if lab == label and i in self.subjects), None)
+        return next(
+            (
+                i
+                for i, lab in self.labels.items()
+                if lab == label and i in self.subjects
+            ),
+            None,
+        )
 
     def session_idx(self, i: int, label: str) -> int | None:
-        return next((j for (si, j), lab in self.session_labels.items()
-                     if si == i and lab == label and (i, j) in self.sessions), None)
+        return next(
+            (
+                j
+                for (si, j), lab in self.session_labels.items()
+                if si == i and lab == label and (i, j) in self.sessions
+            ),
+            None,
+        )
 
 
 def _folder(paths: list[str], prefix: str, label) -> str | None:
@@ -376,11 +517,13 @@ def _folder(paths: list[str], prefix: str, label) -> str | None:
     for path in paths:
         for part in Path(path).parts:
             if part.lower() == want:
-                return part[len(prefix) + 1:]
+                return part[len(prefix) + 1 :]
     return None
 
 
-def id_maps(core: CoreResult, entries: list[PlanEntry], written: dict[str, str] | None = None) -> ImportMap:
+def id_maps(
+    core: CoreResult, entries: list[PlanEntry], written: dict[str, str] | None = None
+) -> ImportMap:
     """The ImportMap of these plan entries.
 
     Only subjects whose input had a sub-<label> folder (and sessions with a ses-<label> folder) get
@@ -394,19 +537,32 @@ def id_maps(core: CoreResult, entries: list[PlanEntry], written: dict[str, str] 
     for e in entries:
         if ids.subjects.setdefault(e.subject_idx, e.subject) != e.subject:
             bad.add(e.subject_idx)
-        if e.session and ids.sessions.setdefault((e.subject_idx, e.session_idx), e.session) != e.session:
+        if (
+            e.session
+            and ids.sessions.setdefault((e.subject_idx, e.session_idx), e.session)
+            != e.session
+        ):
             bad.add((e.subject_idx, e.session_idx))
         s = by_idx.get(e.subject_idx)
         if s is None:
             continue
         paths = [str(i.get("file_directory", "")) for i in s.patient_info]
-        paths += [str(p) for o in core.objects if o.subject_idx == e.subject_idx for p in o.paths]
+        paths += [
+            str(p)
+            for o in core.objects
+            if o.subject_idx == e.subject_idx
+            for p in o.paths
+        ]
         label = _folder(paths, "sub", s.label)
         if label is not None:
             ids.labels[e.subject_idx] = label
         if e.session and e.session_idx < len(s.sessions):
-            ses_paths = [str(p) for o in core.objects if o.subject_idx == e.subject_idx
-                         and o.session_idx == e.session_idx for p in o.paths]
+            ses_paths = [
+                str(p)
+                for o in core.objects
+                if o.subject_idx == e.subject_idx and o.session_idx == e.session_idx
+                for p in o.paths
+            ]
             ses = _folder(ses_paths, "ses", s.sessions[e.session_idx].get("session"))
             if ses is not None:
                 ids.session_labels[(e.subject_idx, e.session_idx)] = ses
@@ -426,9 +582,13 @@ def id_maps(core: CoreResult, entries: list[PlanEntry], written: dict[str, str] 
         ids.images = dict(written)
     else:
         triples = {(e.series_idx, e.subject_idx, e.session_idx) for e in entries}
-        ids.images = {os.path.normpath(str(p)): None for o in core.objects
-                      if (o.series_idx, o.subject_idx, o.session_idx) in triples
-                      for p in o.paths if str(p).endswith(IMAGE_EXTS)}
+        ids.images = {
+            os.path.normpath(str(p)): None
+            for o in core.objects
+            if (o.series_idx, o.subject_idx, o.session_idx) in triples
+            for p in o.paths
+            if str(p).endswith(IMAGE_EXTS)
+        }
     return ids
 
 
@@ -449,7 +609,11 @@ def _tokenize(rel: str, ids: ImportMap) -> str | None:
     out = []
     for part in parts:
         for old, new in pairs:
-            part = re.sub(rf"(^|_){re.escape(old)}(?=_|$)", lambda m, new=new: m.group(1) + new, part)
+            part = re.sub(
+                rf"(^|_){re.escape(old)}(?=_|$)",
+                lambda m, new=new: m.group(1) + new,
+                part,
+            )
         out.append(part)
     return "/".join(out)
 
@@ -466,7 +630,11 @@ def _untokenize(source: str, ids: ImportMap, original: bool) -> str | None:
             sub = n
             value = ids.labels.get(n) if original else ids.subjects.get(n)
         else:
-            value = ids.session_labels.get((sub, n)) if original else ids.sessions.get((sub, n))
+            value = (
+                ids.session_labels.get((sub, n))
+                if original
+                else ids.sessions.get((sub, n))
+            )
         if value is None:
             missing = True
             return m.group(0)
@@ -484,7 +652,11 @@ def _token_ids(source: str) -> tuple[int | None, int | None]:
 def _in_datatype(rel: str, schema: Schema) -> bool:
     """A per-run companion: a file inside sub-*/[ses-*/]<datatype>/."""
     parts = rel.split("/")
-    return len(parts) >= 3 and parts[0].startswith("sub-") and schema.is_datatype(parts[-2])
+    return (
+        len(parts) >= 3
+        and parts[0].startswith("sub-")
+        and schema.is_datatype(parts[-2])
+    )
 
 
 def _run_key(path: str) -> tuple[str, str] | None:
@@ -502,6 +674,7 @@ def _run_key(path: str) -> tuple[str, str] | None:
 
 
 # --- tables --------------------------------------------------------------------------
+
 
 def _read_tsv(path: Path) -> tuple[list[str], list[list[str]], bool]:
     """(header, rows, ragged): tab-separated, no quoting; ragged when a row's field count differs."""
@@ -527,7 +700,11 @@ def _read_gz_rows(path: Path) -> tuple[list[str], bool]:
 
 
 def _identifying(header: str) -> bool:
-    return bool(IDENTIFYING_COLUMNS.search(header) or _ID_TOKEN.search(header.lower()) or _ID_CAMEL.search(header))
+    return bool(
+        IDENTIFYING_COLUMNS.search(header)
+        or _ID_TOKEN.search(header.lower())
+        or _ID_CAMEL.search(header)
+    )
 
 
 def _month(name: str) -> int | None:
@@ -590,7 +767,7 @@ def shift_date(value: str, days: int, slash: str = "mdy") -> str | None:
         parts["mon"] = _month_like(m.group("mon"), new.month)
     out = v
     for k in sorted(parts, key=lambda k: m.start(k), reverse=True):
-        out = out[: m.start(k)] + parts[k] + out[m.end(k):]
+        out = out[: m.start(k)] + parts[k] + out[m.end(k) :]
     return out
 
 
@@ -610,7 +787,9 @@ def _date_kind(values: list[str]) -> tuple[str, str, bool] | None:
     slash, ambiguous = _date_reading(vals)
     parsed = [v for v in vals if _match_date(v, slash)]
     dateish = [v for v in vals if _DATEISH.search(v)]
-    if len(parsed) >= DATE_SHARE * len(vals) and all(_match_date(v, slash) for v in dateish):
+    if len(parsed) >= DATE_SHARE * len(vals) and all(
+        _match_date(v, slash) for v in dateish
+    ):
         return "dates", slash, ambiguous
     if len(dateish) >= DATEISH_SHARE * len(vals):
         return "dateish", slash, False
@@ -619,7 +798,9 @@ def _date_kind(values: list[str]) -> tuple[str, str, bool] | None:
 
 def _free_text(values: list[str]) -> bool:
     vals = [v for v in values if v and v.lower() != NA]
-    return bool(vals) and sum(len(v.split()) >= FREE_TEXT_WORDS for v in vals) > FREE_TEXT_SHARE * len(vals)
+    return bool(vals) and sum(
+        len(v.split()) >= FREE_TEXT_WORDS for v in vals
+    ) > FREE_TEXT_SHARE * len(vals)
 
 
 def _age_cap(header: str) -> int | None:
@@ -644,7 +825,7 @@ def _cap(value: str, cap: int) -> str:
 
 def _label(value: str, prefix: str) -> str:
     v = value.strip()
-    return v[len(prefix) + 1:] if v.startswith(prefix + "-") else v
+    return v[len(prefix) + 1 :] if v.startswith(prefix + "-") else v
 
 
 def column_lock(header: str, values: list[str], terms: set[str]) -> list[str] | None:
@@ -666,11 +847,14 @@ def column_lock(header: str, values: list[str], terms: set[str]) -> list[str] | 
 def _needs_participant_id(rel: str) -> bool:
     """participants, samples and phenotype tables must link their rows by participant_id."""
     parts = rel.split("/")
-    return parts[0] == "phenotype" or (len(parts) == 1 and parts[0][: -len(".tsv")] in TABLE_STEMS)
+    return parts[0] == "phenotype" or (
+        len(parts) == 1 and parts[0][: -len(".tsv")] in TABLE_STEMS
+    )
 
 
-def _column_defaults(header: list[str], rows: list[list[str]],
-                     terms: set[str]) -> tuple[dict, list[str], dict[str, list[str]]]:
+def _column_defaults(
+    header: list[str], rows: list[list[str]], terms: set[str]
+) -> tuple[dict, list[str], dict[str, list[str]]]:
     columns, flags, locks = {}, [], {}
     for i, h in enumerate(header):
         if not h:
@@ -682,7 +866,9 @@ def _column_defaults(header: list[str], rows: list[list[str]],
             locks[key] = lock
         if key != h:
             columns[key] = "drop"
-            flags.append("a column name holds an identifying value: it is always dropped")
+            flags.append(
+                "a column name holds an identifying value: it is always dropped"
+            )
             continue
         if h in KEY_COLUMNS:
             columns[h] = "keep"
@@ -690,12 +876,18 @@ def _column_defaults(header: list[str], rows: list[list[str]],
         dates = _date_kind(values)
         if dates is not None and dates[0] == "dates":
             note = " (read as MM/DD/YYYY; could also be DD/MM/YYYY)" if dates[2] else ""
-            flags.append(f"{DATE_COLUMN}{h!r}: shifted by each subject's date offset{note}")
+            flags.append(
+                f"{DATE_COLUMN}{h!r}: shifted by each subject's date offset{note}"
+            )
         elif dates is not None:
-            flags.append(f"{DATE_COLUMN}{h!r} looks like dates that cannot all be read: dropped by default")
+            flags.append(
+                f"{DATE_COLUMN}{h!r} looks like dates that cannot all be read: dropped by default"
+            )
         if _identifying(h):
             columns[h] = "drop"
-            flags.append(f"column {h!r} looks identifying: dropped by default (if kept, its values are still redacted)")
+            flags.append(
+                f"column {h!r} looks identifying: dropped by default (if kept, its values are still redacted)"
+            )
         elif dates is not None:
             columns[h] = "shift_date" if dates[0] == "dates" else "drop"
         elif _free_text(values):
@@ -708,6 +900,7 @@ def _column_defaults(header: list[str], rows: list[list[str]],
 
 
 # --- planning ------------------------------------------------------------------------
+
 
 def _kind(rel: str, is_dir: bool, names: dict[str, str], schema: Schema) -> str:
     parts = rel.split("/")
@@ -747,8 +940,9 @@ def _head(path: Path, size: int = 8192) -> bytes:
     return data[:-1] if data and data[-1] >= 0xC0 else data
 
 
-def plan_ancillary(paths: list[Path], input_dir: Path, terms: set[str], ids: ImportMap,
-                   schema: Schema) -> list[AncillaryEntry]:
+def plan_ancillary(
+    paths: list[Path], input_dir: Path, terms: set[str], ids: ImportMap, schema: Schema
+) -> list[AncillaryEntry]:
     """Default entries for the files find_ancillary found (see the module docstring)."""
     input_dir = Path(input_dir)
     root = bids_root(input_dir)
@@ -764,24 +958,47 @@ def plan_ancillary(paths: list[Path], input_dir: Path, terms: set[str], ids: Imp
             continue  # its fields are Plan.dataset_description
         source = _tokenize(rel, ids)
         out = _untokenize(source, ids, original=False) if source is not None else None
-        if out is None or redact(out, pterms) != out or redact(source, pterms) != source:
+        if (
+            out is None
+            or redact(out, pterms) != out
+            or redact(source, pterms) != source
+        ):
             continue  # not in this import, or the name itself is identifying
         kind = _kind(rel, p.is_dir() and not p.is_symlink(), names, schema)
-        a = AncillaryEntry(id=f"a{len(entries)}", path=out, source=source, kind=kind, action="keep", columns={},
-                           content=None, flags=[], reason="redacted copy", locked=False, locked_columns={})
+        a = AncillaryEntry(
+            id=f"a{len(entries)}",
+            path=out,
+            source=source,
+            kind=kind,
+            action="keep",
+            columns={},
+            content=None,
+            flags=[],
+            reason="redacted copy",
+            locked=False,
+            locked_columns={},
+        )
         if p.is_symlink():
             _lock(a, LINK)
         elif _in_datatype(rel, schema) and _run_key(prefix + rel) not in image_keys:
             _lock(a, NO_IMAGE)
-        elif kind == "inherited_sidecar" and _sidecar_suffix(rel) in EPHYS_SIDECAR_SUFFIXES:
+        elif (
+            kind == "inherited_sidecar"
+            and _sidecar_suffix(rel) in EPHYS_SIDECAR_SUFFIXES
+        ):
             a.action, a.reason, a.locked = "drop", EPHYS_SIDECAR_REASON, True
         else:
             _defaults(a, p, rel, root, terms, ids)
             if _in_datatype(rel, schema):
-                a.reason = "written next to its imaging file, under that file's new name; " + a.reason
+                a.reason = (
+                    "written next to its imaging file, under that file's new name; "
+                    + a.reason
+                )
         entries.append(a)
     locked = {e.source for e in entries if e.locked}
-    for e in entries:  # the description of a table that is not uploaded is not uploaded either
+    for e in (
+        entries
+    ):  # the description of a table that is not uploaded is not uploaded either
         if e.source.endswith(".json") and e.source[: -len(".json")] + ".tsv" in locked:
             _lock(e, NOT_UPLOADABLE + "its table is not uploaded")
     return entries
@@ -804,11 +1021,16 @@ def _prefix(input_dir: Path, root: Path) -> str:
     return "" if rel == "." else rel + "/"
 
 
-def _defaults(a: AncillaryEntry, p: Path, rel: str, root: Path, terms: set[str], ids: ImportMap) -> None:
+def _defaults(
+    a: AncillaryEntry, p: Path, rel: str, root: Path, terms: set[str], ids: ImportMap
+) -> None:
     if a.kind == "folder":
         a.action = "drop"
         if rel == "sourcedata":
-            a.reason, a.locked = "sourcedata/ holds the raw, identifying data and is never uploaded", True
+            a.reason, a.locked = (
+                "sourcedata/ holds the raw, identifying data and is never uploaded",
+                True,
+            )
         elif rel == "derivatives":
             a.reason, a.locked = "derivatives are not imported in phase 1", True
         else:
@@ -827,7 +1049,9 @@ def _defaults(a: AncillaryEntry, p: Path, rel: str, root: Path, terms: set[str],
         if ragged:
             _lock(a, RAGGED)
         else:
-            a.reason = "every line holding an identifying value is cleared field by field"
+            a.reason = (
+                "every line holding an identifying value is cleared field by field"
+            )
         return
     if not a.path.endswith(".tsv"):
         return
@@ -850,30 +1074,45 @@ def _defaults(a: AncillaryEntry, p: Path, rel: str, root: Path, terms: set[str],
         i = header.index("participant_id")
         unknown = sum(_label(r[i], "sub") not in subject_map for r in rows)
         if not subject_map:
-            a.flags.append("rows cannot be linked to the imported subjects: rows dropped, column descriptions kept")
+            a.flags.append(
+                "rows cannot be linked to the imported subjects: rows dropped, column descriptions kept"
+            )
         elif unknown:
-            a.flags.append(f"{unknown} row(s) for people not in this import are dropped")
+            a.flags.append(
+                f"{unknown} row(s) for people not in this import are dropped"
+            )
     if "session_id" in header and rel.startswith("sub-"):
         i, sub = header.index("session_id"), rel.split("/")[0][4:]
         unknown = sum((sub, _label(r[i], "ses")) not in session_map for r in rows)
         if unknown:
-            a.flags.append(f"{unknown} row(s) for sessions not in this import are dropped")
+            a.flags.append(
+                f"{unknown} row(s) for sessions not in this import are dropped"
+            )
 
 
-def _folder_defaults(a: AncillaryEntry, p: Path, rel: str, root: Path, terms: set[str]) -> None:
+def _folder_defaults(
+    a: AncillaryEntry, p: Path, rel: str, root: Path, terms: set[str]
+) -> None:
     files, links = _folder_walk(p, root)
     text_only = rel in TEXT_ONLY_FOLDERS
-    a.reason = (f"{rel}/ is uploaded only if you keep it; text files are redacted"
-                + ("; binary files are never uploaded from it" if text_only else
-                   "; binary files are copied as they are"))
+    a.reason = f"{rel}/ is uploaded only if you keep it; text files are redacted" + (
+        "; binary files are never uploaded from it"
+        if text_only
+        else "; binary files are copied as they are"
+    )
     binary = [f for f in files if _is_text(_head(f)) is None]
     a.flags.append(f"{len(files)} files, {len(binary)} of them binary")
     for f in binary:
         name = redact(f.relative_to(root).as_posix(), terms)
-        a.flags.append(f"binary file not uploaded: {name}" if text_only else
-                       f"binary file copied as it is if kept: {name}")
+        a.flags.append(
+            f"binary file not uploaded: {name}"
+            if text_only
+            else f"binary file copied as it is if kept: {name}"
+        )
     for f in links:
-        a.flags.append(f"symbolic link skipped (links are never followed): {redact(f.relative_to(root).as_posix(), terms)}")
+        a.flags.append(
+            f"symbolic link skipped (links are never followed): {redact(f.relative_to(root).as_posix(), terms)}"
+        )
 
 
 def ancillary_warnings(entries: list[AncillaryEntry], ids: ImportMap) -> list[str]:
@@ -884,9 +1123,12 @@ def ancillary_warnings(entries: list[AncillaryEntry], ids: ImportMap) -> list[st
 
 def clean_json(data: dict, terms: set[str]) -> dict:
     """scrub_sidecar (drop identifying keys, redact values), then drop keys that hold a term."""
+
     def keys(value):
         if isinstance(value, dict):
-            return {k: keys(v) for k, v in value.items() if redact(str(k), terms) == str(k)}
+            return {
+                k: keys(v) for k, v in value.items() if redact(str(k), terms) == str(k)
+            }
         if isinstance(value, list):
             return [keys(v) for v in value]
         return value
@@ -894,7 +1136,9 @@ def clean_json(data: dict, terms: set[str]) -> dict:
     return keys(scrub_sidecar(data, terms))
 
 
-def read_dataset_description(input_dir: Path, terms: set[str]) -> tuple[str | None, dict]:
+def read_dataset_description(
+    input_dir: Path, terms: set[str]
+) -> tuple[str | None, dict]:
     """(redacted Name or None, the redacted DESCRIPTION_FIELDS) from the BIDS root's dataset_description.json."""
     root = bids_root(input_dir)
     path = root / "dataset_description.json"
@@ -914,24 +1158,37 @@ def read_dataset_description(input_dir: Path, terms: set[str]) -> tuple[str | No
 
 # --- writing -------------------------------------------------------------------------
 
+
 @dataclass
 class Generated:
     """What the BIDS writer generates for the top level; merged here with the supplied files."""
 
-    tables: dict[str, list[list[str]]] = field(default_factory=dict)  # rel -> rows, header first
+    tables: dict[str, list[list[str]]] = field(
+        default_factory=dict
+    )  # rel -> rows, header first
     jsons: dict[str, dict] = field(default_factory=dict)
     texts: dict[str, str] = field(default_factory=dict)
 
 
-def _merge(generated: list[list[str]], header: list[str], rows: list[dict],
-           key: str | tuple[str, ...]) -> tuple[list[str], list[dict]]:
+def _merge(
+    generated: list[list[str]],
+    header: list[str],
+    rows: list[dict],
+    key: str | tuple[str, ...],
+) -> tuple[list[str], list[dict]]:
     """Generated rows (participants by participant_id, samples by (participant_id, sample_id); in their
     order) with the supplied columns; supplied values win unless empty or n/a; supplied rows of other
     keys are appended. The first key column comes first, as supplied."""
     keys = (key,) if isinstance(key, str) else tuple(key)
     g_header, g_rows = generated[0], [dict(zip(generated[0], r)) for r in generated[1:]]
-    lead = keys[0] if len(keys) == 1 else next((h for h in header if h in keys), keys[0])
-    out_header = [lead] + [h for h in header if h != lead] + [h for h in g_header if h not in header and h != lead]
+    lead = (
+        keys[0] if len(keys) == 1 else next((h for h in header if h in keys), keys[0])
+    )
+    out_header = (
+        [lead]
+        + [h for h in header if h != lead]
+        + [h for h in g_header if h not in header and h != lead]
+    )
     out_header = list(dict.fromkeys(out_header))
 
     def k(r: dict) -> tuple[str, ...]:
@@ -946,16 +1203,35 @@ def _merge(generated: list[list[str]], header: list[str], rows: list[dict],
         row = {}
         for h in out_header:
             first, second = s.get(h), g.get(h)
-            row[h] = first if first not in (None, "", NA) else (second if second not in (None, "") else NA)
+            row[h] = (
+                first
+                if first not in (None, "", NA)
+                else (second if second not in (None, "") else NA)
+            )
         out.append(row)
     out += [{h: r.get(h, NA) for h in out_header} for r in by_key.values()]
     return out_header, out
 
 
 class _AncillaryWriter:
-    def __init__(self, plan: Plan, input_dir: Path, out_dir: Path, terms: set[str], ids: ImportMap,
-                 key: PseudonymKey, schema: Schema, generated: Generated | None):
-        self.plan, self.terms, self.key, self.ids, self.schema = plan, terms, key, ids, schema
+    def __init__(
+        self,
+        plan: Plan,
+        input_dir: Path,
+        out_dir: Path,
+        terms: set[str],
+        ids: ImportMap,
+        key: PseudonymKey,
+        schema: Schema,
+        generated: Generated | None,
+    ):
+        self.plan, self.terms, self.key, self.ids, self.schema = (
+            plan,
+            terms,
+            key,
+            ids,
+            schema,
+        )
         self.pterms = path_terms(terms)
         self.input_dir = Path(input_dir)
         self.root = bids_root(self.input_dir)
@@ -965,11 +1241,19 @@ class _AncillaryWriter:
         self.gen = generated or Generated()
         self.written: list[Path] = []
         self.headers: dict[str, list[str]] = {}  # written table -> its header
-        self.from_generated: dict[str, set[str]] = {}  # written table -> columns that came from the importer
-        self.scans_extra: dict[str, tuple[list[str], dict[str, dict]]] = {}  # generated scans -> supplied columns
-        self.refused: list[str] = []  # files not written although the plan kept them, and why
+        self.from_generated: dict[
+            str, set[str]
+        ] = {}  # written table -> columns that came from the importer
+        self.scans_extra: dict[
+            str, tuple[list[str], dict[str, dict]]
+        ] = {}  # generated scans -> supplied columns
+        self.refused: list[
+            str
+        ] = []  # files not written although the plan kept them, and why
         self.refused_paths: set[str] = set()
-        self.found: dict[str, str] = {}  # source (tokens) -> path relative to the BIDS root
+        self.found: dict[
+            str, str
+        ] = {}  # source (tokens) -> path relative to the BIDS root
         for p in find_ancillary(self.input_dir, schema):
             rel = p.relative_to(self.root).as_posix()
             source = _tokenize(rel, ids)
@@ -1010,12 +1294,23 @@ class _AncillaryWriter:
     def companion_dest(self, rel: str) -> str | None:
         """The written image's new name with the companion's own recording- entity, suffix and extension."""
         images = self.images.get(_run_key(self.prefix + rel), [])
-        bases = {i.rsplit("/", 1)[0] + "/" + i.rsplit("/", 1)[1].split(".")[0].rsplit("_", 1)[0] for i in images}
+        bases = {
+            i.rsplit("/", 1)[0]
+            + "/"
+            + i.rsplit("/", 1)[1].split(".")[0].rsplit("_", 1)[0]
+            for i in images
+        }
         if len(bases) != 1:
             return None
         stem, ext = _split_ext(rel.rsplit("/", 1)[-1])
         recording = _RECORDING.search(stem)
-        return bases.pop() + (recording.group(0) if recording else "") + "_" + stem.rsplit("_", 1)[1] + ext
+        return (
+            bases.pop()
+            + (recording.group(0) if recording else "")
+            + "_"
+            + stem.rsplit("_", 1)[1]
+            + ext
+        )
 
     def refuse(self, a: AncillaryEntry, dest: str, why: str) -> None:
         self.refused.append(f"{a.path}: not written: {why}")
@@ -1025,18 +1320,25 @@ class _AncillaryWriter:
         self.dest(rel).write_text(redact(text, self.terms), encoding="utf-8")
 
     def write_json(self, rel: str, data: dict) -> None:
-        self.dest(rel).write_text(json.dumps(clean_json(data, self.terms), indent=2, ensure_ascii=False) + "\n",
-                                  encoding="utf-8")
+        self.dest(rel).write_text(
+            json.dumps(clean_json(data, self.terms), indent=2, ensure_ascii=False)
+            + "\n",
+            encoding="utf-8",
+        )
 
     def cell(self, column: str, value) -> str:
         v = str(value if value is not None else "").strip()
         if not v:
             return NA
-        terms = self.pterms if column in KEY_COLUMNS else self.terms  # pseudonyms: short numbers are labels
+        terms = (
+            self.pterms if column in KEY_COLUMNS else self.terms
+        )  # pseudonyms: short numbers are labels
         return v if redact(v, terms) == v else NA
 
     def write_rows(self, rel: str, header: list[str], rows: list[dict]) -> None:
-        lines = ["\t".join(header)] + ["\t".join(self.cell(h, r.get(h)) for h in header) for r in rows]
+        lines = ["\t".join(header)] + [
+            "\t".join(self.cell(h, r.get(h)) for h in header) for r in rows
+        ]
         self.dest(rel).write_text("".join(ln + "\n" for ln in lines), encoding="utf-8")
         self.headers[rel] = header
 
@@ -1046,10 +1348,15 @@ class _AncillaryWriter:
         for a in self.plan.ancillary:
             if a.action == "drop":
                 continue
-            if a.path.split("/")[0] in NEVER_KEEP or a.source.split("/")[0] in NEVER_KEEP:
+            if (
+                a.path.split("/")[0] in NEVER_KEEP
+                or a.source.split("/")[0] in NEVER_KEEP
+            ):
                 raise ValueError(f"{a.path}/ is never uploaded")
             if a.locked:
-                raise ValueError(f"{a.path} is not uploadable: it can only be dropped ({a.reason})")
+                raise ValueError(
+                    f"{a.path} is not uploadable: it can only be dropped ({a.reason})"
+                )
         todo = []
         for a in self.plan.ancillary:
             if a.action != "drop" and a.source in self.found:
@@ -1078,21 +1385,35 @@ class _AncillaryWriter:
             if data:
                 self.write_json(rel, data)
         dd = self.gen.jsons.get("dataset_description.json") or {
-            "Name": self.plan.dataset_name, "BIDSVersion": BIDS_VERSION, "GeneratedBy": [{"Name": "brainlife.io/aimport"}]}
-        dd = {**dd, **{k: self.plan.dataset_description[k] for k in DESCRIPTION_FIELDS
-                       if k in self.plan.dataset_description}}
+            "Name": self.plan.dataset_name,
+            "BIDSVersion": BIDS_VERSION,
+            "GeneratedBy": [{"Name": "brainlife.io/aimport"}],
+        }
+        dd = {
+            **dd,
+            **{
+                k: self.plan.dataset_description[k]
+                for k in DESCRIPTION_FIELDS
+                if k in self.plan.dataset_description
+            },
+        }
         self.write_json("dataset_description.json", dd)
         readme = False
         for a, dest in todo:
             if a.kind == "folder":
                 self.folder(a, dest)
             elif not dest.endswith((".tsv", ".tsv.gz", ".json")):
-                text = a.content if a.content is not None else self.source(a).read_text(encoding="utf-8",
-                                                                                         errors="replace")
+                text = (
+                    a.content
+                    if a.content is not None
+                    else self.source(a).read_text(encoding="utf-8", errors="replace")
+                )
                 self.write_text(dest, text)
                 readme |= dest.split(".")[0] == "README"
         for rel, text in self.gen.texts.items():
-            if not (readme and rel.split(".")[0] == "README"):  # the supplied README wins
+            if not (
+                readme and rel.split(".")[0] == "README"
+            ):  # the supplied README wins
                 self.write_text(rel, text)
         return self.written
 
@@ -1100,7 +1421,9 @@ class _AncillaryWriter:
         src, rel = self.source(a), self.found[a.source]
         if dest.endswith(".tsv.gz"):
             if _read_gz_rows(src)[1]:
-                self.refuse(a, dest, "its rows do not all have the same number of fields")
+                self.refuse(
+                    a, dest, "its rows do not all have the same number of fields"
+                )
                 return
             self.gz_table(src, dest)
             return
@@ -1110,18 +1433,28 @@ class _AncillaryWriter:
             self.refuse(a, dest, "some rows do not have as many fields as the header")
             return
         if _needs_participant_id(rel) and "participant_id" not in header:
-            self.refuse(a, dest, "no participant_id column: rows cannot be de-identified per subject")
+            self.refuse(
+                a,
+                dest,
+                "no participant_id column: rows cannot be de-identified per subject",
+            )
             return
         sub_i, ses_j = _token_ids(a.source)
         file_sub = self.ids.labels.get(sub_i) if sub_i is not None else None
-        file_ses = self.ids.session_labels.get((sub_i, ses_j)) if ses_j is not None else None
+        file_ses = (
+            self.ids.session_labels.get((sub_i, ses_j)) if ses_j is not None else None
+        )
         keep = []
         for i, h in enumerate(header):
             act = a.columns.get(h)  # a column the plan does not name is dropped
             lock = column_lock(h, [r[i] for r in rows], self.terms) if h else ["drop"]
             if act in ("keep", "shift_date") and (lock is None or act in lock):
                 keep.append((i, h, act))
-        slash = {h: _date_reading([r[i] for r in rows])[0] for i, h, act in keep if act == "shift_date"}
+        slash = {
+            h: _date_reading([r[i] for r in rows])[0]
+            for i, h, act in keep
+            if act == "shift_date"
+        }
         idx = {h: i for i, h in reversed(list(enumerate(header)))}
         out_header = list(dict.fromkeys(h for _, h, _ in keep))
         scans = dest.endswith("_scans.tsv")
@@ -1141,7 +1474,9 @@ class _AncillaryWriter:
                     continue
                 v = row[i]
                 if act == "shift_date":
-                    v = (shift_date(v, offset, slash[h]) if offset is not None else None) or NA
+                    v = (
+                        shift_date(v, offset, slash[h]) if offset is not None else None
+                    ) or NA
                 cap = _age_cap(h)
                 values[h] = _cap(v, cap) if cap else v
             out.append(values)
@@ -1149,14 +1484,19 @@ class _AncillaryWriter:
             for values in out:
                 gen_rel, filename = values.pop("filename")
                 extra = self.scans_extra.setdefault(gen_rel, ([], {}))
-                extra[0].extend(h for h in out_header if h != "filename" and h not in extra[0])
+                extra[0].extend(
+                    h for h in out_header if h != "filename" and h not in extra[0]
+                )
                 extra[1].setdefault(filename, values)
             return
         gen = self.gen.tables.pop(dest, None)
         supplied = set(out_header)
         if gen is not None and "participant_id" in gen[0]:
-            key = (("participant_id", "sample_id") if "sample_id" in gen[0] and "sample_id" in out_header
-                   else "participant_id")
+            key = (
+                ("participant_id", "sample_id")
+                if "sample_id" in gen[0] and "sample_id" in out_header
+                else "participant_id"
+            )
             out_header, out = _merge(gen, out_header, out, key)
             self.from_generated[dest] = {h for h in out_header if h not in supplied}
         self.write_rows(dest, out_header, out)
@@ -1166,13 +1506,21 @@ class _AncillaryWriter:
         out = []
         for ln in lines:
             if redact(ln, self.terms) != ln:
-                ln = "\t".join(c if redact(c, self.terms) == c else NA for c in ln.split("\t"))
+                ln = "\t".join(
+                    c if redact(c, self.terms) == c else NA for c in ln.split("\t")
+                )
             out.append(ln + "\n")
         with gzip.open(self.dest(dest), "wt", encoding="utf-8") as f:
             f.write("".join(out))
 
-    def row_ids(self, row: list[str], idx: dict[str, int], file_sub: str | None, file_ses: str | None,
-                rel: str) -> tuple[str | None, dict] | None:
+    def row_ids(
+        self,
+        row: list[str],
+        idx: dict[str, int],
+        file_sub: str | None,
+        file_ses: str | None,
+        rel: str,
+    ) -> tuple[str | None, dict] | None:
         """(new subject, rewritten key columns) for a row, or None when the row is not in this import."""
         if "participant_id" not in idx and _needs_participant_id(rel):
             return None  # a person table links its rows by participant_id or not at all
@@ -1186,7 +1534,9 @@ class _AncillaryWriter:
                 return None
             values["participant_id"] = f"sub-{sub}"
         if "session_id" in idx:
-            ses = self.session_map.get((orig_sub, _label(row[idx["session_id"]], "ses")))
+            ses = self.session_map.get(
+                (orig_sub, _label(row[idx["session_id"]], "ses"))
+            )
             if ses is None:
                 return None
             values["session_id"] = f"ses-{ses}"
@@ -1199,14 +1549,16 @@ class _AncillaryWriter:
 
     def scans_target(self, rel: str, filename: str) -> tuple[str, str] | None:
         """(generated scans table, its filename) of the image a supplied scans row names, via what was written."""
-        image = os.path.normpath(self.prefix + rel.rsplit("/", 1)[0] + "/" + filename.strip())
+        image = os.path.normpath(
+            self.prefix + rel.rsplit("/", 1)[0] + "/" + filename.strip()
+        )
         written = self.ids.images.get(image)
         if written is None:
             return None
         for gen_rel in self.gen.tables:
             base = gen_rel.rsplit("/", 1)[0] + "/"
             if gen_rel.endswith("_scans.tsv") and written.startswith(base):
-                return gen_rel, written[len(base):]
+                return gen_rel, written[len(base) :]
         return None
 
     def json_file(self, a: AncillaryEntry, dest: str) -> None:
@@ -1225,9 +1577,19 @@ class _AncillaryWriter:
             self.refuse(a, dest, "its table is not uploaded")
             return
         companion = self.table_entries.get(table) or next(
-            (t for t in self.plan.ancillary if t.source == a.source[: -len(".json")] + ".tsv"), None)
-        if companion is not None:  # descriptions of supplied columns that are not written (or now generated)
-            kept = set(self.headers.get(table, [])) - self.from_generated.get(table, set())
+            (
+                t
+                for t in self.plan.ancillary
+                if t.source == a.source[: -len(".json")] + ".tsv"
+            ),
+            None,
+        )
+        if (
+            companion is not None
+        ):  # descriptions of supplied columns that are not written (or now generated)
+            kept = set(self.headers.get(table, [])) - self.from_generated.get(
+                table, set()
+            )
             gone = set(companion.columns) - kept
             data = {k: v for k, v in data.items() if k not in gone}
         data = self.describe_generated(dest, self.gen.jsons.pop(dest, {}), data)
@@ -1259,9 +1621,18 @@ class _AncillaryWriter:
                 self.dest(rel).write_bytes(data)
 
 
-def write_ancillary(plan: Plan, input_dir: Path, out_dir: Path, terms: set[str], ids: ImportMap,
-                    key: PseudonymKey, *, schema: Schema, generated: Generated | None = None,
-                    refused: list[str] | None = None) -> list[Path]:
+def write_ancillary(
+    plan: Plan,
+    input_dir: Path,
+    out_dir: Path,
+    terms: set[str],
+    ids: ImportMap,
+    key: PseudonymKey,
+    *,
+    schema: Schema,
+    generated: Generated | None = None,
+    refused: list[str] | None = None,
+) -> list[Path]:
     """Write the plan's ancillary entries, merged with what the writer generated; returns the files written.
 
     ids holds only the subjects, sessions and images written in this import (with the written
@@ -1272,7 +1643,9 @@ def write_ancillary(plan: Plan, input_dir: Path, out_dir: Path, terms: set[str],
     again from each source file (participant_id required, no ragged rows, dates only shifted); a
     table refused here is skipped and its reason appended to refused.
     """
-    writer = _AncillaryWriter(plan, input_dir, out_dir, terms, ids, key, schema, generated)
+    writer = _AncillaryWriter(
+        plan, input_dir, out_dir, terms, ids, key, schema, generated
+    )
     written = writer.run()
     if refused is not None:
         refused.extend(writer.refused)

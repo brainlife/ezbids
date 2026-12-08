@@ -6,6 +6,7 @@ study's StudyInstanceUID, or its shifted date), so a re-import never reuses a la
 The key file holds identifying data. It lives in a user-chosen folder (never under the
 output folder), is never uploaded, and is always written with mode 0600.
 """
+
 from __future__ import annotations
 
 import json
@@ -15,7 +16,9 @@ import secrets
 import tempfile
 from pathlib import Path
 
-if os.name == "nt":  # the desktop app on Windows: no fcntl; lock the lock file's first byte instead
+if (
+    os.name == "nt"
+):  # the desktop app on Windows: no fcntl; lock the lock file's first byte instead
     import msvcrt
 
     def _try_lock(fd: int) -> None:
@@ -38,6 +41,7 @@ else:
     def _unlock(fd: int) -> None:
         fcntl.flock(fd, fcntl.LOCK_UN)
 
+
 KEY_VERSION = 2
 SUBJECT_RE = re.compile(r"^[a-zA-Z0-9]+$")
 PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -49,13 +53,21 @@ class KeyLockedError(Exception):
 
 
 class PseudonymKey:
-    def __init__(self, path: Path, subjects: dict[str, str], offsets: dict[str, int], lock_fd: int | None = None,
-                 sessions: dict[str, dict[str, str]] | None = None):
+    def __init__(
+        self,
+        path: Path,
+        subjects: dict[str, str],
+        offsets: dict[str, int],
+        lock_fd: int | None = None,
+        sessions: dict[str, dict[str, str]] | None = None,
+    ):
         self.path = path
         self._lock_fd = lock_fd
         self.subjects = subjects  # original -> subject id
         self.offsets = offsets  # subject id -> days
-        self.sessions = sessions if sessions is not None else {}  # subject id -> {session key: label}
+        self.sessions = (
+            sessions if sessions is not None else {}
+        )  # subject id -> {session key: label}
 
     @classmethod
     def load(cls, keys_dir: Path, project_id: str) -> PseudonymKey:
@@ -80,18 +92,24 @@ class PseudonymKey:
                     data = json.loads(path.read_text(encoding="utf-8"))
                     version = data.get("version")
                     if isinstance(version, int) and version < KEY_VERSION:
-                        raise ValueError(f"format version {version} is from an older aimport (it has no session "
-                                         f"records); this aimport needs version {KEY_VERSION}")
+                        raise ValueError(
+                            f"format version {version} is from an older aimport (it has no session "
+                            f"records); this aimport needs version {KEY_VERSION}"
+                        )
                     if version != KEY_VERSION:
                         raise ValueError(f"unsupported key file version {version!r}")
                     subjects = {str(k): str(v) for k, v in data["subjects"].items()}
                     offsets = {str(k): int(v) for k, v in data["offsets"].items()}
-                    sessions = {str(sid): {str(k): str(v) for k, v in labels.items()}
-                                for sid, labels in data["sessions"].items()}
+                    sessions = {
+                        str(sid): {str(k): str(v) for k, v in labels.items()}
+                        for sid, labels in data["sessions"].items()
+                    }
                 except ValueError as e:
                     raise ValueError(f"invalid key file {path}: {e}") from e
                 except (KeyError, TypeError, AttributeError) as e:
-                    raise ValueError(f"invalid key file {path}: missing or malformed field ({e!r})") from e
+                    raise ValueError(
+                        f"invalid key file {path}: missing or malformed field ({e!r})"
+                    ) from e
                 return cls(path, subjects, offsets, fd, sessions)
             key = cls(path, {}, {}, fd)
             key.save()
@@ -114,11 +132,17 @@ class PseudonymKey:
     def __exit__(self, *exc) -> None:
         self.close()
 
-    def subject_id(self, original: str, existing: set[str], proposed: str | None = None) -> str:
+    def subject_id(
+        self, original: str, existing: set[str], proposed: str | None = None
+    ) -> str:
         if original in self.subjects:
             return self.subjects[original]
         taken = set(existing) | set(self.subjects.values())
-        if proposed is not None and SUBJECT_RE.fullmatch(proposed) and proposed not in taken:
+        if (
+            proposed is not None
+            and SUBJECT_RE.fullmatch(proposed)
+            and proposed not in taken
+        ):
             sid = proposed
         else:
             n = 1
@@ -130,17 +154,27 @@ class PseudonymKey:
 
     def date_offset_days(self, subject_id: str) -> int:
         if subject_id not in self.offsets:
-            self.offsets[subject_id] = OFFSET_MIN + secrets.randbelow(OFFSET_MAX - OFFSET_MIN + 1)
+            self.offsets[subject_id] = OFFSET_MIN + secrets.randbelow(
+                OFFSET_MAX - OFFSET_MIN + 1
+            )
         return self.offsets[subject_id]
 
     def save(self) -> None:
         if self._lock_fd is None:
             raise RuntimeError("key is closed; cannot save without holding the lock")
         payload = json.dumps(
-            {"version": KEY_VERSION, "subjects": self.subjects, "offsets": self.offsets, "sessions": self.sessions},
-            indent=2, ensure_ascii=False,
+            {
+                "version": KEY_VERSION,
+                "subjects": self.subjects,
+                "offsets": self.offsets,
+                "sessions": self.sessions,
+            },
+            indent=2,
+            ensure_ascii=False,
         )
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".aimport-key-", suffix=".tmp")
+        fd, tmp = tempfile.mkstemp(
+            dir=self.path.parent, prefix=".aimport-key-", suffix=".tmp"
+        )
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:  # mkstemp creates 0600
                 f.write(payload)

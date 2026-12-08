@@ -4,6 +4,7 @@
 ``RecordingInfo``. Head-shape files are never read unless ``headshape=True``. ``RecordingInfo.view()`` is the
 part that may leave ``work/ephys/``: it holds no dates, no annotation text and no names.
 """
+
 from __future__ import annotations
 
 import os
@@ -73,7 +74,9 @@ class RecordingInfo:
     birthday: date | None = None  # local only
     sex: int | None = None
     hand: int | None = None
-    annotations: list[tuple[float, float, str]] = field(default_factory=list)  # local only, raw text
+    annotations: list[tuple[float, float, str]] = field(
+        default_factory=list
+    )  # local only, raw text
 
     def view(self) -> dict:
         """The fields that may leave ``work/ephys/`` (no dates, no annotation text)."""
@@ -127,7 +130,9 @@ def open_neo(path: Path):
     import numpy as np
 
     path = Path(path)
-    io = BlackrockRawIO(filename=str(path.with_suffix("")), nsx_to_load=int(path.suffix[-1]))
+    io = BlackrockRawIO(
+        filename=str(path.with_suffix("")), nsx_to_load=int(path.suffix[-1])
+    )
     io.parse_header()
     stream = 0
     chans = io.header["signal_channels"]
@@ -135,13 +140,29 @@ def open_neo(path: Path):
     n_times = io.get_signal_size(block_index=0, seg_index=0, stream_index=stream)
     need = len(chans) * n_times * 8
     if need > max_load_bytes():
-        raise Unsupported(f"Blackrock recording needs about {need / 2**30:.1f} GB in memory")
-    raw_chunk = io.get_analogsignal_chunk(block_index=0, seg_index=0, stream_index=stream)
-    data = io.rescale_signal_raw_to_float(raw_chunk, dtype="float64", stream_index=stream).T
-    scale = np.array([1e-6 if str(u).strip() in ("uV", "µV") else 1e-3 if str(u).strip() == "mV" else 1.0
-                      for u in chans["units"]])
+        raise Unsupported(
+            f"Blackrock recording needs about {need / 2**30:.1f} GB in memory"
+        )
+    raw_chunk = io.get_analogsignal_chunk(
+        block_index=0, seg_index=0, stream_index=stream
+    )
+    data = io.rescale_signal_raw_to_float(
+        raw_chunk, dtype="float64", stream_index=stream
+    ).T
+    scale = np.array(
+        [
+            1e-6
+            if str(u).strip() in ("uV", "µV")
+            else 1e-3
+            if str(u).strip() == "mV"
+            else 1.0
+            for u in chans["units"]
+        ]
+    )
     sfreq = float(io.get_signal_sampling_rate(stream_index=stream))
-    info = mne.create_info([str(n) for n in chans["name"]], sfreq, "seeg", verbose=False)
+    info = mne.create_info(
+        [str(n) for n in chans["name"]], sfreq, "seeg", verbose=False
+    )
     return mne.io.RawArray(data * scale[:, None], info, verbose=False)
 
 
@@ -186,8 +207,18 @@ def open_raw(rec: Recording, input_dir: Path, *, headshape: bool = False):
     if fam == "ctf":
         return mne.io.read_raw_ctf(path, system_clock="ignore", **kw)
     if fam == "bti":
-        pdf = next((input_dir / c for c in rec.companions if Path(c).name.lower().startswith(("c,rf", "e,rf"))), None)
-        config = next((input_dir / c for c in rec.companions if Path(c).name.lower() == "config"), None)
+        pdf = next(
+            (
+                input_dir / c
+                for c in rec.companions
+                if Path(c).name.lower().startswith(("c,rf", "e,rf"))
+            ),
+            None,
+        )
+        config = next(
+            (input_dir / c for c in rec.companions if Path(c).name.lower() == "config"),
+            None,
+        )
         hs = input_dir / rec.headshape[0] if (headshape and rec.headshape) else None
         return mne.io.read_raw_bti(pdf, config, head_shape_fname=hs, **kw)
     if fam == "kit":
@@ -214,7 +245,9 @@ def open_raw(rec: Recording, input_dir: Path, *, headshape: bool = False):
     if fam == "blackrock":
         try:
             return mne.io.read_raw_nsx(path, **kw)
-        except NotImplementedError:  # NSx 2.1 (NEURALSG): MNE does not read it; neo does
+        except (
+            NotImplementedError
+        ):  # NSx 2.1 (NEURALSG): MNE does not read it; neo does
             return open_neo(path)
         except ValueError as e:
             if "NSx file id" not in str(e):  # MNE's "not an NSx file id it supports"
@@ -243,8 +276,13 @@ def info_from_raw(rec: Recording, raw) -> RecordingInfo:
     types = raw.get_channel_types()
     subject = info.get("subject_info") or {}
     dig = info.get("dig") or []
-    waves = sorted({int(round(float(ch["loc"][9]))) for ch, t in zip(info["chs"], types)
-                    if t.startswith("fnirs") and float(ch["loc"][9]) > 0})
+    waves = sorted(
+        {
+            int(round(float(ch["loc"][9])))
+            for ch, t in zip(info["chs"], types)
+            if t.startswith("fnirs") and float(ch["loc"][9]) > 0
+        }
+    )
     line = info.get("line_freq")
     if line is None:
         line = rec.meta.get("PowerLineFrequency")
@@ -268,7 +306,10 @@ def info_from_raw(rec: Recording, raw) -> RecordingInfo:
         birthday=birthday if isinstance(birthday, date) else None,
         sex=subject.get("sex"),
         hand=subject.get("hand"),
-        annotations=[(float(o), float(d), str(s)) for o, d, s in zip(ann.onset, ann.duration, ann.description)],
+        annotations=[
+            (float(o), float(d), str(s))
+            for o, d, s in zip(ann.onset, ann.duration, ann.description)
+        ],
     )
 
 

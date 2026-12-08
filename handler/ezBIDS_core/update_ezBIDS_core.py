@@ -20,17 +20,41 @@ def normalize_rel_path(p):
     """Normalize relative paths for cross-platform comparisons."""
     return Path(p).as_posix()
 
+
 # Begin:
 DATA_DIR = sys.argv[1]
 os.chdir(DATA_DIR)
 
 try:
-    img_list = natsorted(pd.read_csv("list", header=None, lineterminator="\n").to_numpy().flatten().tolist())
+    img_list = natsorted(
+        pd.read_csv("list", header=None, lineterminator="\n")
+        .to_numpy()
+        .flatten()
+        .tolist()
+    )
 except:
     # Need for [rare] instances where a comma (or other escape character) is in the file path
-    img_list = natsorted(pd.read_csv("list", sep=' ', header=None, lineterminator='\n').to_numpy().flatten().tolist())
+    img_list = natsorted(
+        pd.read_csv("list", sep=" ", header=None, lineterminator="\n")
+        .to_numpy()
+        .flatten()
+        .tolist()
+    )
 
-MEG_extensions = [".ds", ".fif", ".sqd", ".con", ".raw", ".ave", ".mrk", ".kdf", ".mhd", ".trg", ".chn", ".dat"]
+MEG_extensions = [
+    ".ds",
+    ".fif",
+    ".sqd",
+    ".con",
+    ".raw",
+    ".ave",
+    ".mrk",
+    ".kdf",
+    ".mhd",
+    ".trg",
+    ".chn",
+    ".dat",
+]
 
 # place paths to image thumbnails in ezBIDS_core.json
 with open("ezBIDS_core.json", "r") as ezBIDS_json:
@@ -52,13 +76,15 @@ for img_file in img_list:
                         (Path(item_dir) / x).as_posix() for x in os.listdir(item_dir)
                     ]
 
-                    if normalized_item_path.endswith('.nii.gz'):
+                    if normalized_item_path.endswith(".nii.gz"):
                         ext = ".nii.gz"
                     else:
                         ext = Path(normalized_item_path).suffix
 
                     png_target = item_base.split(ext)[0] + ".png"
-                    png_files = natsorted([x for x in files if os.path.basename(x) == png_target])
+                    png_files = natsorted(
+                        [x for x in files if os.path.basename(x) == png_target]
+                    )
                     item["pngPaths"] = png_files
 
 with open("ezBIDS_core.json", "w") as ezBIDS_json:

@@ -6,6 +6,7 @@ Everything is read from the written output only (the manifest's files, their ``c
 writes goes to ``<work>/ephys/qa/<entry id>/`` (local only, never under ``output/``, never uploaded):
 ``traces.png``, ``psd.png``, ``channels.png`` and, for NIRS, ``hb.npy``/``hb.json`` (HbO/HbR).
 """
+
 from __future__ import annotations
 
 import csv
@@ -59,8 +60,18 @@ DISPLAY: dict[str, tuple[float, str]] = {
     "hbr": (1e6, "µM"),
 }
 # BIDS channels.tsv type -> MNE channel type (for NWB, whose file has no per-channel type)
-BIDS_TYPES = {"EEG": "eeg", "SEEG": "seeg", "ECOG": "ecog", "DBS": "dbs", "EMG": "emg", "EOG": "eog",
-              "ECG": "ecg", "MEGMAG": "mag", "MEGGRADPLANAR": "grad", "MEGGRADAXIAL": "grad"}
+BIDS_TYPES = {
+    "EEG": "eeg",
+    "SEEG": "seeg",
+    "ECOG": "ecog",
+    "DBS": "dbs",
+    "EMG": "emg",
+    "EOG": "eog",
+    "ECG": "ecg",
+    "MEGMAG": "mag",
+    "MEGGRADPLANAR": "grad",
+    "MEGGRADAXIAL": "grad",
+}
 
 # brainlife-lite palette
 PRIMARY = "#3d6a92"
@@ -106,7 +117,11 @@ def qa_root(work: Path) -> Path:
 
 def primary_file(manifest_files: list[str]) -> int:
     """The index of the recording's data file in an entry's manifest (a split FIF: its first part)."""
-    hits = [i for i, f in enumerate(manifest_files) if f.lower().endswith(PRIMARY_EXTENSIONS)]
+    hits = [
+        i
+        for i, f in enumerate(manifest_files)
+        if f.lower().endswith(PRIMARY_EXTENSIONS)
+    ]
     if not hits:
         raise ValueError("no electrophysiology data file in the entry")
     fif = [i for i in hits if manifest_files[i].lower().endswith(".fif")]
@@ -170,7 +185,13 @@ def read_events(data_file: Path) -> list[dict]:
         label = row.get("trial_type") or "n/a"
         if label == "n/a":
             label = row.get("value") or "n/a"
-        out.append({"onset": onset, "duration": _float(row.get("duration")) or 0.0, "label": label})
+        out.append(
+            {
+                "onset": onset,
+                "duration": _float(row.get("duration")) or 0.0,
+                "label": label,
+            }
+        )
     return out
 
 
@@ -206,10 +227,17 @@ class _Recording:
         self.name = path.name
         self.events = read_events(path)
         rows = read_channels(path)
-        bad_names = {r.get("name") for r in rows if (r.get("status") or "").strip().lower() == "bad"}
+        bad_names = {
+            r.get("name")
+            for r in rows
+            if (r.get("status") or "").strip().lower() == "bad"
+        }
         bad_prefixes = {n.rsplit(" ", 1)[0] for n in bad_names if n}
-        self.bad = [n in bad_names or (t in ("hbo", "hbr") and n.rsplit(" ", 1)[0] in bad_prefixes)
-                    for n, t in zip(self.ch_names, self.ch_types)]
+        self.bad = [
+            n in bad_names
+            or (t in ("hbo", "hbr") and n.rsplit(" ", 1)[0] in bad_prefixes)
+            for n, t in zip(self.ch_names, self.ch_types)
+        ]
         self.pairs = _pairs(self.ch_names, self.ch_types)
 
 
@@ -224,7 +252,9 @@ class _MneRecording(_Recording):
         self.ch_types = list(self.raw.get_channel_types())
 
     def read(self, picks, start, stop):
-        return self.raw.get_data(picks=list(picks), start=start, stop=stop, verbose="error")
+        return self.raw.get_data(
+            picks=list(picks), start=start, stop=stop, verbose="error"
+        )
 
     def close(self):
         self.raw.close()
@@ -237,8 +267,13 @@ class _NwbRecording(_Recording):
         self._s = nwb.open_series(path)
         self.sfreq, self.n_times = self._s.sfreq, self._s.n_times
         self.ch_names = list(self._s.ch_names)
-        types = {r.get("name"): BIDS_TYPES.get((r.get("type") or "").upper()) for r in read_channels(path)}
-        self.ch_types = [types.get(n) or t for n, t in zip(self.ch_names, self._s.ch_types)]
+        types = {
+            r.get("name"): BIDS_TYPES.get((r.get("type") or "").upper())
+            for r in read_channels(path)
+        }
+        self.ch_types = [
+            types.get(n) or t for n, t in zip(self.ch_names, self._s.ch_types)
+        ]
 
     def read(self, picks, start, stop):
         return self._s.read(list(picks), start, stop)
@@ -283,6 +318,7 @@ def _pairs(names: list[str], types: list[str]) -> list[list[int]]:
         if set(tails) == {"hbo", "hbr"}:
             out.append([tails["hbo"], tails["hbr"]])
         else:
+
             def wl(tail: str) -> float:
                 return _float(tail) or 0.0
 
@@ -306,7 +342,9 @@ def open_recording(path: Path, qa_dir: Path | None = None) -> _Recording:
     except Exception:
         rec.close()
         raise
-    rec.lock = threading.Lock()  # reads of one recording, one at a time (h5py, mne readers)
+    rec.lock = (
+        threading.Lock()
+    )  # reads of one recording, one at a time (h5py, mne readers)
     return rec
 
 
@@ -314,7 +352,9 @@ def open_recording(path: Path, qa_dir: Path | None = None) -> _Recording:
 
 
 def _scale(ch_type: str) -> tuple[float, str]:
-    return DISPLAY.get(ch_type, (1.0, "V" if ch_type == "fnirs_cw_amplitude" else "a.u."))
+    return DISPLAY.get(
+        ch_type, (1.0, "V" if ch_type == "fnirs_cw_amplitude" else "a.u.")
+    )
 
 
 def round_sig(a: np.ndarray, digits: int = 4) -> np.ndarray:
@@ -346,7 +386,9 @@ def bounded_seconds(rec: _Recording, n_picks: int, want: float) -> float:
     return min(max(min(want, cap), floor), rec.duration)
 
 
-def window_data(rec: _Recording, start: int, stop: int, picks: list[int]) -> tuple[np.ndarray, np.ndarray]:
+def window_data(
+    rec: _Recording, start: int, stop: int, picks: list[int]
+) -> tuple[np.ndarray, np.ndarray]:
     """(x seconds, y SI) of samples [start, stop): every sample, or when there are more than ``MAX_POINTS``,
     the min and max of each of ``MAX_POINTS // 2`` bins (so a one-sample spike survives). Read in chunks."""
     n = stop - start
@@ -396,8 +438,12 @@ def _close(rec: _Recording) -> None:
 def _cached(path: Path, qa_dir: Path | None) -> _Recording:
     """The open recording (LRU of ``CACHE_SIZE``); call with ``_LOCK`` held."""
     hb = Path(qa_dir) / HB_FILE if qa_dir is not None else None
-    key = (str(path), path.stat().st_mtime_ns, str(qa_dir),
-           hb.stat().st_mtime_ns if hb is not None and hb.is_file() else None)
+    key = (
+        str(path),
+        path.stat().st_mtime_ns,
+        str(qa_dir),
+        hb.stat().st_mtime_ns if hb is not None and hb.is_file() else None,
+    )
     rec = _CACHE.get(key)
     if rec is not None:
         _CACHE.move_to_end(key)
@@ -427,8 +473,16 @@ def check_request(t0: float, t1: float, ch: list[int] | None) -> None:
         raise WindowError("no channels")
 
 
-def window(entry_id: str, path: Path, t0: float, t1: float, ch: list[int] | None, *,
-           qa_dir: Path | None = None, event_names: dict[str, str] | None = None) -> dict:
+def window(
+    entry_id: str,
+    path: Path,
+    t0: float,
+    t1: float,
+    ch: list[int] | None,
+    *,
+    qa_dir: Path | None = None,
+    event_names: dict[str, str] | None = None,
+) -> dict:
     """The samples of channels ``ch`` (default the first ``DEFAULT_CHANNELS``) between t0 and t1 seconds, in
     display units rounded to 4 significant digits; ``WindowError`` outside the limits. ``_LOCK`` is held only
     for the cache; the read holds the recording's own lock."""
@@ -451,8 +505,13 @@ def channel_colours(rec: _Recording) -> list[str]:
     return out
 
 
-def _window(rec: _Recording, t0: float, t1: float, ch: list[int] | None,
-            event_names: dict[str, str] | None) -> dict:
+def _window(
+    rec: _Recording,
+    t0: float,
+    t1: float,
+    ch: list[int] | None,
+    event_names: dict[str, str] | None,
+) -> dict:
     n_ch = len(rec.ch_names)
     picks = list(range(min(DEFAULT_CHANNELS, n_ch))) if ch is None else list(ch)
     if any(not 0 <= i < n_ch for i in picks):
@@ -464,8 +523,16 @@ def _window(rec: _Recording, t0: float, t1: float, ch: list[int] | None,
     channels, rows = [], []
     for k, i in enumerate(picks):
         factor, unit = _scale(rec.ch_types[i])
-        channels.append({"i": i, "name": rec.ch_names[i], "type": rec.ch_types[i], "unit": unit,
-                         "bad": bool(rec.bad[i]), "colour": shade[i]})
+        channels.append(
+            {
+                "i": i,
+                "name": rec.ch_names[i],
+                "type": rec.ch_types[i],
+                "unit": unit,
+                "bad": bool(rec.bad[i]),
+                "colour": shade[i],
+            }
+        )
         rows.append(_jsonable(round_sig(y[k] * factor)))
     picked = set(picks)
     lo, hi = start / rec.sfreq, stop / rec.sfreq
@@ -476,12 +543,20 @@ def _window(rec: _Recording, t0: float, t1: float, ch: list[int] | None,
         "t1": hi,
         "duration": rec.duration,
         "channels": channels,
-        "all_channels": [{"i": i, "name": n, "type": t, "bad": bool(b), "colour": shade[i]}
-                         for i, (n, t, b) in enumerate(zip(rec.ch_names, rec.ch_types, rec.bad))],
+        "all_channels": [
+            {"i": i, "name": n, "type": t, "bad": bool(b), "colour": shade[i]}
+            for i, (n, t, b) in enumerate(zip(rec.ch_names, rec.ch_types, rec.bad))
+        ],
         "x": [round(v, 6) for v in x.tolist()],
         "y": rows,
-        "events": shown_events([e for e in rec.events if e["onset"] <= hi and e["onset"] + e["duration"] >= lo],
-                               event_names),
+        "events": shown_events(
+            [
+                e
+                for e in rec.events
+                if e["onset"] <= hi and e["onset"] + e["duration"] >= lo
+            ],
+            event_names,
+        ),
         "pairs": [p for p in rec.pairs if p[0] in picked and p[1] in picked],
     }
 
@@ -500,9 +575,18 @@ def _hb(path: Path, qa_dir: Path) -> None:
             return
         od = mne.preprocessing.nirs.optical_density(raw, verbose="error")
         hb = mne.preprocessing.nirs.beer_lambert_law(od, ppf=PPF)
-        np.save(qa_dir / HB_FILE, hb.get_data().astype(np.float32))  # float32 on disk, memory-mapped to read
-        (qa_dir / HB_INFO).write_text(json.dumps({"sfreq": float(hb.info["sfreq"]), "names": list(hb.ch_names),
-                                                  "types": list(hb.get_channel_types())}))
+        np.save(
+            qa_dir / HB_FILE, hb.get_data().astype(np.float32)
+        )  # float32 on disk, memory-mapped to read
+        (qa_dir / HB_INFO).write_text(
+            json.dumps(
+                {
+                    "sfreq": float(hb.info["sfreq"]),
+                    "names": list(hb.ch_names),
+                    "types": list(hb.get_channel_types()),
+                }
+            )
+        )
         del od, hb
     finally:
         raw.close()
@@ -546,7 +630,9 @@ def _offsets(y: np.ndarray, types: list[str]) -> tuple[np.ndarray, dict[str, flo
     return np.array([centred[k] / scale[t] * 0.8 for k, t in enumerate(types)]), scale
 
 
-def _traces_png(rec: _Recording, dest: Path, title: str, event_names: dict[str, str] | None = None) -> None:
+def _traces_png(
+    rec: _Recording, dest: Path, title: str, event_names: dict[str, str] | None = None
+) -> None:
     picks = list(range(min(PNG_CHANNELS, len(rec.ch_names))))
     t0 = min(PNG_START_S, rec.duration / 2)
     start = int(round(t0 * rec.sfreq))
@@ -557,12 +643,19 @@ def _traces_png(rec: _Recording, dest: Path, title: str, event_names: dict[str, 
     y = y * np.array([[_scale(t)[0]] for t in types])
     rows, scale = _offsets(y, types)
     fig = _figure(11, max(3.0, 0.9 + 0.24 * len(picks)))
-    ax = fig.add_axes((0.12, 0.12 if len(picks) > 8 else 0.2, 0.86, 0.72 if len(picks) > 8 else 0.6))
+    ax = fig.add_axes(
+        (0.12, 0.12 if len(picks) > 8 else 0.2, 0.86, 0.72 if len(picks) > 8 else 0.6)
+    )
     _style(ax)
     shade = channel_colours(rec)
     for k, i in enumerate(picks):
-        ax.plot(x, rows[k] - k, color=BAD if rec.bad[i] else shade[i], linewidth=0.7,
-                linestyle="--" if rec.bad[i] else "-")
+        ax.plot(
+            x,
+            rows[k] - k,
+            color=BAD if rec.bad[i] else shade[i],
+            linewidth=0.7,
+            linestyle="--" if rec.bad[i] else "-",
+        )
     ax.set_yticks([-k for k in range(len(picks))])
     ax.set_yticklabels([rec.ch_names[i] for i in picks], fontsize=7, color=TEXT)
     ax.set_ylim(-len(picks) + 0.2, 0.8)
@@ -571,9 +664,19 @@ def _traces_png(rec: _Recording, dest: Path, title: str, event_names: dict[str, 
     for e in shown_events(rec.events, event_names):
         if x[0] <= e["onset"] <= x[-1]:
             ax.axvline(e["onset"], color=PRIMARY, linewidth=0.8, alpha=0.8)
-            ax.text(e["onset"], 0.82, e["label"], color=PRIMARY, fontsize=7, va="bottom", ha="left",
-                    clip_on=False)
-    note = " · ".join(f"{t}: {scale[t]:.3g} {_scale(t)[1]} per row" for t in sorted(scale))
+            ax.text(
+                e["onset"],
+                0.82,
+                e["label"],
+                color=PRIMARY,
+                fontsize=7,
+                va="bottom",
+                ha="left",
+                clip_on=False,
+            )
+    note = " · ".join(
+        f"{t}: {scale[t]:.3g} {_scale(t)[1]} per row" for t in sorted(scale)
+    )
     fig.text(0.12, 0.01, note, fontsize=7, color=MUTED)
     _title(fig, title)
     _save(fig, dest)
@@ -588,25 +691,48 @@ def _psd_png(rec: _Recording, dest: Path, title: str) -> None:
     for i, t in enumerate(rec.ch_types):
         if t in DISPLAY or t == "fnirs_cw_amplitude":
             by_type.setdefault(t, []).append(i)
-    by_type = {t: [ix[k] for k in np.unique(np.linspace(0, len(ix) - 1, min(len(ix), MAX_CHANNELS)).astype(int))]
-               for t, ix in by_type.items()}
+    by_type = {
+        t: [
+            ix[k]
+            for k in np.unique(
+                np.linspace(0, len(ix) - 1, min(len(ix), MAX_CHANNELS)).astype(int)
+            )
+        ]
+        for t, ix in by_type.items()
+    }
     fig = _figure(8, 4)
     ax = fig.add_axes((0.1, 0.14, 0.86, 0.72))
     _style(ax)
     fmax = min(rec.sfreq / 2, PSD_FMAX)
-    for t in sorted(by_type, key=lambda t: TYPE_ORDER.index(t) if t in TYPE_ORDER else len(TYPE_ORDER)):
+    for t in sorted(
+        by_type,
+        key=lambda t: TYPE_ORDER.index(t) if t in TYPE_ORDER else len(TYPE_ORDER),
+    ):
         picks = by_type[t]
-        n = min(rec.n_times, max(1, int(bounded_seconds(rec, len(picks), PSD_TMAX) * rec.sfreq)))
-        arr = mne.io.RawArray(rec.read(picks, 0, n), mne.create_info(len(picks), rec.sfreq, "misc"),
-                              verbose="error")
-        spec = arr.compute_psd(picks="all", fmax=fmax, n_fft=min(WELCH_N_FFT, n), verbose="error")
+        n = min(
+            rec.n_times,
+            max(1, int(bounded_seconds(rec, len(picks), PSD_TMAX) * rec.sfreq)),
+        )
+        arr = mne.io.RawArray(
+            rec.read(picks, 0, n),
+            mne.create_info(len(picks), rec.sfreq, "misc"),
+            verbose="error",
+        )
+        spec = arr.compute_psd(
+            picks="all", fmax=fmax, n_fft=min(WELCH_N_FFT, n), verbose="error"
+        )
         del arr
         psd, freqs = spec.get_data(picks="all", return_freqs=True)
         factor, unit = _scale(t)
         mean = np.nanmean(psd * factor**2, axis=0)
         with np.errstate(divide="ignore"):
-            ax.plot(freqs, 10 * np.log10(mean), color=colour(t), linewidth=1.5,
-                    label=f"{t} ({len(picks)} ch)")
+            ax.plot(
+                freqs,
+                10 * np.log10(mean),
+                color=colour(t),
+                linewidth=1.5,
+                label=f"{t} ({len(picks)} ch)",
+            )
     ax.set_xlabel("frequency (Hz)")
     ax.set_ylabel("power (dB re 1 unit²/Hz)")
     ax.grid(color=GRID, linewidth=0.6)
@@ -619,7 +745,10 @@ def _psd_png(rec: _Recording, dest: Path, title: str) -> None:
 def _channels_png(rec: _Recording, path: Path, dest: Path, title: str) -> None:
     rows = read_channels(path)
     if rows:
-        pairs = [((r.get("type") or "n/a"), (r.get("status") or "").strip().lower() == "bad") for r in rows]
+        pairs = [
+            ((r.get("type") or "n/a"), (r.get("status") or "").strip().lower() == "bad")
+            for r in rows
+        ]
     else:
         pairs = list(zip(rec.ch_types, rec.bad))
     types = sorted({t for t, _ in pairs})
@@ -630,22 +759,49 @@ def _channels_png(rec: _Recording, path: Path, dest: Path, title: str) -> None:
     _style(ax)
     xs = np.arange(len(types))
     ax.bar(xs, good, color=PRIMARY, width=0.5, label="good", linewidth=0)
-    ax.bar(xs, bad, bottom=good, color=BAD, width=0.5, label="bad (channels.tsv status)", linewidth=0)
+    ax.bar(
+        xs,
+        bad,
+        bottom=good,
+        color=BAD,
+        width=0.5,
+        label="bad (channels.tsv status)",
+        linewidth=0,
+    )
     ax.set_xlim(-0.75, max(len(types), 4) - 0.25)
     for x_, g, b in zip(xs, good, bad):
-        ax.text(x_, g + b, f"{g + b}" + (f" ({b} bad)" if b else ""), ha="center", va="bottom", fontsize=8,
-                color=TEXT)
+        ax.text(
+            x_,
+            g + b,
+            f"{g + b}" + (f" ({b} bad)" if b else ""),
+            ha="center",
+            va="bottom",
+            fontsize=8,
+            color=TEXT,
+        )
     ax.set_xticks(xs)
     ax.set_xticklabels(types, fontsize=8, color=TEXT)
     ax.set_ylabel("channels")
     ax.set_ylim(0, max([g + b for g, b in zip(good, bad)] + [1]) * 1.15)
-    ax.legend(frameon=False, fontsize=8, labelcolor=TEXT, ncol=2, loc="lower right", bbox_to_anchor=(1, 1.0))
+    ax.legend(
+        frameon=False,
+        fontsize=8,
+        labelcolor=TEXT,
+        ncol=2,
+        loc="lower right",
+        bbox_to_anchor=(1, 1.0),
+    )
     _title(fig, title)
     _save(fig, dest)
 
 
-def render(entry_id: str, bids_path: Path, out_dir: Path, *,
-           event_names: dict[str, str] | None = None) -> dict[str, str]:
+def render(
+    entry_id: str,
+    bids_path: Path,
+    out_dir: Path,
+    *,
+    event_names: dict[str, str] | None = None,
+) -> dict[str, str]:
     """traces.png, psd.png and channels.png of the written recording at ``bids_path`` into ``out_dir``
     (``<work>/ephys/qa/<entry id>/``); NIRS: also hb.npy. Returns kind -> PNG path."""
     import matplotlib

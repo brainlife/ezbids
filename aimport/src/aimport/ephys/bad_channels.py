@@ -10,6 +10,7 @@ A reason is reviewer text: control characters, tabs and newlines are removed, it
 characters, and one that holds a run term is refused with a generic message (never echoed). The written file
 then passes the ephys gate before it replaces the output file.
 """
+
 from __future__ import annotations
 
 import json
@@ -29,9 +30,14 @@ TSV_SUFFIX = "_channels.tsv"
 # the column descriptions added to a channels.json sidecar that lacks them (BIDS: status, status_description)
 STATUS_TEXT = {
     "Description": "Data quality observed on the channel.",
-    "Levels": {"good": "The channel's data are of good quality.", "bad": "The channel's data are of poor quality."},
+    "Levels": {
+        "good": "The channel's data are of good quality.",
+        "bad": "The channel's data are of poor quality.",
+    },
 }
-STATUS_DESCRIPTION_TEXT = {"Description": "Why the channel was marked bad (set by a reviewer in the aimport QA viewer)."}
+STATUS_DESCRIPTION_TEXT = {
+    "Description": "Why the channel was marked bad (set by a reviewer in the aimport QA viewer)."
+}
 REASON_REFUSED = "a reason holds identifying text: use a short technical reason (flat, noisy, bridged, disconnected)"
 _SPACES = re.compile(r"\s+")
 
@@ -48,7 +54,11 @@ def clean_reason(text: str | None, terms: set[str]) -> str | None:
     if not isinstance(text, str):
         raise MarkError("a reason must be text")
     kept = "".join(" " if ch in "\t\n\r\v\f" else ch for ch in text)
-    kept = "".join(ch for ch in kept if unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"))
+    kept = "".join(
+        ch
+        for ch in kept
+        if unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp")
+    )
     kept = _SPACES.sub(" ", kept).strip()
     if not kept or kept == NA:
         return None
@@ -82,9 +92,15 @@ def table(path: Path) -> list[dict]:
         v = row[col[name]].strip() if name in col else ""
         return v if v and v != NA else None
 
-    return [{"name": row[col["name"]] if "name" in col else "", "type": cell(row, "type"),
-             "status": (cell(row, "status") or "good").lower(), "description": cell(row, "status_description")}
-            for row in rows]
+    return [
+        {
+            "name": row[col["name"]] if "name" in col else "",
+            "type": cell(row, "type"),
+            "status": (cell(row, "status") or "good").lower(),
+            "description": cell(row, "status_description"),
+        }
+        for row in rows
+    ]
 
 
 def check_marks(path: Path, marks: list[dict], terms: set[str]) -> dict[str, dict]:
@@ -96,13 +112,18 @@ def check_marks(path: Path, marks: list[dict], terms: set[str]) -> dict[str, dic
     for m in marks:
         name, status = m.get("name"), m.get("status")
         if not isinstance(name, str) or name not in names:
-            raise MarkError("unknown channel: names must be as in the recording's channels.tsv")
+            raise MarkError(
+                "unknown channel: names must be as in the recording's channels.tsv"
+            )
         if name in out:
             raise MarkError("a channel is listed twice")
         if status not in STATUSES:
             raise MarkError("status must be good or bad")
         reason = clean_reason(m.get("description"), terms)
-        out[name] = {"status": status, "description": reason if status == "bad" else None}
+        out[name] = {
+            "status": status,
+            "description": reason if status == "bad" else None,
+        }
     return out
 
 
@@ -125,7 +146,9 @@ def render(path: Path, marks: dict[str, dict]) -> tuple[str, int, bool]:
         if m is None:
             continue
         r[col["status"]] = m["status"]
-        r[col["status_description"]] = (m.get("description") or NA) if m["status"] == "bad" else NA
+        r[col["status_description"]] = (
+            (m.get("description") or NA) if m["status"] == "bad" else NA
+        )
     bad = sum(1 for r in rows if r[col["status"]].strip().lower() == "bad")
     text = "".join("\t".join(r) + "\n" for r in [header, *rows])
     return text, bad, added
@@ -145,7 +168,10 @@ def described(json_path: Path) -> str | None:
     if not isinstance(data, dict):
         return None
     changed = False
-    for key, text in (("status", STATUS_TEXT), ("status_description", STATUS_DESCRIPTION_TEXT)):
+    for key, text in (
+        ("status", STATUS_TEXT),
+        ("status_description", STATUS_DESCRIPTION_TEXT),
+    ):
         if key not in data:
             data[key] = text
             changed = True
@@ -186,7 +212,10 @@ def load(ephys_dir: Path) -> dict[str, dict]:
 
 def save(ephys_dir: Path, entries: dict[str, dict]) -> None:
     Path(ephys_dir).mkdir(parents=True, exist_ok=True)
-    write_atomic(Path(ephys_dir) / MARKS_FILE, json.dumps({"version": 1, "entries": entries}, indent=1))
+    write_atomic(
+        Path(ephys_dir) / MARKS_FILE,
+        json.dumps({"version": 1, "entries": entries}, indent=1),
+    )
 
 
 def counts(ephys_dir: Path) -> dict[str, int]:
@@ -206,6 +235,10 @@ def reapply(ephys_dir: Path, written: dict[str, Path]) -> None:
         return
     for eid, path in written.items():
         e = entries.get(eid)
-        if isinstance(e, dict) and isinstance(e.get("channels"), dict) and e["channels"]:
+        if (
+            isinstance(e, dict)
+            and isinstance(e.get("channels"), dict)
+            and e["channels"]
+        ):
             e["bad"] = apply(path, e["channels"])
     save(ephys_dir, entries)

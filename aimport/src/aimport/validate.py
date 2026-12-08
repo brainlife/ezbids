@@ -1,4 +1,5 @@
 """Validate a BIDS dataset with the image's bids-validator-2 against the pinned schema."""
+
 from __future__ import annotations
 
 import json
@@ -53,7 +54,9 @@ def parse_report(stdout: str) -> tuple[list[dict], list[dict]]:
         raw_issues = block["issues"]
         messages = block.get("codeMessages", {})
     except (ValueError, KeyError, TypeError) as e:
-        raise ValidationError(f"validator did not print a JSON report: {stdout[:300]!r}") from e
+        raise ValidationError(
+            f"validator did not print a JSON report: {stdout[:300]!r}"
+        ) from e
     issues = [_issue(i, messages) for i in raw_issues]
     return (
         [i for i in issues if i["severity"] == "error"],
@@ -81,7 +84,9 @@ def _bids_version(schema_path: Path) -> str:
     try:
         return json.loads(schema_path.read_text())["bids_version"]
     except (OSError, ValueError, KeyError) as e:
-        raise ValidationError(f"cannot read bids_version from {schema_path}: {e}") from e
+        raise ValidationError(
+            f"cannot read bids_version from {schema_path}: {e}"
+        ) from e
 
 
 def validate_bids(bids_dir: Path) -> ValidationResult:
@@ -103,7 +108,9 @@ def validate_bids(bids_dir: Path) -> ValidationResult:
     try:
         errors, warnings = parse_report(proc.stdout)
     except ValidationError as e:
-        raise ValidationError(f"{e} (exit {proc.returncode}): {proc.stderr[-500:]}") from e
+        raise ValidationError(
+            f"{e} (exit {proc.returncode}): {proc.stderr[-500:]}"
+        ) from e
     return ValidationResult(
         ok=not errors,
         errors=errors,

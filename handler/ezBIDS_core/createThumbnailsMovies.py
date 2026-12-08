@@ -7,6 +7,7 @@ Create thumbnail for 3D nifti files and movie for 4D nifti files
 
 @author: dlevitas
 """
+
 import matplotlib
 import matplotlib.pyplot as plt
 import os
@@ -18,10 +19,11 @@ import nibabel as nib
 from PIL import Image
 from math import floor
 from pathlib import Path
-matplotlib.use('Agg')
-plt.style.use('dark_background')
 
-os.environ['MPLCONFIGDIR'] = str(Path(os.getcwd()) / "configs")
+matplotlib.use("Agg")
+plt.style.use("dark_background")
+
+os.environ["MPLCONFIGDIR"] = str(Path(os.getcwd()) / "configs")
 
 # Functions
 
@@ -35,7 +37,7 @@ def create_MEG_thumbnail(meg_img_file):
     ext = Path(meg_img_file).suffix
     fname = meg_img_file
     raw = mne.io.read_raw(fname, verbose=0)
-    mne.viz.set_browser_backend('matplotlib', verbose=None)
+    mne.viz.set_browser_backend("matplotlib", verbose=None)
 
     png_types = ["channels", "psd"]
     for png_type in png_types:
@@ -46,7 +48,7 @@ def create_MEG_thumbnail(meg_img_file):
         elif png_type == "psd":
             fig = raw.compute_psd().plot()
 
-        fig.savefig(output_file, bbox_inches='tight')
+        fig.savefig(output_file, bbox_inches="tight")
 
 
 def create_thumbnail(img_file, image):
@@ -119,7 +121,10 @@ def create_DWIshell_thumbnails(img_file, image, bval_file):
     """
 
     output_file = img_file.split(".nii.gz")[0] + ".png"
-    bvals = [floor(float(x)) for x in pd.read_csv(bval_file, delim_whitespace=True).columns.tolist()]
+    bvals = [
+        floor(float(x))
+        for x in pd.read_csv(bval_file, delim_whitespace=True).columns.tolist()
+    ]
     modified_bvals = [round(x, -2) for x in bvals]
     unique_bvals = np.unique(modified_bvals).tolist()
 
@@ -153,7 +158,20 @@ def create_DWIshell_thumbnails(img_file, image, bval_file):
 # Begin:
 data_dir = sys.argv[1]
 img_file = sys.argv[2]
-MEG_extensions = [".ds", ".fif", ".sqd", ".con", ".raw", ".ave", ".mrk", ".kdf", ".mhd", ".trg", ".chn", ".dat"]
+MEG_extensions = [
+    ".ds",
+    ".fif",
+    ".sqd",
+    ".con",
+    ".raw",
+    ".ave",
+    ".mrk",
+    ".kdf",
+    ".mhd",
+    ".trg",
+    ".chn",
+    ".dat",
+]
 os.chdir(data_dir)
 
 if img_file.endswith(tuple(MEG_extensions)):
@@ -162,11 +180,13 @@ if img_file.endswith(tuple(MEG_extensions)):
     print("")
     create_MEG_thumbnail(img_file)
 else:
-    if not img_file.endswith('blood.json'):
+    if not img_file.endswith("blood.json"):
         output_dir = img_file.split(".nii.gz")[0]
         image = nib.load(img_file)
 
-        if len([x for x in image.shape if x < 0]):  # image has negative dimension(s), cannot process
+        if len(
+            [x for x in image.shape if x < 0]
+        ):  # image has negative dimension(s), cannot process
             print(f"{img_file} has negative dimension(s), cannot process")
         else:
             # if image.get_data_dtype() == [('R', 'u1'), ('G', 'u1'), ('B', 'u1')]:
@@ -181,11 +201,13 @@ else:
             else:
                 # object_img_array = image.dataobj[:]
 
-                bval_file = str(Path(img_file).with_suffix('').with_suffix('.bval'))
+                bval_file = str(Path(img_file).with_suffix("").with_suffix(".bval"))
                 if not os.path.isfile(str(Path(data_dir) / bval_file)):
                     bval_file = "n/a"
                 else:
-                    bvals = [x.split(" ") for x in pd.read_csv(bval_file).columns.tolist()][0]
+                    bvals = [
+                        x.split(" ") for x in pd.read_csv(bval_file).columns.tolist()
+                    ][0]
                     bvals = [floor(float(x)) for x in bvals if not isinstance(x, str)]
 
                     if len(bvals) <= 1:  # just b0, so unhelpful

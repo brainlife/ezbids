@@ -18,6 +18,7 @@ one write route, ``POST /qa/channels/<entry id>`` (the trace viewer's bad-channe
 ``X-Aimport-Viewer: 1`` header and an ``Origin`` equal to the engine's own (CSRF); every other route stays
 bearer-only.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -44,7 +45,14 @@ from urllib.parse import urlsplit
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from pydantic import BaseModel, ConfigDict
 
 from .agent import client_from_env
@@ -58,7 +66,14 @@ from .ancillary import (
 )
 from .deface import deface
 from . import modality
-from .ezbids_runner import CoreResult, EzbidsError, has_files, parse_core, run_ezbids, stage_input
+from .ezbids_runner import (
+    CoreResult,
+    EzbidsError,
+    has_files,
+    parse_core,
+    run_ezbids,
+    stage_input,
+)
 from .modality import (
     CLAIM_FILE,
     EMPTY_CORE,
@@ -71,9 +86,18 @@ from .modality import (
     redact_paths,
 )
 from .plan import EMPTY_ROOM_SUBJECT, NEVER_KEEP, OLD_PLAN, Plan
-from .planner import DATASET_NAME_MAX, README_MAX, apply_plan_edits, build_plan, run_terms
+from .planner import (
+    DATASET_NAME_MAX,
+    README_MAX,
+    apply_plan_edits,
+    build_plan,
+    run_terms,
+)
 from .micr import reference as micr_reference
-from .micr.reference import CHUNK_MAP_NAME, write_chunk_map  # in <work>/output/, next to bids/
+from .micr.reference import (
+    CHUNK_MAP_NAME,
+    write_chunk_map,
+)  # in <work>/output/, next to bids/
 from .pseudonyms import KeyLockedError, PseudonymKey
 from .schema import load_schema
 from .scrub import REDACTED, redact
@@ -81,16 +105,30 @@ from .validate import validate_bids
 from .ephys import bad_channels as ephys_bad
 from .ephys import module as ephys_module
 from .ephys import qa as ephys_qa
-from .viewer import (STATIC_DIR, VIEWER_CSP, entry_state, index_page, neuroglancer_client_dir, ngff_parts, oct_group,
-                     state_url, traces_page)
+from .viewer import (
+    STATIC_DIR,
+    VIEWER_CSP,
+    entry_state,
+    index_page,
+    neuroglancer_client_dir,
+    ngff_parts,
+    oct_group,
+    state_url,
+    traces_page,
+)
 from .writer import _Writer, write_bids
 
 log = logging.getLogger("aimport")
 
 BUSY = ("scanning", "executing")
 TERMINAL = ("idle", "planned", "validated", "invalid", "failed")
-DONE = ("validated", "invalid")  # executed: the output matches the plan (invalid: with validation errors)
-MAX_ISSUES = 200  # validator issues listed in the status (the counts are always complete)
+DONE = (
+    "validated",
+    "invalid",
+)  # executed: the output matches the plan (invalid: with validation errors)
+MAX_ISSUES = (
+    200  # validator issues listed in the status (the counts are always complete)
+)
 MAX_EVENTS = 500
 OUTPUT_STATE = "output-state.json"
 NOTHING_TO_WRITE = "nothing to write: every entry is excluded or unsupported"
@@ -99,9 +137,14 @@ EZBIDS_NO_IMAGING = "Could not find any MRI, PET, or MEG imaging files"
 # subject_idx -> the subject ID the key records for that subject's original (pseudonyms only: the originals
 # stay in the key), so an edited subject ID can be recorded in the key for the right person on execute
 SUBJECT_IDS = "subject-ids.json"
-VIEWER_PREFIXES = ("/viewer/", "/qa/")  # the browser pages: they also accept the session cookie (GET, HEAD)
+VIEWER_PREFIXES = (
+    "/viewer/",
+    "/qa/",
+)  # the browser pages: they also accept the session cookie (GET, HEAD)
 VIEWER_READS = ("GET", "HEAD")
-CHANNELS_ROUTE = re.compile(r"/qa/channels/[^/]+")  # the one write route the cookie is accepted on (POST)
+CHANNELS_ROUTE = re.compile(
+    r"/qa/channels/[^/]+"
+)  # the one write route the cookie is accepted on (POST)
 VIEWER_HEADER = "x-aimport-viewer"  # sent by the trace viewer's own script; a cross-site form cannot set it
 CHANNELS_MAX_BODY = 256 * 1024
 CSRF_REFUSED = "refused: the request did not come from the QA viewer page"
@@ -117,12 +160,22 @@ QA_WINDOW_TARGET_SIDE = 1024
 NO_SUCH_CHUNK = "no such chunk"
 _CONTENT_RANGE = re.compile(r"bytes (?:[0-9]+-[0-9]+/(?:[0-9]+|\*)|\*/[0-9]+)")
 # set explicitly: the Python mimetypes table varies by version and platform, and responses are nosniff
-MEDIA_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
-               ".wasm": "application/wasm", ".map": "application/json", ".json": "application/json",
-               ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2"}
+MEDIA_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css",
+    ".wasm": "application/wasm",
+    ".map": "application/json",
+    ".json": "application/json",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".woff2": "font/woff2",
+}
 
 
-SAFE_ENTRY_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")  # a plan entry id usable as a folder name
+SAFE_ENTRY_ID = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+)  # a plan entry id usable as a folder name
 
 
 def _now() -> float:
@@ -148,18 +201,31 @@ def _read_json(path: Path) -> dict | None:
 
 
 def _nonempty(path: Path) -> bool:
-    return path.exists() and (not path.is_dir() or path.is_symlink() or any(path.iterdir()))
+    return path.exists() and (
+        not path.is_dir() or path.is_symlink() or any(path.iterdir())
+    )
 
 
 def project_subjects(plan: Plan) -> dict[int, str]:
     """subject_idx -> subject ID of the plan's project subjects: every entry's subject except the literal
     empty-room subject of MEG noise recordings, which is never recorded in the key or as a project subject."""
-    return {e.subject_idx: e.subject for e in plan.entries
-            if not (e.modality == "ephys" and e.subject == EMPTY_ROOM_SUBJECT)}
+    return {
+        e.subject_idx: e.subject
+        for e in plan.entries
+        if not (e.modality == "ephys" and e.subject == EMPTY_ROOM_SUBJECT)
+    }
 
 
-def _module_plan(m, work: Path, key: PseudonymKey, existing: set[str], client, schema, target: str,
-                 subjects: dict[str, dict]):
+def _module_plan(
+    m,
+    work: Path,
+    key: PseudonymKey,
+    existing: set[str],
+    client,
+    schema,
+    target: str,
+    subjects: dict[str, dict],
+):
     """m.plan, passing the MRI subjects by folder label to a module whose plan takes them."""
     try:
         takes = "subjects" in inspect.signature(m.plan).parameters
@@ -169,11 +235,16 @@ def _module_plan(m, work: Path, key: PseudonymKey, existing: set[str], client, s
         return m.plan(work, key, existing, client, schema, target, subjects=subjects)
     return m.plan(work, key, existing, client, schema, target)
 
+
 def _file_inside(root: Path, rel: str) -> Path | None:
     """root/rel when rel is a relative path without '..' that reaches a regular file inside root through no
     symlink (checked at every component), else None."""
     pure = PurePosixPath(rel)
-    if not rel or pure.is_absolute() or any(part in ("..", ".") for part in rel.split("/")):
+    if (
+        not rel
+        or pure.is_absolute()
+        or any(part in ("..", ".") for part in rel.split("/"))
+    ):
         return None
     path = root
     for part in pure.parts:
@@ -223,7 +294,9 @@ class ScanBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_id: str
     existing_subjects: list[str] = []
-    existing_sessions: dict[str, list[str]] = {}  # subject id -> session labels already in the project
+    existing_sessions: dict[
+        str, list[str]
+    ] = {}  # subject id -> session labels already in the project
     target: Literal["bids", "datatypes"] = "bids"
     # remote sources (https:// or s3://) for the modality modules; local-only: never written to scan.json
     remote: list[str] = []
@@ -239,7 +312,11 @@ def _check_remote(urls: list[str]) -> None:
             parts = urlsplit(url.strip())
         except ValueError:
             parts = None
-        if parts is None or parts.scheme.lower() not in REMOTE_SCHEMES or not parts.netloc:
+        if (
+            parts is None
+            or parts.scheme.lower() not in REMOTE_SCHEMES
+            or not parts.netloc
+        ):
             raise HTTPException(422, "remote sources must be https:// or s3:// URLs")
 
 
@@ -275,19 +352,27 @@ class Server:
         self.input_dir, self.work, self.keys_dir = input_dir, work_dir, keys_dir
         self.staged = work_dir / "ezbids"
         self.out = work_dir / "output" / "bids"
-        self.failed_out = work_dir / "output" / "bids.failed"  # what a failed execute left: never uploaded
+        self.failed_out = (
+            work_dir / "output" / "bids.failed"
+        )  # what a failed execute left: never uploaded
         # where the chunks of referenced OME-Zarr arrays are (input paths, URLs): local only, never uploaded
         self.chunk_map = work_dir / "output" / CHUNK_MAP_NAME
-        self.ezbids_log = work_dir / "ezbids.log"  # ezBIDS's own output (identifying; local only)
+        self.ezbids_log = (
+            work_dir / "ezbids.log"
+        )  # ezBIDS's own output (identifying; local only)
         self.pre = work_dir / "pre-deface"
         self.lock = threading.RLock()  # stage, events, key
         self.plan_lock = threading.RLock()  # load-modify-save of plan.json
         self.events: list[dict] = []  # the last MAX_EVENTS
-        self.event_count = 0  # events ever emitted: a reader's position, safe across truncation
+        self.event_count = (
+            0  # events ever emitted: a reader's position, safe across truncation
+        )
         self.key: PseudonymKey | None = None
         self.core: CoreResult | None = None
         self.terms: set[str] | None = None
-        self.scan_claims: list[Claim] = []  # the running scan's claims, before (or without) claim.json
+        self.scan_claims: list[
+            Claim
+        ] = []  # the running scan's claims, before (or without) claim.json
         self.schema = None
         self.thread: threading.Thread | None = None
         self.status: dict = {"stage": "idle", "message": ""}
@@ -295,15 +380,22 @@ class Server:
         self._stream_lock = threading.Lock()
         self.viewer_codes: dict[str, float] = {}  # one-time code -> expiry (_now())
         self.viewer_sessions: set[str] = set()  # session cookies, for this server run
-        self.viewer_cookie = VIEWER_COOKIE + secrets.token_hex(4)  # the session cookie's name, for this run
+        self.viewer_cookie = VIEWER_COOKIE + secrets.token_hex(
+            4
+        )  # the session cookie's name, for this run
         saved = _read_json(work_dir / "status.json")
         if saved and isinstance(saved.get("stage"), str):
             self.status = saved
             if saved["stage"] in BUSY:
-                self.status = {"stage": "failed", "message": "the server restarted during the run: start it again"}
+                self.status = {
+                    "stage": "failed",
+                    "message": "the server restarted during the run: start it again",
+                }
         elif (work_dir / "plan.json").exists():
             self.status = {"stage": "planned", "message": "plan loaded"}
-        self.events.append({"stage": self.status["stage"], "message": self.status.get("message", "")})
+        self.events.append(
+            {"stage": self.status["stage"], "message": self.status.get("message", "")}
+        )
         self.event_count = 1
 
     # --- viewer sessions ---
@@ -459,14 +551,22 @@ class Server:
         return {int(k): str(v) for k, v in data.items()}
 
     def save_subject_ids(self, ids: dict[int, str]) -> None:
-        _write_json(self.work / SUBJECT_IDS, {str(k): v for k, v in sorted(ids.items())})
+        _write_json(
+            self.work / SUBJECT_IDS, {str(k): v for k, v in sorted(ids.items())}
+        )
 
     def renamed_subjects(self, plan: Plan) -> dict[int, str]:
         """subject_idx -> edited subject ID, for the subjects whose ID differs from the key's."""
         recorded = self.subject_ids()
-        changed = {i: sid for i, sid in project_subjects(plan).items() if sid != recorded.get(i)}
+        changed = {
+            i: sid
+            for i, sid in project_subjects(plan).items()
+            if sid != recorded.get(i)
+        }
         if any(i not in recorded for i in changed):
-            raise HTTPException(409, "the subject IDs of this scan are not known: scan again")
+            raise HTTPException(
+                409, "the subject IDs of this scan are not known: scan again"
+            )
         return changed
 
     def check_subject_ids(self, plan: Plan) -> None:
@@ -480,7 +580,10 @@ class Server:
             held = set(key.subjects.values())
         for sid in sorted(set(changed.values())):
             if sid in held or sid in existing:
-                raise HTTPException(422, f"subject ID {sid!r} is already used by another subject of this project")
+                raise HTTPException(
+                    422,
+                    f"subject ID {sid!r} is already used by another subject of this project",
+                )
 
     def record_subject_ids(self, plan: Plan, key: PseudonymKey) -> dict[int, str]:
         """Point the key's originals at the edited subject IDs (offset and session records follow); in memory:
@@ -491,7 +594,9 @@ class Server:
             old = recorded[idx]
             original = next((o for o, sid in key.subjects.items() if sid == old), None)
             if original is None or new in key.subjects.values():
-                raise RuntimeError("the pseudonym key changed since the scan: scan again")
+                raise RuntimeError(
+                    "the pseudonym key changed since the scan: scan again"
+                )
             key.subjects[original] = new
             if old in key.offsets:
                 key.offsets.setdefault(new, key.offsets[old])
@@ -556,7 +661,9 @@ class Server:
     # --- scan ---
 
     def start(self, target) -> None:
-        self.thread = threading.Thread(target=target, daemon=True, name="aimport-worker")
+        self.thread = threading.Thread(
+            target=target, daemon=True, name="aimport-worker"
+        )
         self.thread.start()
 
     def reset_output(self) -> None:
@@ -584,35 +691,53 @@ class Server:
                 self.scan_claims.append(claim)
                 claim.roots = [normalize_root(r) for r in claim.roots]
                 claims[m.name] = claim
-            drop_overlaps(list(claims.values()))  # each input path is read by one module
+            drop_overlaps(
+                list(claims.values())
+            )  # each input path is read by one module
             for m in mods:
                 claims[m.name].save(module_dir(self.work, m) / CLAIM_FILE)
             roots = claimed_roots(claims.values())
             self.set_status("scanning", "staging the input")
             # claimed input is never staged (a module reads it in place); phase-1 calls stay unchanged
-            staged = (stage_input(self.input_dir, self.work, exclude=roots) if roots
-                      else stage_input(self.input_dir, self.work))
+            staged = (
+                stage_input(self.input_dir, self.work, exclude=roots)
+                if roots
+                else stage_input(self.input_dir, self.work)
+            )
             claimed = any(c.roots or c.remote for c in claims.values())
             if claimed and not has_files(staged):
-                _write_json(staged / "ezBIDS_core.json", EMPTY_CORE)  # nothing left for ezBIDS
+                _write_json(
+                    staged / "ezBIDS_core.json", EMPTY_CORE
+                )  # nothing left for ezBIDS
             else:
                 self.set_status("scanning", "running ezBIDS")
                 # ezBIDS's output stays on this computer, in the work folder: it holds original paths and
                 # names, so a failure names the file instead of quoting it
                 try:
                     with open(self.ezbids_log, "w", encoding="utf-8") as log_file:
-                        run_ezbids(staged, log=lambda line: print(line, file=log_file, flush=True))
+                        run_ezbids(
+                            staged,
+                            log=lambda line: print(line, file=log_file, flush=True),
+                        )
                 except EzbidsError:
                     # only tables and text are left beside the claimed images (a BIDS micr dataset): no MRI
-                    if not (claimed and EZBIDS_NO_IMAGING in self.ezbids_log.read_text(errors="replace")):
+                    if not (
+                        claimed
+                        and EZBIDS_NO_IMAGING
+                        in self.ezbids_log.read_text(errors="replace")
+                    ):
                         raise
                     _write_json(staged / "ezBIDS_core.json", EMPTY_CORE)
             core = parse_core(staged / "ezBIDS_core.json")
             hidden = claim_terms(claims.values())
             for m in mods:
                 self.set_status("scanning", f"reading the {m.name} input")
-                m.scan(self.input_dir, claims[m.name], module_dir(self.work, m),
-                       lambda msg: self.set_status("scanning", redact(str(msg), hidden)))
+                m.scan(
+                    self.input_dir,
+                    claims[m.name],
+                    module_dir(self.work, m),
+                    lambda msg: self.set_status("scanning", redact(str(msg), hidden)),
+                )
             module_terms: set[str] = set()
             for m in mods:
                 module_terms |= m.terms(module_dir(self.work, m))
@@ -623,12 +748,33 @@ class Server:
             client, schema = client_from_env(), self.get_schema()
             existing = set(info["existing_subjects"])
             # module planners run inside build_plan, after the MRI subjects took their IDs
-            planners = [lambda subjects, m=m: _module_plan(m, module_dir(self.work, m), key, existing, client,
-                                                           schema, info["target"], subjects)
-                        for m in mods]
-            plan = build_plan(core, self.input_dir, key, existing, client, schema, info["target"],
-                              staged_dir=staged, existing_sessions=info.get("existing_sessions") or {},
-                              exclude=roots, extra_terms=frozenset(module_terms), planners=planners)
+            planners = [
+                lambda subjects, m=m: _module_plan(
+                    m,
+                    module_dir(self.work, m),
+                    key,
+                    existing,
+                    client,
+                    schema,
+                    info["target"],
+                    subjects,
+                )
+                for m in mods
+            ]
+            plan = build_plan(
+                core,
+                self.input_dir,
+                key,
+                existing,
+                client,
+                schema,
+                info["target"],
+                staged_dir=staged,
+                existing_sessions=info.get("existing_sessions") or {},
+                exclude=roots,
+                extra_terms=frozenset(module_terms),
+                planners=planners,
+            )
             plan.scan_id = info["scan_id"]
             self.save_subject_ids(project_subjects(plan))
             key.save()
@@ -636,7 +782,11 @@ class Server:
                 self.save_plan(plan)
             self.set_status("planned", "plan ready for review")
         except Exception as e:
-            note = f"; ezBIDS output: {self.ezbids_log}" if self.ezbids_log.exists() else ""
+            note = (
+                f"; ezBIDS output: {self.ezbids_log}"
+                if self.ezbids_log.exists()
+                else ""
+            )
             self.fail(e, key, note)
 
     def fail(self, exc: BaseException, key: PseudonymKey, note: str = "") -> None:
@@ -658,20 +808,45 @@ class Server:
                     _clear(p)
             (self.work / OUTPUT_STATE).unlink(missing_ok=True)
             self.chunk_map.unlink(missing_ok=True)
-            _write_json(self.work / OUTPUT_STATE, {"scan_id": scan_id, "complete": False})
+            _write_json(
+                self.work / OUTPUT_STATE, {"scan_id": scan_id, "complete": False}
+            )
             self.set_status("executing", "writing the BIDS dataset")
             manifest: dict[str, list[str]] = {}
             refused: list[str] = []
-            ids = self.record_subject_ids(plan, key)  # before writing, so edited subjects keep their offsets
+            ids = self.record_subject_ids(
+                plan, key
+            )  # before writing, so edited subjects keep their offsets
             roots = self.claimed_roots()
-            mods = modality.modules() if any(e.modality != "mri" for e in plan.entries) else ()
+            mods = (
+                modality.modules()
+                if any(e.modality != "mri" for e in plan.entries)
+                else ()
+            )
             extra: dict[str, Any] = {"exclude": roots} if roots else {}
             chunks: dict[str, Any] = {}
             if mods:  # phase-1 calls stay unchanged
-                extra.update(modules=mods, work_dir=self.work, chunk_map=chunks,
-                             progress=lambda msg: self.set_status("executing", self.clean(str(msg))))
-            write_bids(plan, core, self.input_dir, terms, key, self.get_schema(), self.out,
-                       staged_dir=self.staged, manifest=manifest, refused=refused, **extra)
+                extra.update(
+                    modules=mods,
+                    work_dir=self.work,
+                    chunk_map=chunks,
+                    progress=lambda msg: self.set_status(
+                        "executing", self.clean(str(msg))
+                    ),
+                )
+            write_bids(
+                plan,
+                core,
+                self.input_dir,
+                terms,
+                key,
+                self.get_schema(),
+                self.out,
+                staged_dir=self.staged,
+                manifest=manifest,
+                refused=refused,
+                **extra,
+            )
             done: dict[str, Any] = {}
             if chunks.get("arrays"):
                 write_chunk_map(self.chunk_map, chunks["arrays"])
@@ -683,30 +858,53 @@ class Server:
             pre_root = self.pre.resolve()
             defaced: dict[str, list[str]] = {}
             for eid, paths in moved.items():
-                defaced[eid] = [Path(p).resolve().relative_to(pre_root).as_posix() for p in paths]
-            _write_json(self.work / OUTPUT_STATE,
-                        {"scan_id": scan_id, "complete": True, "manifest": manifest, "defaced": defaced, **done})
+                defaced[eid] = [
+                    Path(p).resolve().relative_to(pre_root).as_posix() for p in paths
+                ]
+            _write_json(
+                self.work / OUTPUT_STATE,
+                {
+                    "scan_id": scan_id,
+                    "complete": True,
+                    "manifest": manifest,
+                    "defaced": defaced,
+                    **done,
+                },
+            )
             self.render_qa(plan, manifest)
             self.set_status("executing", "validating the BIDS dataset")
             stage, outcome, validation = self.validate_output(terms)
-            self.finish(key, stage, outcome, output_dir=str(self.out),
-                        validation=validation, refused=_redact_obj(refused, terms))
+            self.finish(
+                key,
+                stage,
+                outcome,
+                output_dir=str(self.out),
+                validation=validation,
+                refused=_redact_obj(refused, terms),
+            )
         except Exception as e:
             self.fail(e, key, self.set_aside(scan_id))
 
     def validate_output(self, terms: set[str]) -> tuple[str, str, dict]:
         """(stage, message, validation) of the BIDS validator's run on the output: validated or invalid."""
         result = validate_bids(self.out)
-        validation = _redact_obj({
-            "ok": result.ok,
-            "error_count": len(result.errors),
-            "warning_count": len(result.warnings),
-            "errors": result.errors[:MAX_ISSUES],
-            "warnings": result.warnings[:MAX_ISSUES],
-            "validator_version": result.validator_version,
-            "bids_version": result.bids_version,
-        }, path_terms(terms))
-        outcome = ("no validation errors" if result.ok else f"{len(result.errors)} validation error(s)")
+        validation = _redact_obj(
+            {
+                "ok": result.ok,
+                "error_count": len(result.errors),
+                "warning_count": len(result.warnings),
+                "errors": result.errors[:MAX_ISSUES],
+                "warnings": result.warnings[:MAX_ISSUES],
+                "validator_version": result.validator_version,
+                "bids_version": result.bids_version,
+            },
+            path_terms(terms),
+        )
+        outcome = (
+            "no validation errors"
+            if result.ok
+            else f"{len(result.errors)} validation error(s)"
+        )
         return ("validated" if result.ok else "invalid"), outcome, validation
 
     def render_qa(self, plan: Plan, manifest: dict[str, list[str]]) -> None:
@@ -715,33 +913,52 @@ class Server:
         root = ephys_qa.qa_root(self.work)
         ephys_qa.clear_cache()
         shutil.rmtree(root, ignore_errors=True)
-        ids = [e.id for e in plan.entries if e.modality == "ephys" and manifest.get(e.id)
-               and SAFE_ENTRY_ID.fullmatch(e.id)]
+        ids = [
+            e.id
+            for e in plan.entries
+            if e.modality == "ephys"
+            and manifest.get(e.id)
+            and SAFE_ENTRY_ID.fullmatch(e.id)
+        ]
         if not ids:
             return
         self.set_status("executing", "rendering the QA snapshots")
         for eid in ids:
             self.render_entry_qa(eid, manifest[eid], dict(plan.event_names or {}))
 
-    def render_entry_qa(self, eid: str, files: list[str], event_names: dict[str, str]) -> None:
+    def render_entry_qa(
+        self, eid: str, files: list[str], event_names: dict[str, str]
+    ) -> None:
         """One recording's QA snapshots (again); a failure is logged by type only."""
         try:
-            ephys_qa.render(eid, self.out / files[ephys_qa.primary_file(files)], ephys_qa.qa_root(self.work) / eid,
-                            event_names=event_names)
+            ephys_qa.render(
+                eid,
+                self.out / files[ephys_qa.primary_file(files)],
+                ephys_qa.qa_root(self.work) / eid,
+                event_names=event_names,
+            )
         except Exception as e:
             log.warning("QA snapshot failed: %s", type(e).__name__)
 
     def set_aside(self, scan_id: str) -> str:
         """After a failed execute: <work>/output/bids (possibly complete but not defaced or validated) is
         renamed to bids.failed, replacing an earlier one, so nothing uploadable is left; pre-deface is kept."""
-        self.chunk_map.unlink(missing_ok=True)  # nothing of a failed execute is uploadable
+        self.chunk_map.unlink(
+            missing_ok=True
+        )  # nothing of a failed execute is uploadable
         try:
             if not self.out.exists():
                 return ""
             _clear(self.failed_out)
             os.replace(self.out, self.failed_out)
-            _write_json(self.work / OUTPUT_STATE, {"scan_id": scan_id, "complete": False,
-                                                    "failed_output": str(self.failed_out)})
+            _write_json(
+                self.work / OUTPUT_STATE,
+                {
+                    "scan_id": scan_id,
+                    "complete": False,
+                    "failed_output": str(self.failed_out),
+                },
+            )
             return f"; the incomplete output was moved to {self.failed_out} (not for upload)"
         except OSError as e:
             log.warning("could not move the failed output aside: %s", type(e).__name__)
@@ -753,10 +970,20 @@ class Server:
         entry = next((a for a in plan.ancillary if a.id == entry_id), None)
         if entry is None:
             raise HTTPException(404, "unknown ancillary id")
-        out = {"path": entry.path, "kind": entry.kind, "content": None, "flags": entry.flags,
-               "locked": entry.locked, "locked_columns": entry.locked_columns}
-        if entry.locked or entry.kind == "folder" or entry.source.split("/")[0] in NEVER_KEEP \
-                or entry.path.split("/")[0] in NEVER_KEEP:
+        out = {
+            "path": entry.path,
+            "kind": entry.kind,
+            "content": None,
+            "flags": entry.flags,
+            "locked": entry.locked,
+            "locked_columns": entry.locked_columns,
+        }
+        if (
+            entry.locked
+            or entry.kind == "folder"
+            or entry.source.split("/")[0] in NEVER_KEEP
+            or entry.path.split("/")[0] in NEVER_KEEP
+        ):
             return out  # never listed or read: the flags describe a folder, a locked file has no content
         core, terms = self.get_core(), self.get_terms()
         if core is None or terms is None:
@@ -769,13 +996,19 @@ class Server:
             if mask:
                 # a run owns the key: nothing can be shifted with the real offsets, so every shifted value
                 # is replaced below; this placeholder only lets the writer run and its output is not shown
-                scratch_key = PseudonymKey(self.work / "placeholder-key-never-saved", {}, {})
+                scratch_key = PseudonymKey(
+                    self.work / "placeholder-key-never-saved", {}, {}
+                )
             else:
                 # a copy (with no lock, so it can never be saved): a preview never adds offsets to the real key;
                 # a key loaded only for this preview is released again (KeyLockedError: the caller answers 409)
                 with self.borrowed_key() as key:
-                    scratch_key = PseudonymKey(self.work / "placeholder-key-never-saved", dict(key.subjects),
-                                               dict(key.offsets), sessions=copy.deepcopy(key.sessions))
+                    scratch_key = PseudonymKey(
+                        self.work / "placeholder-key-never-saved",
+                        dict(key.subjects),
+                        dict(key.offsets),
+                        sessions=copy.deepcopy(key.sessions),
+                    )
                 try:  # edited subject IDs take their offsets as they will on execute
                     self.record_subject_ids(plan, scratch_key)
                 except (HTTPException, RuntimeError):
@@ -783,16 +1016,34 @@ class Server:
             self.preview_entry(plan, entry, out, core, terms, schema, scratch_key, mask)
         return out
 
-    def preview_entry(self, plan: Plan, entry, out: dict, core: CoreResult, terms: set[str], schema,
-                      scratch_key: PseudonymKey, mask: bool) -> None:
+    def preview_entry(
+        self,
+        plan: Plan,
+        entry,
+        out: dict,
+        core: CoreResult,
+        terms: set[str],
+        schema,
+        scratch_key: PseudonymKey,
+        mask: bool,
+    ) -> None:
         root = self.work / "preview"
         root.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=root) as tmp:
             tmp_path = Path(tmp)
             roots = self.claimed_roots()
             # the written image names, so companions (events, physio) find their image
-            writer = _Writer(plan, core, self.input_dir, terms, scratch_key, schema, tmp_path / "unused",
-                             self.staged, exclude=roots)
+            writer = _Writer(
+                plan,
+                core,
+                self.input_dir,
+                terms,
+                scratch_key,
+                schema,
+                tmp_path / "unused",
+                self.staged,
+                exclude=roots,
+            )
             try:
                 items = writer.items()
                 written = {os.path.normpath(str(it.nifti)): it.rel for it in items}
@@ -800,8 +1051,13 @@ class Server:
             except Exception:
                 ids = id_maps(core, plan.entries)
             all_ids = id_maps(core, plan.entries)
-            defaults = plan_ancillary(find_ancillary(self.input_dir, schema, roots), self.input_dir, terms,
-                                      all_ids, schema)
+            defaults = plan_ancillary(
+                find_ancillary(self.input_dir, schema, roots),
+                self.input_dir,
+                terms,
+                all_ids,
+                schema,
+            )
             default = next((d for d in defaults if d.source == entry.source), None)
             if default is None or default.locked:
                 return
@@ -810,28 +1066,48 @@ class Server:
             if entry.action == "edit":
                 edit["content"] = entry.content
             if default.columns:
-                edit["columns"] = {c: a for c, a in entry.columns.items() if c in default.columns}
-            scratch = Plan(target=plan.target, entries=plan.entries, ancillary=[default])
+                edit["columns"] = {
+                    c: a for c, a in entry.columns.items() if c in default.columns
+                }
+            scratch = Plan(
+                target=plan.target, entries=plan.entries, ancillary=[default]
+            )
             try:
                 scratch.apply_ancillary_edits([edit])
             except (KeyError, ValueError):
                 return
             scratch.approved = True
-            produced = write_ancillary(scratch, self.input_dir, tmp_path / "out", terms, ids, scratch_key,
-                                       schema=schema, generated=Generated())
-            files = [p for p in produced if p.is_file() and p.name != "dataset_description.json"]
+            produced = write_ancillary(
+                scratch,
+                self.input_dir,
+                tmp_path / "out",
+                terms,
+                ids,
+                scratch_key,
+                schema=schema,
+                generated=Generated(),
+            )
+            files = [
+                p
+                for p in produced
+                if p.is_file() and p.name != "dataset_description.json"
+            ]
             if len(files) != 1:
                 return
             p = files[0]
             if p.name.endswith(".json"):
                 out["content"] = json.loads(p.read_text(encoding="utf-8"))
             elif p.name.endswith(".gz"):
-                out["content"] = gzip.decompress(p.read_bytes()).decode("utf-8", errors="replace")
+                out["content"] = gzip.decompress(p.read_bytes()).decode(
+                    "utf-8", errors="replace"
+                )
             else:
                 out["content"] = p.read_text(encoding="utf-8", errors="replace")
             if mask and isinstance(out["content"], str):
-                out["content"] = _mask_columns(out["content"],
-                                               {c for c, act in default.columns.items() if act == "shift_date"})
+                out["content"] = _mask_columns(
+                    out["content"],
+                    {c for c, act in default.columns.items() if act == "shift_date"},
+                )
 
 
 class _UpstreamStream(StreamingResponse):
@@ -851,7 +1127,9 @@ class _UpstreamStream(StreamingResponse):
             self.upstream.close()  # also when the body never started (the client left before the first part)
 
 
-def _proxy_chunk(url: str, range_header: str | None, client: Any, head: bool = False) -> Response:
+def _proxy_chunk(
+    url: str, range_header: str | None, client: Any, head: bool = False
+) -> Response:
     """A referenced chunk at url, streamed to the viewer: only Range goes upstream; only the status, Content-Range
     and Content-Length come back (never Location, Server, X-Amz-* or the URL); at most QA_MAX_RESPONSE_BYTES.
     A Range that is not a single bytes= range gets 416 here (never an un-ranged upstream GET).
@@ -874,7 +1152,11 @@ def _proxy_chunk(url: str, range_header: str | None, client: Any, head: bool = F
     status = upstream.status_code
     streaming = False
     try:
-        if status in (403, 404, 410):  # S3 answers 403 for a missing key when listing is not allowed
+        if status in (
+            403,
+            404,
+            410,
+        ):  # S3 answers 403 for a missing key when listing is not allowed
             raise HTTPException(404, NO_SUCH_CHUNK)
         if status not in (200, 206, 416):
             log.warning("chunk source answered %s", status)
@@ -889,7 +1171,11 @@ def _proxy_chunk(url: str, range_header: str | None, client: Any, head: bool = F
                 raise HTTPException(502, "the chunk response is too large")
             headers["Content-Length"] = length
         if head:
-            return Response(status_code=status, headers=headers, media_type="application/octet-stream")
+            return Response(
+                status_code=status,
+                headers=headers,
+                media_type="application/octet-stream",
+            )
         cap = QA_MAX_RESPONSE_BYTES
 
         async def body():
@@ -905,41 +1191,66 @@ def _proxy_chunk(url: str, range_header: str | None, client: Any, head: bool = F
                 upstream.close()
 
         streaming = True
-        return _UpstreamStream(body(), upstream, status_code=status, headers=headers,
-                               media_type="application/octet-stream")
+        return _UpstreamStream(
+            body(),
+            upstream,
+            status_code=status,
+            headers=headers,
+            media_type="application/octet-stream",
+        )
     finally:
         if not streaming:
             upstream.close()
 
 
-def _default_window(window: Any, dtype: Any, source_windows: bool | None = None) -> bool:
+def _default_window(
+    window: Any, dtype: Any, source_windows: bool | None = None
+) -> bool:
     """Whether an omero window is the placeholder reference.py writes when the source had none: the dtype's
     range for integers, 0..1 otherwise (or no window at all). source_windows: whether the source had an omero
     window per channel (scan records, reference.has_source_windows); then its windows, 0..1 included, are
     real and kept. None (not recorded): judged by the values alone."""
     import numpy as np
 
-    if not isinstance(window, dict) or not all(isinstance(window.get(k), (int, float)) for k in ("start", "end")):
+    if not isinstance(window, dict) or not all(
+        isinstance(window.get(k), (int, float)) for k in ("start", "end")
+    ):
         return True
     if source_windows is True:
         return False
     if source_windows is False:
         return True
     dt = np.dtype(dtype)
-    lo, hi = (float(np.iinfo(dt).min), float(np.iinfo(dt).max)) if dt.kind in "iu" else (0.0, 1.0)
+    lo, hi = (
+        (float(np.iinfo(dt).min), float(np.iinfo(dt).max))
+        if dt.kind in "iu"
+        else (0.0, 1.0)
+    )
     return (float(window["start"]), float(window["end"])) == (lo, hi)
 
 
-def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allowed_origins: list[str],
-               allowed_hosts: list[str] | None = None) -> FastAPI:
+def create_app(
+    input_dir: Path,
+    work_dir: Path,
+    keys_dir: Path,
+    token: str,
+    allowed_origins: list[str],
+    allowed_hosts: list[str] | None = None,
+) -> FastAPI:
     """allowed_hosts: the Host header values served (host:port, e.g. "127.0.0.1:8765"), anything else gets 421
     (DNS rebinding). None allows only the loopback names, with any port."""
     if not token:
         raise ValueError("a token is required")
     hosts = {h.lower() for h in allowed_hosts} if allowed_hosts is not None else None
-    input_dir, work_dir, keys_dir = Path(input_dir).resolve(), Path(work_dir).resolve(), Path(keys_dir).resolve()
+    input_dir, work_dir, keys_dir = (
+        Path(input_dir).resolve(),
+        Path(work_dir).resolve(),
+        Path(keys_dir).resolve(),
+    )
     if _overlap(keys_dir, work_dir):
-        raise ValueError("the keys folder and the work folder (which holds the output) must not contain each other")
+        raise ValueError(
+            "the keys folder and the work folder (which holds the output) must not contain each other"
+        )
     if _overlap(input_dir, work_dir) or _overlap(input_dir, keys_dir):
         raise ValueError("the input folder must not overlap the work or keys folder")
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -950,36 +1261,61 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         yield
         srv.close()
 
-    def authorize(request: Request, authorization: str | None = Header(default=None)) -> None:
+    def authorize(
+        request: Request, authorization: str | None = Header(default=None)
+    ) -> None:
         path = request.url.path
         if path == "/viewer/open":
             return  # the one-time code is the credential, checked by the route
         scheme, _, given = (authorization or "").partition(" ")
-        if scheme.lower() == "bearer" and hmac.compare_digest(given.encode(), token.encode()):
+        if scheme.lower() == "bearer" and hmac.compare_digest(
+            given.encode(), token.encode()
+        ):
             return
         if path.startswith(VIEWER_PREFIXES) and path != "/viewer/session":
             reads = request.method in VIEWER_READS
-            write = request.method == "POST" and CHANNELS_ROUTE.fullmatch(path) is not None
-            if (reads or write) and srv.viewer_session_ok(request.cookies.get(srv.viewer_cookie)):
+            write = (
+                request.method == "POST" and CHANNELS_ROUTE.fullmatch(path) is not None
+            )
+            if (reads or write) and srv.viewer_session_ok(
+                request.cookies.get(srv.viewer_cookie)
+            ):
                 if write and not same_origin_viewer(request):
                     raise HTTPException(403, CSRF_REFUSED)
                 return
-        raise HTTPException(401, "missing or invalid token", headers={"WWW-Authenticate": "Bearer"})
+        raise HTTPException(
+            401, "missing or invalid token", headers={"WWW-Authenticate": "Bearer"}
+        )
 
     def same_origin_viewer(request: Request) -> bool:
         """The viewer page's own request: its X-Aimport-Viewer header, and an Origin equal to this engine's (the
         Host header, already checked by host_check). A cross-site form can set neither."""
         origin = (request.headers.get("origin") or "").lower()
         own = "http://" + request.headers.get("host", "").lower()
-        return request.headers.get(VIEWER_HEADER) == "1" and bool(origin) and hmac.compare_digest(origin, own)
+        return (
+            request.headers.get(VIEWER_HEADER) == "1"
+            and bool(origin)
+            and hmac.compare_digest(origin, own)
+        )
 
-    app = FastAPI(title="aimport", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan,
-                  dependencies=[Depends(authorize)])
+    app = FastAPI(
+        title="aimport",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+        dependencies=[Depends(authorize)],
+    )
     app.state.server = srv
     if allowed_origins:
-        app.add_middleware(CORSMiddleware, allow_origins=list(allowed_origins), allow_methods=["GET", "POST", "PATCH"],
-                           allow_headers=["Authorization", "Content-Type"], allow_private_network=True,
-                           max_age=600)
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(allowed_origins),
+            allow_methods=["GET", "POST", "PATCH"],
+            allow_headers=["Authorization", "Content-Type"],
+            allow_private_network=True,
+            max_age=600,
+        )
 
     @app.middleware("http")
     async def viewer_headers(request: Request, call_next):
@@ -993,7 +1329,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
 
     @app.middleware("http")
     async def no_private_network_for_others(request: Request, call_next):
-        response = await call_next(request)  # Starlette adds the header even to a refused preflight
+        response = await call_next(
+            request
+        )  # Starlette adds the header even to a refused preflight
         if request.headers.get("origin") not in allowed_origins:
             del response.headers["Access-Control-Allow-Private-Network"]
         return response
@@ -1004,7 +1342,11 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         if hosts is not None:
             ok = host in hosts
         else:
-            ok = host.rsplit(":", 1)[0] in {"127.0.0.1", "localhost", "[::1]"} or host in {"[::1]"}
+            ok = host.rsplit(":", 1)[0] in {
+                "127.0.0.1",
+                "localhost",
+                "[::1]",
+            } or host in {"[::1]"}
         if not ok:
             return JSONResponse({"detail": "host not allowed"}, status_code=421)
         return await call_next(request)
@@ -1029,8 +1371,13 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             except ValueError as e:
                 raise HTTPException(422, str(e)) from None
             srv.key = key
-            info = {"project_id": body.project_id, "existing_subjects": body.existing_subjects,
-                    "existing_sessions": body.existing_sessions, "target": body.target, "scan_id": uuid.uuid4().hex}
+            info = {
+                "project_id": body.project_id,
+                "existing_subjects": body.existing_subjects,
+                "existing_sessions": body.existing_sessions,
+                "target": body.target,
+                "scan_id": uuid.uuid4().hex,
+            }
             with srv.plan_lock:  # a new scan replaces the plan: the old one must not survive a failed scan
                 (work_dir / "plan.json").unlink(missing_ok=True)
             _write_json(work_dir / "scan.json", info)
@@ -1054,7 +1401,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             if state and state.get("complete"):
                 status["manifest"] = state.get("manifest") or {}
                 if state.get("chunk_map"):
-                    status["chunk_map"] = state["chunk_map"]  # work-relative; never its content
+                    status["chunk_map"] = state[
+                        "chunk_map"
+                    ]  # work-relative; never its content
         return status
 
     @app.get("/events")
@@ -1073,8 +1422,10 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             idle = 0
             while True:
                 with srv.lock:
-                    missed = min(srv.event_count - index, len(srv.events))  # the oldest may be gone
-                    new = srv.events[len(srv.events) - missed:] if missed > 0 else []
+                    missed = min(
+                        srv.event_count - index, len(srv.events)
+                    )  # the oldest may be gone
+                    new = srv.events[len(srv.events) - missed :] if missed > 0 else []
                     index = srv.event_count
                 for ev in new:
                     yield line(ev["stage"], ev["message"])
@@ -1086,8 +1437,11 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
                     yield ": keepalive\n\n"
                 await asyncio.sleep(0.1)
 
-        return StreamingResponse(stream(), media_type="text/event-stream",
-                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     def plan_view(plan: Plan) -> dict:
         """The plan as served: each electrophysiology entry carries ``bad_channels``, the number of bad channels
@@ -1101,7 +1455,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             n = e["bad_channels"] = counts.get(e["id"], 0)
             if n:
                 note = f"{n} bad channel{'' if n == 1 else 's'}"
-                e["description"] = f"{e['description']} · {note}" if e.get("description") else note
+                e["description"] = (
+                    f"{e['description']} · {note}" if e.get("description") else note
+                )
         return out
 
     @app.get("/plan")
@@ -1114,8 +1470,12 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         given = body.model_fields_set
         if not given:
             raise HTTPException(422, "nothing to change")
-        if body.dataset_name is not None and not (body.dataset_name.strip() and len(body.dataset_name) <= DATASET_NAME_MAX):
-            raise HTTPException(422, f"dataset_name must be 1 to {DATASET_NAME_MAX} characters")
+        if body.dataset_name is not None and not (
+            body.dataset_name.strip() and len(body.dataset_name) <= DATASET_NAME_MAX
+        ):
+            raise HTTPException(
+                422, f"dataset_name must be 1 to {DATASET_NAME_MAX} characters"
+            )
         if body.readme is not None and len(body.readme) > README_MAX:
             raise HTTPException(422, f"readme must be at most {README_MAX} characters")
         with srv.lock, srv.plan_lock:
@@ -1125,10 +1485,22 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             # reviewer-typed text is stored redacted with the run's terms, so plan.json and every response hold none
             ancillary_edits = body.ancillary_edits
             if ancillary_edits:
-                ancillary_edits = [{**e, "content": srv.clean_obj(e["content"])} if e.get("content") is not None else e
-                                   for e in ancillary_edits]
-            description = srv.clean_obj(body.dataset_description) if body.dataset_description is not None else None
-            dataset_name = srv.clean_obj(body.dataset_name) if body.dataset_name is not None else None
+                ancillary_edits = [
+                    {**e, "content": srv.clean_obj(e["content"])}
+                    if e.get("content") is not None
+                    else e
+                    for e in ancillary_edits
+                ]
+            description = (
+                srv.clean_obj(body.dataset_description)
+                if body.dataset_description is not None
+                else None
+            )
+            dataset_name = (
+                srv.clean_obj(body.dataset_name)
+                if body.dataset_name is not None
+                else None
+            )
             readme = srv.clean_obj(body.readme) if body.readme is not None else None
             if body.event_names is not None:
                 # stored redacted like all reviewer text; a name the redaction changes is refused, and no error echoes it
@@ -1149,7 +1521,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
                 if description is not None:
                     plan.set_dataset_description(description)
             except KeyError as e:
-                raise HTTPException(422, srv.clean(f"unknown id {e.args[0]!r}")) from None
+                raise HTTPException(
+                    422, srv.clean(f"unknown id {e.args[0]!r}")
+                ) from None
             except KeyLockedError as e:
                 raise key_locked(e) from None
             except (ValueError, TypeError, AttributeError) as e:
@@ -1194,11 +1568,17 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
                 raise conflict("no scan yet: POST /scan first")
             if plan.scan_id != info.get("scan_id"):
                 raise conflict("the plan was not built by the last scan: scan again")
-            if not any(e.datatype and e.status == "ok" and not e.exclude for e in plan.entries):
+            if not any(
+                e.datatype and e.status == "ok" and not e.exclude for e in plan.entries
+            ):
                 raise HTTPException(400, NOTHING_TO_WRITE)
             state = _read_json(work_dir / OUTPUT_STATE)
-            if (_nonempty(srv.out) or _nonempty(srv.pre)) and not (state and state.get("scan_id") == info["scan_id"]):
-                raise conflict("the output folder is not empty and was not produced by this server for this plan")
+            if (_nonempty(srv.out) or _nonempty(srv.pre)) and not (
+                state and state.get("scan_id") == info["scan_id"]
+            ):
+                raise conflict(
+                    "the output folder is not empty and was not produced by this server for this plan"
+                )
             try:
                 key = srv.acquire_key()
             except KeyLockedError as e:
@@ -1220,12 +1600,22 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         """The complete output state of the current scan, after execute (validated or invalid), else 404."""
         state = _read_json(work_dir / OUTPUT_STATE)
         info = _read_json(work_dir / "scan.json") or {}
-        if (srv.status["stage"] not in DONE or not state or not state.get("complete")
-                or state.get("scan_id") != info.get("scan_id")):
+        if (
+            srv.status["stage"] not in DONE
+            or not state
+            or not state.get("complete")
+            or state.get("scan_id") != info.get("scan_id")
+        ):
             raise HTTPException(404, "nothing to preview: execute the plan first")
         return state
 
-    def output_file(entry_id: str, index: int, which: str, subpath: str = "", need_original: bool = False) -> Path:
+    def output_file(
+        entry_id: str,
+        index: int,
+        which: str,
+        subpath: str = "",
+        need_original: bool = False,
+    ) -> Path:
         """A written image of the output manifest (which=original: the pre-deface copy, for a defaced entry; with
         need_original, 404 when there is none instead of the written image, as /preview gives).
         subpath: empty, or the file's own name, for a manifest file; a path inside a manifest directory."""
@@ -1239,7 +1629,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             root, rel = srv.pre, defaced[index]
         elif which == "original" and need_original:
             raise HTTPException(404, "no original for this image")
-        if subpath and not (subpath == PurePosixPath(rel).name and (root / rel).is_file()):
+        if subpath and not (
+            subpath == PurePosixPath(rel).name and (root / rel).is_file()
+        ):
             rel = f"{rel}/{subpath}"  # inside a manifest directory: _file_inside refuses anything else
         path = _file_inside(root, rel)
         if path is None:
@@ -1247,9 +1639,14 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         return path
 
     @app.get("/preview/{entry_id}")
-    def get_preview(entry_id: str, which: Literal["original", "defaced"] = "defaced",
-                    index: int = Query(default=0, ge=0)) -> FileResponse:
-        return FileResponse(output_file(entry_id, index, which), media_type="application/octet-stream")
+    def get_preview(
+        entry_id: str,
+        which: Literal["original", "defaced"] = "defaced",
+        index: int = Query(default=0, ge=0),
+    ) -> FileResponse:
+        return FileResponse(
+            output_file(entry_id, index, which), media_type="application/octet-stream"
+        )
 
     def chunk_map() -> dict | None:
         return micr_reference.load_chunk_map(srv.chunk_map)
@@ -1260,23 +1657,38 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         state = output_state()
         files = (state.get("manifest") or {}).get(entry_id) or []
         rel = files[index] if 0 <= index < len(files) else ""
-        chunks = chunk_map() if rel.endswith(".ome.zarr") and state.get("chunk_map") else None
+        chunks = (
+            chunk_map()
+            if rel.endswith(".ome.zarr") and state.get("chunk_map")
+            else None
+        )
         if not chunks or not subpath:
             raise HTTPException(404, NO_SUCH_CHUNK)
         try:
-            return micr_reference.resolve(chunks, f"{rel}/{subpath}", srv.input_dir, within=rel)
+            return micr_reference.resolve(
+                chunks, f"{rel}/{subpath}", srv.input_dir, within=rel
+            )
         except ValueError:
             raise HTTPException(404, NO_SUCH_CHUNK) from None
 
     # HEAD too: Neuroglancer asks for a sharded chunk's size before reading the shard index at its end
-    @app.api_route("/qa/data/{entry_id}/{index}/{subpath:path}", methods=["GET", "HEAD"])
-    def get_qa_data(entry_id: str, index: str, subpath: str, request: Request,
-                    which: Literal["original", "defaced"] = "defaced") -> Any:
+    @app.api_route(
+        "/qa/data/{entry_id}/{index}/{subpath:path}", methods=["GET", "HEAD"]
+    )
+    def get_qa_data(
+        entry_id: str,
+        index: str,
+        subpath: str,
+        request: Request,
+        which: Literal["original", "defaced"] = "defaced",
+    ) -> Any:
         if not (index.isascii() and index.isdigit()):
             raise HTTPException(404, "no such image")
         try:
-            return FileResponse(output_file(entry_id, int(index), which, subpath, need_original=True),
-                                media_type="application/octet-stream")
+            return FileResponse(
+                output_file(entry_id, int(index), which, subpath, need_original=True),
+                media_type="application/octet-stream",
+            )
         except HTTPException as e:
             if e.status_code != 404 or which == "original" or not subpath:
                 raise
@@ -1286,7 +1698,12 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             if not source.is_file():
                 raise HTTPException(404, NO_SUCH_CHUNK)
             return FileResponse(source, media_type="application/octet-stream")
-        return _proxy_chunk(source, request.headers.get("range"), srv.stream_client(), head=request.method == "HEAD")
+        return _proxy_chunk(
+            source,
+            request.headers.get("range"),
+            srv.stream_client(),
+            head=request.method == "HEAD",
+        )
 
     @app.post("/viewer/session")
     def post_viewer_session() -> dict:
@@ -1299,7 +1716,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         if session is None:
             raise HTTPException(401, "invalid or expired code: open the viewer again")
         response = RedirectResponse("/viewer/", status_code=303)
-        response.set_cookie(srv.viewer_cookie, session, httponly=True, samesite="strict", path="/")
+        response.set_cookie(
+            srv.viewer_cookie, session, httponly=True, samesite="strict", path="/"
+        )
         return response
 
     def written() -> tuple[dict, list]:
@@ -1314,12 +1733,23 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
     def get_viewer_index() -> HTMLResponse:
         state, entries = written()
         defaced = state.get("defaced") or {}
-        rows = [{"id": e.id, "index": i, "path": path, "nifti": path.endswith((".nii", ".nii.gz")),
-                 "zarr": path.endswith(".ome.zarr"), "reference": e.write_mode == "reference",
-                 "defaced": i < len(defaced.get(e.id) or [])}
-                for e in entries for i, path in enumerate(state["manifest"][e.id])]
+        rows = [
+            {
+                "id": e.id,
+                "index": i,
+                "path": path,
+                "nifti": path.endswith((".nii", ".nii.gz")),
+                "zarr": path.endswith(".ome.zarr"),
+                "reference": e.write_mode == "reference",
+                "defaced": i < len(defaced.get(e.id) or []),
+            }
+            for e in entries
+            for i, path in enumerate(state["manifest"][e.id])
+        ]
         qa_root = ephys_qa.qa_root(work_dir)
-        for e in entries:  # an electrophysiology recording: its snapshots and the trace viewer
+        for e in (
+            entries
+        ):  # an electrophysiology recording: its snapshots and the trace viewer
             files = state["manifest"][e.id]
             if e.modality != "ephys" or not SAFE_ENTRY_ID.fullmatch(e.id):
                 continue
@@ -1329,7 +1759,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
                 continue
             row = next(r for r in rows if r["id"] == e.id and r["index"] == primary)
             row["traces"] = True
-            row["pngs"] = [k for k in ephys_qa.KINDS if (qa_root / e.id / f"{k}.png").is_file()]
+            row["pngs"] = [
+                k for k in ephys_qa.KINDS if (qa_root / e.id / f"{k}.png").is_file()
+            ]
         return HTMLResponse(index_page(rows))
 
     @app.get("/viewer/brainlife-mark.svg")
@@ -1337,9 +1769,16 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         """The brainlife.io logo of the index page (the engine's own copy: no request to another host)."""
         from importlib import resources
 
-        svg = resources.files("aimport.data").joinpath("brainlife-mark.svg").read_bytes()
-        return Response(svg, media_type="image/svg+xml",
-                        headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+        svg = (
+            resources.files("aimport.data").joinpath("brainlife-mark.svg").read_bytes()
+        )
+        return Response(
+            svg,
+            media_type="image/svg+xml",
+            headers={
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"
+            },
+        )
 
     window_cache: dict[tuple, dict] = {}
 
@@ -1352,7 +1791,11 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
 
         root = srv.out / rel
         doc = _read_json(root / "zarr.json")
-        attrs = (doc or {}).get("attributes") if doc and "attributes" in doc else _read_json(root / ".zattrs")
+        attrs = (
+            (doc or {}).get("attributes")
+            if doc and "attributes" in doc
+            else _read_json(root / ".zattrs")
+        )
         if not isinstance(attrs, dict):
             raise HTTPException(404, "no such image")
         if entry.write_mode != "reference":
@@ -1369,11 +1812,17 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         channels = omero.get("channels") or []
         datasets = multiscale.get("datasets") or []
         try:
-            dtype = zarr.open_array(str(root / str(datasets[0]["path"])), mode="r").dtype
+            dtype = zarr.open_array(
+                str(root / str(datasets[0]["path"])), mode="r"
+            ).dtype
             had = source_windows(entry)
-            if channels and all(_default_window(c.get("window"), dtype, had) for c in channels):
+            if channels and all(
+                _default_window(c.get("window"), dtype, had) for c in channels
+            ):
                 axes = [a.get("name") for a in multiscale.get("axes") or []]
-                windows = reference_windows(rel, [str(d["path"]) for d in datasets], axes, dtype, len(channels))
+                windows = reference_windows(
+                    rel, [str(d["path"]) for d in datasets], axes, dtype, len(channels)
+                )
                 for ch, window in zip(channels, windows):
                     if window is not None:  # else the written default stays
                         ch["window"] = window
@@ -1383,7 +1832,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         window_cache[key] = attrs
         return attrs
 
-    def reference_windows(rel: str, paths: list[str], axes: list, dtype: Any, n: int) -> list[dict | None]:
+    def reference_windows(
+        rel: str, paths: list[str], axes: list, dtype: Any, n: int
+    ) -> list[dict | None]:
         """Per channel, the 0.5/99.5 percentiles of the finite values (NaN, ±inf and the background - the fill
         value, and 0 when it covers at least a fifth of the sample - ignored) of the pyramid level
         whose largest x/y size is closest to QA_WINDOW_TARGET_SIDE among those whose decoded size fits
@@ -1394,8 +1845,12 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
 
         chunks = chunk_map() or {}
         xy = [axes.index(a) for a in ("x", "y") if a in axes]
-        fits: list[tuple[int, int]] = []  # (level, largest x/y size) of the levels within the cap
-        fills: dict[int, Any] = {}  # each level's fill_value: background, never part of the window
+        fits: list[
+            tuple[int, int]
+        ] = []  # (level, largest x/y size) of the levels within the cap
+        fills: dict[
+            int, Any
+        ] = {}  # each level's fill_value: background, never part of the window
         for i, path in enumerate(paths):
             meta = (chunks.get("arrays") or {}).get(f"{rel}/{path}")
             level = srv.out / rel / path
@@ -1403,7 +1858,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             if not isinstance(meta, dict) or not isinstance(doc, dict):
                 continue
             try:
-                size = micr_reference._decoded_bytes(meta, doc, len(list(micr_reference.chunk_keys(meta))))
+                size = micr_reference._decoded_bytes(
+                    meta, doc, len(list(micr_reference.chunk_keys(meta)))
+                )
             except (ValueError, KeyError, TypeError):
                 continue
             fills[i] = doc.get("fill_value")
@@ -1412,15 +1869,24 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         if not fits:
             return [None] * n
         start = min(fits, key=lambda f: (abs(f[1] - QA_WINDOW_TARGET_SIDE), -f[0]))[0]
-        order = [i for i, _ in sorted(fits, reverse=True) if i <= start]  # the start level, then finer ones
+        order = [
+            i for i, _ in sorted(fits, reverse=True) if i <= start
+        ]  # the start level, then finer ones
         read: dict[int, Any] = {}
         out: list[dict | None] = [None] * n
         for k in range(n):
             for i in order:
                 if i not in read:
-                    read[i] = micr_reference.read_array(chunks, srv.out, f"{rel}/{paths[i]}", srv.input_dir,
-                                                        QA_WINDOW_MAX_BYTES)
-                values = read[i].take(k, axis=axes.index("c")) if "c" in axes else read[i]
+                    read[i] = micr_reference.read_array(
+                        chunks,
+                        srv.out,
+                        f"{rel}/{paths[i]}",
+                        srv.input_dir,
+                        QA_WINDOW_MAX_BYTES,
+                    )
+                values = (
+                    read[i].take(k, axis=axes.index("c")) if "c" in axes else read[i]
+                )
                 out[k] = window_or_none(values, dtype, fills.get(i))
                 if out[k] is not None:
                     break
@@ -1432,8 +1898,16 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
 
         try:
             records = load_records(module_dir(srv.work, MicrModule()))
-            rec = records[entry.series_idx - MICR_INDEX_BASE] if entry.series_idx >= MICR_INDEX_BASE else None
-            value = ((rec or {}).get("info") or {}).get("reference_layout", {}).get("source_windows")
+            rec = (
+                records[entry.series_idx - MICR_INDEX_BASE]
+                if entry.series_idx >= MICR_INDEX_BASE
+                else None
+            )
+            value = (
+                ((rec or {}).get("info") or {})
+                .get("reference_layout", {})
+                .get("source_windows")
+            )
         except (OSError, ValueError, IndexError, TypeError, AttributeError):
             return None
         return value if isinstance(value, bool) else None
@@ -1451,13 +1925,21 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             return None
 
     @app.get("/viewer/entry/{entry_id}")
-    def get_viewer_entry(entry_id: str, request: Request, compare: bool = False, index: int = 0) -> RedirectResponse:
+    def get_viewer_entry(
+        entry_id: str, request: Request, compare: bool = False, index: int = 0
+    ) -> RedirectResponse:
         state, entries = written()
         entry = next((e for e in entries if e.id == entry_id), None)
         files = state["manifest"][entry_id] if entry else None
-        if not files or not 0 <= index < len(files) or not files[index].endswith((".nii", ".nii.gz", ".ome.zarr")):
+        if (
+            not files
+            or not 0 <= index < len(files)
+            or not files[index].endswith((".nii", ".nii.gz", ".ome.zarr"))
+        ):
             raise HTTPException(404, "no such image")
-        base = str(request.base_url).rstrip("/")  # the Host check allows only this server's own names
+        base = str(request.base_url).rstrip(
+            "/"
+        )  # the Host check allows only this server's own names
         if files[index].endswith(".ome.zarr"):
             by_id = {e.id: e for e in entries}
             group = oct_group(asdict(entry), [asdict(e) for e in entries])
@@ -1467,12 +1949,23 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
                 rel = state["manifest"][g["id"]][i]
                 if rel.endswith(".ome.zarr"):
                     attrs = zarr_attrs(state, by_id[g["id"]], rel)
-                    images.append({"id": g["id"], "index": i, "file": rel, "attrs": attrs,
-                                   "shape_xy": level0_xy(rel, attrs)})
-            state_ = entry_state(asdict(entry), files, None, base, index=index, zarr=images)
+                    images.append(
+                        {
+                            "id": g["id"],
+                            "index": i,
+                            "file": rel,
+                            "attrs": attrs,
+                            "shape_xy": level0_xy(rel, attrs),
+                        }
+                    )
+            state_ = entry_state(
+                asdict(entry), files, None, base, index=index, zarr=images
+            )
         else:
             originals = (state.get("defaced") or {}).get(entry_id)
-            state_ = entry_state(asdict(entry), files, originals, base, compare=compare, index=index)
+            state_ = entry_state(
+                asdict(entry), files, originals, base, compare=compare, index=index
+            )
         return RedirectResponse(state_url(state_), status_code=303)
 
     def ephys_output(entry_id: str) -> tuple[Path, Path, dict[str, str]]:
@@ -1491,8 +1984,11 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             index = ephys_qa.primary_file(files)
         except ValueError:
             raise HTTPException(404, "no such recording") from None
-        return (output_file(entry_id, index, "defaced"), ephys_qa.qa_root(work_dir) / entry_id,
-                dict(plan.event_names or {}))
+        return (
+            output_file(entry_id, index, "defaced"),
+            ephys_qa.qa_root(work_dir) / entry_id,
+            dict(plan.event_names or {}),
+        )
 
     @app.get("/qa/png/{entry_id}/{kind}.png")
     def get_qa_png(entry_id: str, kind: str) -> FileResponse:
@@ -1505,8 +2001,12 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         return FileResponse(file, media_type="image/png")
 
     @app.get("/qa/traces/{entry_id}")
-    def get_qa_traces(entry_id: str, t0: float = 0.0, t1: float = ephys_qa.DEFAULT_WINDOW_S,
-                      ch: str = "") -> dict:
+    def get_qa_traces(
+        entry_id: str,
+        t0: float = 0.0,
+        t1: float = ephys_qa.DEFAULT_WINDOW_S,
+        ch: str = "",
+    ) -> dict:
         path, qa_dir, event_names = ephys_output(entry_id)
         picks: list[int] | None = None
         if ch:
@@ -1517,7 +2017,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
                 raise HTTPException(400, "ch: channel indices separated by commas")
             picks = [int(p) for p in parts]
         try:
-            return ephys_qa.window(entry_id, path, t0, t1, picks, qa_dir=qa_dir, event_names=event_names)
+            return ephys_qa.window(
+                entry_id, path, t0, t1, picks, qa_dir=qa_dir, event_names=event_names
+            )
         except ephys_qa.WindowError as e:
             raise HTTPException(400, str(e)) from None
         except Exception as e:
@@ -1526,7 +2028,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
 
     def ephys_table(entry_id: str) -> tuple[Any, list[str], Path]:
         """(the plan entry, its manifest files, its written channels.tsv) of a written recording, else 404."""
-        ephys_output(entry_id)  # 404 unless a written ephys entry of the manifest, after execute
+        ephys_output(
+            entry_id
+        )  # 404 unless a written ephys entry of the manifest, after execute
         files = output_state()["manifest"][entry_id]
         rel = ephys_bad.tsv_of(files)
         tsv = _file_inside(srv.out, rel) if rel else None
@@ -1540,8 +2044,11 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
     def get_qa_channels(entry_id: str) -> dict:
         """The written channels.tsv of a recording: name, type, status and status_description per channel."""
         _, _, tsv = ephys_table(entry_id)
-        return {"channels": ephys_bad.table(tsv), "max_reason": ephys_bad.MAX_REASON,
-                "reasons": list(ephys_bad.QUICK_REASONS)}
+        return {
+            "channels": ephys_bad.table(tsv),
+            "max_reason": ephys_bad.MAX_REASON,
+            "reasons": list(ephys_bad.QUICK_REASONS),
+        }
 
     @app.post("/qa/channels/{entry_id}")
     async def post_qa_channels(entry_id: str, request: Request) -> dict:
@@ -1551,19 +2058,30 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         if ctype != "application/json":
             raise HTTPException(415, "Content-Type must be application/json")
         length = request.headers.get("content-length")
-        if length is not None and (not length.isdigit() or int(length) > CHANNELS_MAX_BODY):
-            raise HTTPException(413, f"the body is larger than {CHANNELS_MAX_BODY // 1024} KiB")
+        if length is not None and (
+            not length.isdigit() or int(length) > CHANNELS_MAX_BODY
+        ):
+            raise HTTPException(
+                413, f"the body is larger than {CHANNELS_MAX_BODY // 1024} KiB"
+            )
         raw = bytearray()
         async for chunk in request.stream():
             raw += chunk
             if len(raw) > CHANNELS_MAX_BODY:
-                raise HTTPException(413, f"the body is larger than {CHANNELS_MAX_BODY // 1024} KiB")
+                raise HTTPException(
+                    413, f"the body is larger than {CHANNELS_MAX_BODY // 1024} KiB"
+                )
         try:
             body = ChannelsBody.model_validate(json.loads(bytes(raw)))
         except ValueError:  # JSON and pydantic errors: never echoed (a reason may hold identifying text)
-            raise HTTPException(400, 'the body must be {"channels": [{"name", "status": "good"|"bad", '
-                                     '"description"}]}') from None
-        return await run_in_threadpool(mark_channels, entry_id, [m.model_dump() for m in body.channels])
+            raise HTTPException(
+                400,
+                'the body must be {"channels": [{"name", "status": "good"|"bad", '
+                '"description"}]}',
+            ) from None
+        return await run_in_threadpool(
+            mark_channels, entry_id, [m.model_dump() for m in body.channels]
+        )
 
     def mark_channels(entry_id: str, marks: list[dict]) -> dict:
         ephys_dir = work_dir / ephys_module.NAME
@@ -1579,7 +2097,9 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             except ephys_bad.MarkError as e:
                 raise HTTPException(400, str(e)) from None
             before = dict(srv.status)
-            extras = {k: v for k, v in before.items() if k not in ("stage", "message")}  # output_dir, refused, ...
+            extras = {
+                k: v for k, v in before.items() if k not in ("stage", "message")
+            }  # output_dir, refused, ...
             srv.set_status("executing", "applying the channel marks")
         rel = tsv.relative_to(srv.out).as_posix()
         scratch = ephys_dir / "marks-scratch"
@@ -1594,8 +2114,14 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
             if doc is not None:
                 staged[ephys_bad.sidecar(tsv)] = ephys_bad.sidecar(scratch / rel)
                 staged[ephys_bad.sidecar(tsv)].write_text(doc, encoding="utf-8")
-            if ephys_module.check_rewritten(list(staged.values()), scratch, ephys_dir, input_dir, terms,
-                                            entry.series_idx):
+            if ephys_module.check_rewritten(
+                list(staged.values()),
+                scratch,
+                ephys_dir,
+                input_dir,
+                terms,
+                entry.series_idx,
+            ):
                 with srv.lock:
                     srv.set_status(before["stage"], before.get("message", ""), **extras)
                 raise HTTPException(400, ephys_bad.REASON_REFUSED)
@@ -1617,15 +2143,26 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         except Exception as e:
             log.warning("channel marks failed: %s", type(e).__name__)
             with srv.lock:
-                srv.set_status("failed", "the channel marks could not be applied: execute again")
-            raise HTTPException(500, "the channel marks could not be applied: execute again") from None
+                srv.set_status(
+                    "failed", "the channel marks could not be applied: execute again"
+                )
+            raise HTTPException(
+                500, "the channel marks could not be applied: execute again"
+            ) from None
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
         extras.pop("validation", None)
         with srv.lock:
             srv.set_status(stage, outcome, **extras, validation=validation)
-        return {"channels": ephys_bad.table(tsv), "bad": bad, "stage": stage,
-                "validation": {"ok": validation["ok"], "error_count": validation["error_count"]}}
+        return {
+            "channels": ephys_bad.table(tsv),
+            "bad": bad,
+            "stage": stage,
+            "validation": {
+                "ok": validation["ok"],
+                "error_count": validation["error_count"],
+            },
+        }
 
     @app.get("/viewer/traces/{entry_id}")
     def get_viewer_traces(entry_id: str) -> HTMLResponse:
@@ -1640,14 +2177,16 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
                 base = neuroglancer_client_dir() / "vendor" / "uplot"
             except RuntimeError:
                 raise HTTPException(404, "not found") from None
-            path = path[len("uplot/"):]
+            path = path[len("uplot/") :]
         else:
             base = STATIC_DIR
         base = base.resolve()
         file = (base / path).resolve()
         if not path or base not in file.parents or not file.is_file():
             raise HTTPException(404, "not found")
-        return FileResponse(file, media_type=MEDIA_TYPES.get(file.suffix, "application/octet-stream"))
+        return FileResponse(
+            file, media_type=MEDIA_TYPES.get(file.suffix, "application/octet-stream")
+        )
 
     @app.get("/viewer/ng/{path:path}")
     def get_neuroglancer(path: str) -> FileResponse:
@@ -1658,6 +2197,8 @@ def create_app(input_dir: Path, work_dir: Path, keys_dir: Path, token: str, allo
         file = (base / (path or "index.html")).resolve()
         if base not in file.parents or not file.is_file():
             raise HTTPException(404, "not found")
-        return FileResponse(file, media_type=MEDIA_TYPES.get(file.suffix, "application/octet-stream"))
+        return FileResponse(
+            file, media_type=MEDIA_TYPES.get(file.suffix, "application/octet-stream")
+        )
 
     return app

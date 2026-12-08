@@ -4,6 +4,7 @@ Privacy: the only data a model sees is the JSON object ``{"series": [...]}`` bui
 ``ScrubbedSeries`` fields plus ezBIDS's own guess. The system prompts hold no data. Any text a
 model returns that is kept goes back through ``redact`` with the run's terms.
 """
+
 from __future__ import annotations
 
 import json
@@ -19,8 +20,14 @@ from .scrub import ScrubbedSeries, redact
 DEFAULT_MODEL = "claude-opus-5-5"
 _LABEL = re.compile(r"[A-Za-z0-9]+")
 # The schema names entities in full; models tend to answer with the filename abbreviations.
-_ENTITY_ALIAS = {"acq": "acquisition", "dir": "direction", "rec": "reconstruction", "ce": "ceagent",
-                 "sub": "subject", "ses": "session"}
+_ENTITY_ALIAS = {
+    "acq": "acquisition",
+    "dir": "direction",
+    "rec": "reconstruction",
+    "ce": "ceagent",
+    "sub": "subject",
+    "ses": "session",
+}
 
 CLASSIFY_SYSTEM = f"""You classify MRI/PET series for a BIDS (Brain Imaging Data Structure) dataset.
 
@@ -118,7 +125,12 @@ class LLMClient(Protocol):
 class ClaudeClient:
     """Anthropic Messages API (``ANTHROPIC_API_KEY``). The SDK client is built on first use."""
 
-    def __init__(self, model: str = DEFAULT_MODEL, max_tokens: int = 16000, timeout: float = 120.0) -> None:
+    def __init__(
+        self,
+        model: str = DEFAULT_MODEL,
+        max_tokens: int = 16000,
+        timeout: float = 120.0,
+    ) -> None:
         self.model, self.name = model, model
         self.max_tokens, self.timeout = max_tokens, timeout
         self._client: Any = None
@@ -179,7 +191,9 @@ class DatasetDraft:
     readme: str
 
 
-def _payload(series: list[ScrubbedSeries], heuristic: dict[int, tuple[str, str, dict]] | None) -> str:
+def _payload(
+    series: list[ScrubbedSeries], heuristic: dict[int, tuple[str, str, dict]] | None
+) -> str:
     items = []
     for s in series:
         item: dict[str, Any] = {
@@ -222,11 +236,22 @@ def _entity_value(v: Any) -> str | None:
     return v if isinstance(v, str) and _LABEL.fullmatch(v) else None
 
 
-def _checked(answer: dict, schema: Schema,
-             datatypes: tuple[str, ...] = PHASE1_DATATYPES,
-             generated: frozenset[str] = frozenset()) -> tuple[str, str, dict[str, str]] | None:
-    datatype, suffix, raw = answer.get("datatype"), answer.get("suffix"), answer.get("entities") or {}
-    if datatype not in datatypes or not isinstance(suffix, str) or not isinstance(raw, dict):
+def _checked(
+    answer: dict,
+    schema: Schema,
+    datatypes: tuple[str, ...] = PHASE1_DATATYPES,
+    generated: frozenset[str] = frozenset(),
+) -> tuple[str, str, dict[str, str]] | None:
+    datatype, suffix, raw = (
+        answer.get("datatype"),
+        answer.get("suffix"),
+        answer.get("entities") or {},
+    )
+    if (
+        datatype not in datatypes
+        or not isinstance(suffix, str)
+        or not isinstance(raw, dict)
+    ):
         return None
     if not schema.is_valid(datatype, suffix):
         return None
@@ -250,10 +275,15 @@ def _confidence(v: Any) -> float:
         return 0.0
 
 
-def classify(series: list[ScrubbedSeries], heuristic: dict[int, tuple[str, str, dict]],
-             client: LLMClient | None, schema: Schema, system: str = CLASSIFY_SYSTEM,
-             datatypes: tuple[str, ...] = PHASE1_DATATYPES,
-             generated: frozenset[str] = frozenset()) -> list[Guess]:
+def classify(
+    series: list[ScrubbedSeries],
+    heuristic: dict[int, tuple[str, str, dict]],
+    client: LLMClient | None,
+    schema: Schema,
+    system: str = CLASSIFY_SYSTEM,
+    datatypes: tuple[str, ...] = PHASE1_DATATYPES,
+    generated: frozenset[str] = frozenset(),
+) -> list[Guess]:
     def all_with(reason: str) -> list[Guess]:
         return [Guess(s.series_idx, None, None, {}, 0.0, reason) for s in series]
 
@@ -277,21 +307,40 @@ def classify(series: list[ScrubbedSeries], heuristic: dict[int, tuple[str, str, 
             continue
         if a.get("datatype") is None and a.get("suffix") is None:
             reason = a.get("reason")
-            out.append(Guess(s.series_idx, None, None, {}, _confidence(a.get("confidence")),
-                             reason if isinstance(reason, str) else "agent could not tell"))
+            out.append(
+                Guess(
+                    s.series_idx,
+                    None,
+                    None,
+                    {},
+                    _confidence(a.get("confidence")),
+                    reason if isinstance(reason, str) else "agent could not tell",
+                )
+            )
             continue
         ok = _checked(a, schema, datatypes, generated)
         if ok is None:
-            out.append(Guess(s.series_idx, None, None, {}, 0.0, "agent answer not valid BIDS"))
+            out.append(
+                Guess(s.series_idx, None, None, {}, 0.0, "agent answer not valid BIDS")
+            )
         else:
             reason = a.get("reason")
-            out.append(Guess(s.series_idx, ok[0], ok[1], ok[2], _confidence(a.get("confidence")),
-                             reason if isinstance(reason, str) else ""))
+            out.append(
+                Guess(
+                    s.series_idx,
+                    ok[0],
+                    ok[1],
+                    ok[2],
+                    _confidence(a.get("confidence")),
+                    reason if isinstance(reason, str) else "",
+                )
+            )
     return out
 
 
-def draft_metadata(series: list[ScrubbedSeries], client: LLMClient | None,
-                   terms: set[str]) -> DatasetDraft | None:
+def draft_metadata(
+    series: list[ScrubbedSeries], client: LLMClient | None, terms: set[str]
+) -> DatasetDraft | None:
     """A dataset name and README from the acquisitions, redacted with the run's terms."""
     if client is None:
         return None

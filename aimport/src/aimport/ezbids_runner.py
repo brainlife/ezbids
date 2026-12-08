@@ -1,4 +1,5 @@
 """Run ezBIDS's preprocessing pipeline as a subprocess and parse its first guess."""
+
 from __future__ import annotations
 
 import json
@@ -46,9 +47,14 @@ def ezbids_command(handler_dir: Path) -> list[str]:
         return cmd
     handler = Path(handler_dir)
     js = handler / "preprocess.js"
-    script = Path(os.environ.get("EZBIDS_PREPROCESS_PATH") or (js if js.exists() else handler / "preprocess.ts"))
+    script = Path(
+        os.environ.get("EZBIDS_PREPROCESS_PATH")
+        or (js if js.exists() else handler / "preprocess.ts")
+    )
     if not script.is_file():
-        raise EzbidsError(f"ezBIDS preprocess not found: {script} (the ezBIDS handler's preprocess.ts)")
+        raise EzbidsError(
+            f"ezBIDS preprocess not found: {script} (the ezBIDS handler's preprocess.ts)"
+        )
     node = shutil.which("node")
     if node is None:
         raise EzbidsError("node not found on PATH: it runs ezBIDS preprocess")
@@ -56,8 +62,17 @@ def ezbids_command(handler_dir: Path) -> list[str]:
         return [node, str(script)]
     ts_node_dev = (handler / TS_NODE_DEV).resolve()
     if not ts_node_dev.is_file():
-        raise EzbidsError(f"ts-node-dev not found: {ts_node_dev} (install the ezBIDS root node_modules)")
-    return [node, str(ts_node_dev), "--transpile-only", "-P", str(handler / "tsconfig.json"), str(script)]
+        raise EzbidsError(
+            f"ts-node-dev not found: {ts_node_dev} (install the ezBIDS root node_modules)"
+        )
+    return [
+        node,
+        str(ts_node_dev),
+        "--transpile-only",
+        "-P",
+        str(handler / "tsconfig.json"),
+        str(script),
+    ]
 
 
 def stage_input(input_dir: Path, work_dir: Path, exclude: Sequence[str] = ()) -> Path:
@@ -80,7 +95,9 @@ def stage_input(input_dir: Path, work_dir: Path, exclude: Sequence[str] = ()) ->
             out = staged / here.relative_to(src)
             out.mkdir(exist_ok=True)
             links = [d for d in dirs if (here / d).is_symlink()]
-            dirs[:] = sorted(d for d in dirs if d not in links and not claimed.covers(here / d))
+            dirs[:] = sorted(
+                d for d in dirs if d not in links and not claimed.covers(here / d)
+            )
             for name in sorted(files + links):
                 path = here / name
                 if claimed.reaches(path) if name in links else claimed.covers(path):
@@ -108,7 +125,9 @@ def has_files(staged: Path) -> bool:
 
 def _kill_group(proc: subprocess.Popen) -> None:
     if os.name == "nt":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True
+        )
         return
     try:
         os.killpg(proc.pid, signal.SIGKILL)
@@ -172,7 +191,9 @@ def run_ezbids(
         raise EzbidsError("\n".join(tail))
     core = staged / "ezBIDS_core.json"
     if not core.exists():
-        raise EzbidsError("preprocess finished without ezBIDS_core.json\n" + "\n".join(tail))
+        raise EzbidsError(
+            "preprocess finished without ezBIDS_core.json\n" + "\n".join(tail)
+        )
     return core
 
 

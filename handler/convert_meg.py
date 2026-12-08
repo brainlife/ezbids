@@ -18,7 +18,7 @@ import sys
 import json
 from mne.io import read_raw
 from datetime import datetime
-from mne_bids import (BIDSPath, write_raw_bids)
+from mne_bids import BIDSPath, write_raw_bids
 
 # Begin:
 finalized_json_data = json.load(open(sys.argv[1]), strict=False)
@@ -93,7 +93,7 @@ for obj in objects:
                 processing=proc,
                 split=split,
                 datatype=datatype,
-                root=bids_root_dir
+                root=bids_root_dir,
             )
 
             # Write ER data to BIDS structure
@@ -110,18 +110,20 @@ for obj in objects:
                 processing=proc,
                 split=split,
                 datatype=datatype,
-                root=bids_root_dir
+                root=bids_root_dir,
             )
 
             raw_data_dt = [
-                int(x) for x in obj["AcquisitionDate"].split("-") + obj["AcquisitionTime"].split(":")[:-1]
+                int(x)
+                for x in obj["AcquisitionDate"].split("-")
+                + obj["AcquisitionTime"].split(":")[:-1]
             ]
             raw_data_datetime = datetime(
                 raw_data_dt[0],
                 raw_data_dt[1],
                 raw_data_dt[2],
                 raw_data_dt[3],
-                raw_data_dt[4]
+                raw_data_dt[4],
             )
 
             # Does ER data exist?
@@ -132,30 +134,46 @@ for obj in objects:
                 Determine which ER datetime recording is closest (and before) the imaging data. For reference, see
                 https://www.geeksforgeeks.org/python-find-the-closest-date-from-a-list/#
                 """
-                er_sub_idxs = [idx for idx, value in enumerate(subjects) if value == "emptyroom"]
+                er_sub_idxs = [
+                    idx for idx, value in enumerate(subjects) if value == "emptyroom"
+                ]
                 er_objs = [x for x in objects if x["subject_idx"] in er_sub_idxs]
                 er_objs_acq_datetimes = [
-                    x["AcquisitionDate"].split("-") + x["AcquisitionTime"].split(":")[:-1] for x in er_objs
+                    x["AcquisitionDate"].split("-")
+                    + x["AcquisitionTime"].split(":")[:-1]
+                    for x in er_objs
                 ]
 
                 for i in er_objs_acq_datetimes:
-                    er_datetimes.append(datetime(int(i[0]), int(i[1]), int(i[2]), int(i[3]), int(i[4])))
+                    er_datetimes.append(
+                        datetime(int(i[0]), int(i[1]), int(i[2]), int(i[3]), int(i[4]))
+                    )
 
                 # get all differences with date as values
-                clos_dict = {abs(raw_data_datetime.timestamp() - date.timestamp()): date for date in er_datetimes}
+                clos_dict = {
+                    abs(raw_data_datetime.timestamp() - date.timestamp()): date
+                    for date in er_datetimes
+                }
 
                 # extracting minimum key using min()
                 res = clos_dict[min(clos_dict.keys())]
 
                 corr_er = [
-                    x for x in er_objs if x["AcquisitionDate"] == res.strftime("%Y-%m-%d")
+                    x
+                    for x in er_objs
+                    if x["AcquisitionDate"] == res.strftime("%Y-%m-%d")
                     and res.strftime("%H:%M") in x["AcquisitionTime"]
                 ][0]  # Should only be length of 1
 
                 raw_er = read_raw(corr_er["_SeriesDescription"], verbose=0)
 
                 # Write MEG data to BIDS structure (with corresponding ER)
-                write_raw_bids(raw_data, bids_path=bids_path_data, empty_room=raw_er, overwrite=True)
+                write_raw_bids(
+                    raw_data,
+                    bids_path=bids_path_data,
+                    empty_room=raw_er,
+                    overwrite=True,
+                )
 
             else:
                 # Write MEG data to BIDS structure (no corresponding ER)

@@ -12,6 +12,7 @@ stored data and every other voxel stays byte-identical.
 
 Unlike ezBIDS, no fslreorient2std is applied: the converted orientation and data are kept.
 """
+
 from __future__ import annotations
 
 import os
@@ -47,9 +48,13 @@ def _device(path: Path) -> int:
 
 def _run(argv: list[str], entry_id: str) -> None:
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT_S, check=False)
+        proc = subprocess.run(
+            argv, capture_output=True, text=True, timeout=TIMEOUT_S, check=False
+        )
     except subprocess.TimeoutExpired:
-        raise DefaceError(entry_id, f"{argv[0]} timed out after {TIMEOUT_S} s") from None
+        raise DefaceError(
+            entry_id, f"{argv[0]} timed out after {TIMEOUT_S} s"
+        ) from None
     except OSError as e:
         raise DefaceError(entry_id, f"cannot run {argv[0]}: {e}") from None
     if proc.returncode != 0:
@@ -78,15 +83,23 @@ def _defaced_copy(src: Path, tmp: Path, method: str, entry_id: str, n: int) -> P
     try:
         a, b = nib.load(str(src)), nib.load(str(raw))
         if a.shape != b.shape or not np.array_equal(a.affine, b.affine):
-            raise DefaceError(entry_id, "the defaced image differs in shape or affine from the original")
+            raise DefaceError(
+                entry_id,
+                "the defaced image differs in shape or affine from the original",
+            )
         scaled_in, scaled_out = np.asanyarray(a.dataobj), np.asanyarray(b.dataobj)
         face = (np.abs(scaled_out) < ZERO_EPS) & (scaled_in != 0)
         nonzero, removed = int(np.count_nonzero(scaled_in)), int(np.count_nonzero(face))
         if removed == 0:
-            raise DefaceError(entry_id, "the tool removed no voxels (output equals the original)")
+            raise DefaceError(
+                entry_id, "the tool removed no voxels (output equals the original)"
+            )
         if removed > MAX_FACE_FRACTION * nonzero:
-            raise DefaceError(entry_id, f"the tool removed {removed / nonzero:.0%} of the non-zero voxels "
-                                        f"(more than {MAX_FACE_FRACTION:.0%}); the output is not a defaced head")
+            raise DefaceError(
+                entry_id,
+                f"the tool removed {removed / nonzero:.0%} of the non-zero voxels "
+                f"(more than {MAX_FACE_FRACTION:.0%}); the output is not a defaced head",
+            )
         # the tool's own output is only used to find the face voxels; the original's stored data is
         # kept byte for byte everywhere else, so no tool re-quantisation reaches the dataset
         write_clean_nifti(src, final, zero_mask=face)
@@ -97,8 +110,13 @@ def _defaced_copy(src: Path, tmp: Path, method: str, entry_id: str, n: int) -> P
     return final
 
 
-def deface(bids_dir: Path, plan: Plan, method: Literal["pydeface", "quickshear"], pre_deface_dir: Path,
-           manifest: dict[str, list[str]]) -> dict[str, list[Path]]:
+def deface(
+    bids_dir: Path,
+    plan: Plan,
+    method: Literal["pydeface", "quickshear"],
+    pre_deface_dir: Path,
+    manifest: dict[str, list[str]],
+) -> dict[str, list[Path]]:
     """Deface the images of every plan entry with deface=True; returns {entry_id: [original copies]}.
 
     manifest is the one write_bids filled (entry id -> NIfTI paths relative to bids_dir); an entry
@@ -114,8 +132,12 @@ def deface(bids_dir: Path, plan: Plan, method: Literal["pydeface", "quickshear"]
         raise ValueError(f"unknown defacing method: {method}")
     bids, pre = Path(bids_dir).resolve(), Path(pre_deface_dir).resolve()
     if pre == bids or bids in pre.parents:
-        raise ValueError(f"pre_deface_dir must be outside the BIDS folder: {pre_deface_dir}")
-    jobs = [(e.id, rel) for e in plan.entries if e.deface for rel in manifest.get(e.id, [])]
+        raise ValueError(
+            f"pre_deface_dir must be outside the BIDS folder: {pre_deface_dir}"
+        )
+    jobs = [
+        (e.id, rel) for e in plan.entries if e.deface for rel in manifest.get(e.id, [])
+    ]
     for eid, rel in jobs:
         path = (bids / rel).resolve()
         if bids not in path.parents or not path.is_file():
@@ -127,15 +149,24 @@ def deface(bids_dir: Path, plan: Plan, method: Literal["pydeface", "quickshear"]
         return result
     pre.parent.mkdir(parents=True, exist_ok=True)
     if _device(pre.parent) != _device(bids):
-        raise ValueError("pre_deface_dir must be on the same filesystem as the BIDS folder")
+        raise ValueError(
+            "pre_deface_dir must be on the same filesystem as the BIDS folder"
+        )
     tmp = Path(tempfile.mkdtemp(prefix=".deface-tmp-", dir=pre.parent))
-    moved: list[tuple[Path, Path, bool]] = []  # (original in bids, copy in pre, defaced image placed)
+    moved: list[
+        tuple[Path, Path, bool]
+    ] = []  # (original in bids, copy in pre, defaced image placed)
     try:
-        finals = [_defaced_copy(bids / rel, tmp, method, eid, n) for n, (eid, rel) in enumerate(jobs)]
+        finals = [
+            _defaced_copy(bids / rel, tmp, method, eid, n)
+            for n, (eid, rel) in enumerate(jobs)
+        ]
         for (eid, rel), final in zip(jobs, finals):
             target, saved = bids / rel, pre / rel
             saved.parent.mkdir(parents=True, exist_ok=True)
-            moved.append((target, saved, False))  # recorded first: an interrupt must not lose the original
+            moved.append(
+                (target, saved, False)
+            )  # recorded first: an interrupt must not lose the original
             shutil.move(str(target), str(saved))
             shutil.move(str(final), str(target))
             moved[-1] = (target, saved, True)
@@ -151,8 +182,10 @@ def deface(bids_dir: Path, plan: Plan, method: Literal["pydeface", "quickshear"]
             except Exception as e:  # keep restoring the others
                 failed.append(f"{target} ({e})")
         if failed:
-            raise RuntimeError("defacing failed and these originals were not restored, "
-                               f"find them under {pre}: " + "; ".join(failed)) from exc
+            raise RuntimeError(
+                "defacing failed and these originals were not restored, "
+                f"find them under {pre}: " + "; ".join(failed)
+            ) from exc
         raise
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -33,19 +33,47 @@ DATA_DIR = sys.argv[1]
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 BIDS_SCHEMA_DIR = PROJECT_DIR / Path("bids-specification/src/schema")
 
-datatypes_yaml = yaml.load(open(BIDS_SCHEMA_DIR / Path("objects/datatypes.yaml")), Loader=yaml.FullLoader)
-entities_yaml = yaml.load(open(BIDS_SCHEMA_DIR / Path("objects/entities.yaml")), Loader=yaml.FullLoader)
-suffixes_yaml = yaml.load(open(BIDS_SCHEMA_DIR / Path("objects/suffixes.yaml")), Loader=yaml.FullLoader)
-dataset_description_yaml = yaml.load(open(BIDS_SCHEMA_DIR / Path("rules/dataset_metadata.yaml")),
-                                     Loader=yaml.FullLoader)
+datatypes_yaml = yaml.load(
+    open(BIDS_SCHEMA_DIR / Path("objects/datatypes.yaml")), Loader=yaml.FullLoader
+)
+entities_yaml = yaml.load(
+    open(BIDS_SCHEMA_DIR / Path("objects/entities.yaml")), Loader=yaml.FullLoader
+)
+suffixes_yaml = yaml.load(
+    open(BIDS_SCHEMA_DIR / Path("objects/suffixes.yaml")), Loader=yaml.FullLoader
+)
+dataset_description_yaml = yaml.load(
+    open(BIDS_SCHEMA_DIR / Path("rules/dataset_metadata.yaml")), Loader=yaml.FullLoader
+)
 datatype_suffix_rules = str(BIDS_SCHEMA_DIR / Path("rules/datatypes"))
 entity_ordering_file = str(BIDS_SCHEMA_DIR / Path("rules/entities.yaml"))
 
 cog_atlas_url = "http://cognitiveatlas.org/api/v-alpha/task"
 
-accepted_datatypes = ["anat", "dwi", "fmap", "func", "perf", "pet", "meg"]  # Will add others later
+accepted_datatypes = [
+    "anat",
+    "dwi",
+    "fmap",
+    "func",
+    "perf",
+    "pet",
+    "meg",
+]  # Will add others later
 
-MEG_extensions = [".ds", ".fif", ".sqd", ".con", ".raw", ".ave", ".mrk", ".kdf", ".mhd", ".trg", ".chn", ".dat"]
+MEG_extensions = [
+    ".ds",
+    ".fif",
+    ".sqd",
+    ".con",
+    ".raw",
+    ".ave",
+    ".mrk",
+    ".kdf",
+    ".mhd",
+    ".trg",
+    ".chn",
+    ".dat",
+]
 
 bids_compliant = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[1][0]
 if bids_compliant == "true":
@@ -63,7 +91,9 @@ os.chdir(DATA_DIR)
 # Functions
 
 
-def _sidecar_json(raw, task, manufacturer, fname, datatype, emptyroom_fname=None, overwrite=True):
+def _sidecar_json(
+    raw, task, manufacturer, fname, datatype, emptyroom_fname=None, overwrite=True
+):
     """Create a sidecar json file depending on the suffix and save it.
 
     The sidecar json file provides meta data about the data
@@ -100,7 +130,7 @@ def _sidecar_json(raw, task, manufacturer, fname, datatype, emptyroom_fname=None
     from collections import OrderedDict
     from mne.channels.channels import _get_meg_system
     from mne_bids.config import IGNORED_CHANNELS
-    from mne_bids.utils import (_write_json, _infer_eeg_placement_scheme)
+    from mne_bids.utils import _write_json, _infer_eeg_placement_scheme
 
     sfreq = raw.info["sfreq"]
     try:
@@ -285,7 +315,7 @@ def _sidecar_json(raw, task, manufacturer, fname, datatype, emptyroom_fname=None
 
 
 def fix_multiple_dots(uploaded_img_list):
-    '''
+    """
     Occasionally, data files with have multiple periods ('.') in their file names.
     This can cause problems when determining the file extension, so this function remove
     all extra periods except for the one at the end (assumined to be the extension).
@@ -300,7 +330,7 @@ def fix_multiple_dots(uploaded_img_list):
     uploaded_img_list : list
         Same list, but with the possibility for corrected file names if they had extra
         periods that weren't the extension.
-    '''
+    """
 
     normalized_uploaded_img_list = [Path(x).as_posix() for x in uploaded_img_list]
 
@@ -308,19 +338,23 @@ def fix_multiple_dots(uploaded_img_list):
         img_file = os.path.basename(img_path)
         typo_files = []
         fix = False
-        if img_file.endswith('.nii.gz') and img_file.count('.') > 2:  # for MRI and PET
+        if img_file.endswith(".nii.gz") and img_file.count(".") > 2:  # for MRI and PET
             fix = True
-            ext = '.nii.gz'
-        elif img_file.endswith('.v.gz') and img_file.count('.') > 2:  # ECAT-formatted PET
+            ext = ".nii.gz"
+        elif (
+            img_file.endswith(".v.gz") and img_file.count(".") > 2
+        ):  # ECAT-formatted PET
             fix = True
-            ext = '.v.gz'
-        elif img_file.endswith('.json') and img_file.count('.') > 1:  # for PET blood
+            ext = ".v.gz"
+        elif img_file.endswith(".json") and img_file.count(".") > 1:  # for PET blood
             fix = True
-            ext = '.json'
-        elif img_file.endswith(tuple(MEG_extensions)) and img_file.count('.') > 1:  # for MEG
-            if not img_file.endswith('.ds'):
+            ext = ".json"
+        elif (
+            img_file.endswith(tuple(MEG_extensions)) and img_file.count(".") > 1
+        ):  # for MEG
+            if not img_file.endswith(".ds"):
                 fix = True
-                ext = '.' + img_file.split('.')[-1]
+                ext = "." + img_file.split(".")[-1]
         else:
             pass
 
@@ -328,7 +362,8 @@ def fix_multiple_dots(uploaded_img_list):
             img_dir = os.path.dirname(img_path)
 
             corresponding_files = [
-                (Path(img_dir) / x).as_posix() for x in os.listdir(img_dir)
+                (Path(img_dir) / x).as_posix()
+                for x in os.listdir(img_dir)
                 if os.path.basename(img_path).split(ext)[0] in x
             ]
 
@@ -338,13 +373,12 @@ def fix_multiple_dots(uploaded_img_list):
 
         if len(typo_files):
             for typo in typo_files:
-
-                if typo.endswith('.nii.gz'):
-                    ext = '.nii.gz'
-                elif typo.endswith('.v.gz'):
-                    ext = '.v.gz'
+                if typo.endswith(".nii.gz"):
+                    ext = ".nii.gz"
+                elif typo.endswith(".v.gz"):
+                    ext = ".v.gz"
                 else:
-                    ext = '.' + typo.split('.')[-1]
+                    ext = "." + typo.split(".")[-1]
 
                 typo_dir = os.path.dirname(typo)
                 typo_base = os.path.basename(typo)
@@ -358,7 +392,9 @@ def fix_multiple_dots(uploaded_img_list):
                 if normalized_typo in normalized_uploaded_img_list:
                     idx = normalized_uploaded_img_list.index(normalized_typo)
                     normalized_uploaded_img_list.pop(idx)
-                    normalized_uploaded_img_list = natsorted(normalized_uploaded_img_list + [new_file_name])
+                    normalized_uploaded_img_list = natsorted(
+                        normalized_uploaded_img_list + [new_file_name]
+                    )
 
             # Save to list file
             with open("list", "w") as f:
@@ -393,15 +429,17 @@ def generate_MEG_json_sidecars(uploaded_img_list):
         from mne_bids.config import MANUFACTURERS
 
         for meg in MEG_img_files:
-            if meg.endswith('.ds'):
-                ext = '.ds'
+            if meg.endswith(".ds"):
+                ext = ".ds"
             else:
                 ext = Path(meg).suffix
 
             fname = str(Path(DATA_DIR) / meg)
             json_output_name = fname.split(ext)[0] + ".json"
             raw = mne.io.read_raw(fname, verbose=0)
-            acquisition_date_time = raw.info["meas_date"].strftime("%Y-%m-%dT%H:%M:%S.%f")
+            acquisition_date_time = raw.info["meas_date"].strftime(
+                "%Y-%m-%dT%H:%M:%S.%f"
+            )
             acquisition_date = acquisition_date_time.split("T")[0]
             acquisition_time = acquisition_date_time.split("T")[-1]
             datatype = "meg"  # assume meg datatype for now
@@ -417,9 +455,8 @@ def generate_MEG_json_sidecars(uploaded_img_list):
             except:
                 data_id = "na"
 
-            if (
-                ("noise" in fname.lower() or "emptyroom" in fname.lower())
-                or ("noise" in data_id.lower() or "emptyroom" in data_id.lower())
+            if ("noise" in fname.lower() or "emptyroom" in fname.lower()) or (
+                "noise" in data_id.lower() or "emptyroom" in data_id.lower()
             ):
                 sub = "sub-emptyroom"
                 ses = "ses-" + str(raw.info["meas_date"].strftime("%Y%m%d"))
@@ -429,21 +466,33 @@ def generate_MEG_json_sidecars(uploaded_img_list):
                 ses = None
 
             # Create the JSON sidecar
-            _sidecar_json(raw, task, manufacturer, json_output_name, datatype, emptyroom_fname=None, overwrite=True)
+            _sidecar_json(
+                raw,
+                task,
+                manufacturer,
+                json_output_name,
+                datatype,
+                emptyroom_fname=None,
+                overwrite=True,
+            )
 
             # Add some fields to the sidecar
             if ses is not None:
                 _update_sidecar(json_output_name, "PatientID", f"{sub}_{ses}")
             else:
                 _update_sidecar(json_output_name, "PatientID", sub)
-            _update_sidecar(json_output_name, "AcquisitionDateTime", acquisition_date_time)
+            _update_sidecar(
+                json_output_name, "AcquisitionDateTime", acquisition_date_time
+            )
             _update_sidecar(json_output_name, "AcquisitionDate", acquisition_date)
             _update_sidecar(json_output_name, "AcquisitionTime", acquisition_time)
             _update_sidecar(json_output_name, "Modality", "MEG")
             _update_sidecar(json_output_name, "ConversionSoftware", "MNE-BIDS")
             _update_sidecar(json_output_name, "SeriesDescription", fname)
 
+
 UNPROCESSED_LIST_NAME = "unprocessed_list"
+
 
 def _normalize_upload_rel_path(p):
     """Stable relative path for comparing list / unprocessed_list / grouped paths."""
@@ -527,7 +576,8 @@ def modify_uploaded_dataset_list(uploaded_img_list):
     # Technically this is the first place where we handle the unprocessed_list file. but
     # in the future, if we want to add more checks earlier in the process, this will support that.
     uploaded_img_list = [
-        img for img in uploaded_img_list
+        img
+        for img in uploaded_img_list
         if _normalize_upload_rel_path(img) not in unprocessed_norm_seen
     ]
 
@@ -538,7 +588,7 @@ def modify_uploaded_dataset_list(uploaded_img_list):
     config_file_list = []
     for root, dirs, files in os.walk(DATA_DIR):
         for file in files:
-            if file.endswith('ezBIDS_template.json'):
+            if file.endswith("ezBIDS_template.json"):
                 config_file_list.append(os.path.join(root, file))
 
     if len(config_file_list):
@@ -548,21 +598,25 @@ def modify_uploaded_dataset_list(uploaded_img_list):
 
     # Parse img files
     for img_file in uploaded_img_list:
-        if img_file.endswith('.nii.gz'):
-            ext = '.nii.gz'
-        elif img_file.endswith('.v.gz'):
-            ext = '.v.gz'
-        elif img_file.endswith('.ds'):
-            ext = '.ds'
+        if img_file.endswith(".nii.gz"):
+            ext = ".nii.gz"
+        elif img_file.endswith(".v.gz"):
+            ext = ".v.gz"
+        elif img_file.endswith(".ds"):
+            ext = ".ds"
         else:
             ext = Path(img_file).suffix
 
-        if not img_file.endswith(tuple(MEG_extensions)) and not img_file.endswith('blood.json'):
+        if not img_file.endswith(tuple(MEG_extensions)) and not img_file.endswith(
+            "blood.json"
+        ):
             try:
                 nib.load(img_file)
             except Exception as e:
                 msg = str(e).split("\n")[0][:240]
-                print(f"{img_file} is not a properly formatted imaging file. Skipping. {msg}")
+                print(
+                    f"{img_file} is not a properly formatted imaging file. Skipping. {msg}"
+                )
                 np = _normalize_upload_rel_path(img_file)
                 if np not in unprocessed_norm_seen:
                     unprocessed_norm_seen.add(np)
@@ -575,15 +629,18 @@ def modify_uploaded_dataset_list(uploaded_img_list):
 
         img_dir = os.path.dirname(img_file)
         grouped_files = [
-            (Path(img_dir) / x).as_posix() for x in os.listdir(img_dir)
+            (Path(img_dir) / x).as_posix()
+            for x in os.listdir(img_dir)
             if os.path.basename(img_file).split(ext)[0] + "." in x
         ]
 
         # deal with PET issue where ECAT-formatted or blood data could be accidentally grouped with imaging data
         if "blood" not in img_file and any("blood" in x for x in grouped_files):
             grouped_files = [x for x in grouped_files if "blood" not in x]
-        elif any(x.endswith(tuple(['.v', '.v.gz'])) for x in grouped_files):
-            grouped_files = [x for x in grouped_files if not x.endswith(tuple(['.v', '.v.gz']))]
+        elif any(x.endswith(tuple([".v", ".v.gz"])) for x in grouped_files):
+            grouped_files = [
+                x for x in grouped_files if not x.endswith(tuple([".v", ".v.gz"]))
+            ]
 
         # Don't want this section is we're allowing only NIfTI files to be uploaded (group length will only be 1).
         # # If imaging file comes with additional data (JSON, bval/bvec) add them to list for processing
@@ -592,9 +649,12 @@ def modify_uploaded_dataset_list(uploaded_img_list):
         uploaded_files_list.append(grouped_files)
 
     # Flatten uploaded_files_list
-    uploaded_files_list = natsorted([file for sublist in uploaded_files_list for file in sublist])
+    uploaded_files_list = natsorted(
+        [file for sublist in uploaded_files_list for file in sublist]
+    )
     uploaded_files_list = [
-        f for f in uploaded_files_list
+        f
+        for f in uploaded_files_list
         if _normalize_upload_rel_path(f) not in unprocessed_norm_seen
     ]
 
@@ -607,7 +667,9 @@ def modify_uploaded_dataset_list(uploaded_img_list):
     return uploaded_files_list, config, config_file
 
 
-def set_IntendedFor_B0FieldIdentifier_B0FieldSource(dataset_list_unique_series, bids_compliant):
+def set_IntendedFor_B0FieldIdentifier_B0FieldSource(
+    dataset_list_unique_series, bids_compliant
+):
     """
     If BIDS-compliant dataset uploaded, check for IntendedFor, B0FieldIdentifier, and/or B0FieldSource
     mappings, and apply if found.
@@ -640,7 +702,10 @@ def set_IntendedFor_B0FieldIdentifier_B0FieldSource(dataset_list_unique_series, 
                 IntendedFor_indices = []
                 IntendedFor = json_data["IntendedFor"]
                 for i in IntendedFor:
-                    IntendedFor_items = [[x["nifti_path"], x["series_idx"]] for x in dataset_list_unique_series]
+                    IntendedFor_items = [
+                        [x["nifti_path"], x["series_idx"]]
+                        for x in dataset_list_unique_series
+                    ]
                     IntendedFor_items = [x for x in IntendedFor_items if i in x[0]]
 
                     for IntendedFor_item in IntendedFor_items:
@@ -682,7 +747,9 @@ def generate_readme(DATA_DIR, bids_compliant):
     """
 
     if bids_compliant is True:
-        bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[0][0]
+        bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[
+            0
+        ][0]
         try:
             with open(f"{bids_root_dir}/README") as f:
                 lines = f.readlines()
@@ -722,7 +789,9 @@ def generate_dataset_description(DATA_DIR, bids_compliant):
     """
     dataset_description_dic = {}
     if bids_compliant is True:
-        bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[0][0]
+        bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[
+            0
+        ][0]
         dataset_description = open(f"{bids_root_dir}/dataset_description.json")
         dataset_description = json.load(dataset_description, strict=False)
 
@@ -741,12 +810,9 @@ def generate_dataset_description(DATA_DIR, bids_compliant):
             "Name": "ezBIDS",
             "Version": "1.0.0",
             "Description": "ezBIDS is a web-based tool for converting neuroscience datasets to BIDS, requiring"
-                           " neither coding nor knowledge of the BIDS specification",
+            " neither coding nor knowledge of the BIDS specification",
             "CodeURL": "https://brainlife.io/ezbids/",
-            "Container": {
-                "Type": "docker",
-                "Tag": "brainlife/ezbids-handler"
-            }
+            "Container": {"Type": "docker", "Tag": "brainlife/ezbids-handler"},
         }
     ]
 
@@ -783,7 +849,9 @@ def generate_participants_columns(DATA_DIR, bids_compliant):
     participants_column_info : dictionary
         Column information for the participants.json file.
     """
-    bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[0][0]
+    bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[0][
+        0
+    ]
 
     if bids_compliant is True and os.path.isfile(f"{bids_root_dir}/participants.json"):
         participants_column_info = open(f"{bids_root_dir}/participants.json")
@@ -795,16 +863,12 @@ def generate_participants_columns(DATA_DIR, bids_compliant):
             # },
             "sex": {
                 "Description": "Sex of the participant(s)",
-                "Levels": {
-                    "M": "male",
-                    "F": "female",
-                    "O": "other"
-                }
+                "Levels": {"M": "male", "F": "female", "O": "other"},
             },
             "age": {
                 "Description": "Age of the participant(s)",
                 "Units": "year",
-            }
+            },
             # "handedness": {
             #     "Description": "Dominant hand of the participant(s)",
             #     "Levels": {
@@ -843,7 +907,10 @@ def find_cog_atlas_tasks(url):
         print(f"Could not fetch Cognitive Atlas tasks ({e}); continuing without them")
         return []
     # Remove non-alphanumeric terms and "task", "test" substrings
-    tasks = [re.sub("[^A-Za-z0-9]+", "", re.split(" task| test", x["name"])[0]).lower() for x in data]
+    tasks = [
+        re.sub("[^A-Za-z0-9]+", "", re.split(" task| test", x["name"])[0]).lower()
+        for x in data
+    ]
     # Remove empty task name terms and ones under 2 characters (b/c hard to detect in SeriesDescription)
     tasks = [x for x in tasks if len(x) > 2]
     tasks = sorted(tasks, key=str.casefold)  # sort alphabetically, but ignore case
@@ -872,7 +939,7 @@ def correct_pe(pe_direction, ornt, correction):
         is the acquisition NIFTI file generated by dcm2niix.
 
     correction: boolean
-        Whether or not a correction needs to be made to the PhaseEncodingDirection json metadata. Occurs in 
+        Whether or not a correction needs to be made to the PhaseEncodingDirection json metadata. Occurs in
         certain cases where the metadata has the polarity (-) come before the axis letter (e.g. -j instead of j-).
 
     Returns
@@ -913,12 +980,13 @@ def correct_pe(pe_direction, ornt, correction):
         else:
             polarity = ""
 
-        proper_pe_direction = [key for key, value in proper_ax_idcs.items()
-                               if value == axcode_index][0] + polarity
+        proper_pe_direction = [
+            key for key, value in proper_ax_idcs.items() if value == axcode_index
+        ][0] + polarity
 
     # Weird issue where the polarity sign (-) comes before the axis letter (e.g. -j instead of j-).
     # Only witnessed in Philips data.
-    if len(proper_pe_direction) == 2 and proper_pe_direction[0] == '-':
+    if len(proper_pe_direction) == 2 and proper_pe_direction[0] == "-":
         proper_pe_direction = proper_pe_direction[1] + proper_pe_direction[0]
         correction = True
     else:
@@ -999,21 +1067,27 @@ def generate_dataset_list(uploaded_files_list):
     # Get separate nifti and json (i.e. sidecar) lists
     img_list = natsorted(
         [
-            x for x in uploaded_files_list if x.endswith('nii.gz')
-            or x.endswith('blood.json')
+            x
+            for x in uploaded_files_list
+            if x.endswith("nii.gz")
+            or x.endswith("blood.json")
             or x.endswith(tuple(MEG_extensions))
         ]
     )
 
-    corresponding_files_list = natsorted([
-        x for x in uploaded_files_list if x.endswith('.json')
-        or x.endswith('.bval')
-        or x.endswith('.bvec')
-        or x.endswith(tuple(MEG_extensions))
-        or x.endswith('blood.tsv')  # do we need this last one?
-    ])
+    corresponding_files_list = natsorted(
+        [
+            x
+            for x in uploaded_files_list
+            if x.endswith(".json")
+            or x.endswith(".bval")
+            or x.endswith(".bvec")
+            or x.endswith(tuple(MEG_extensions))
+            or x.endswith("blood.tsv")  # do we need this last one?
+        ]
+    )
 
-    print('')
+    print("")
     print("Determining unique acquisitions in dataset")
     print("------------------------------------------")
     sub_info_list_id = "01"
@@ -1021,20 +1095,22 @@ def generate_dataset_list(uploaded_files_list):
 
     for img_file in img_list:
         # Find file extension
-        if img_file.endswith('.nii.gz'):
-            ext = '.nii.gz'
-        elif img_file.endswith('.v.gz'):
-            ext = '.v.gz'
-        elif img_file.endswith('.ds'):
-            ext = '.ds'
+        if img_file.endswith(".nii.gz"):
+            ext = ".nii.gz"
+        elif img_file.endswith(".v.gz"):
+            ext = ".v.gz"
+        elif img_file.endswith(".ds"):
+            ext = ".ds"
         else:
             ext = Path(img_file).suffix
 
-        if img_file.endswith('.blood.json'):
+        if img_file.endswith(".blood.json"):
             corresponding_json = img_file
         else:
             corresponding_json = [
-                x for x in corresponding_files_list if x.endswith('.json') and img_file.split(ext)[0] in x
+                x
+                for x in corresponding_files_list
+                if x.endswith(".json") and img_file.split(ext)[0] in x
             ]  # should be length of 1, but may be empty (i.e. no metadata json file)
 
         if len(corresponding_json):
@@ -1042,10 +1118,10 @@ def generate_dataset_list(uploaded_files_list):
             json_data = open(corresponding_json[0])
             json_data = json.load(json_data, strict=False)
         else:
-            json_path = img_file.split(ext)[0] + '.json'
+            json_path = img_file.split(ext)[0] + ".json"
             json_data = {
-                'ConversionSoftware': 'ezBIDS',
-                'ConversionSoftwareVersion': '1.0.0'
+                "ConversionSoftware": "ezBIDS",
+                "ConversionSoftwareVersion": "1.0.0",
             }
 
         # Find ImageModality
@@ -1071,7 +1147,7 @@ def generate_dataset_list(uploaded_files_list):
             correction = False
             proper_pe_direction, correction = correct_pe(pe_direction, ornt, correction)
             if correction is True:
-                json_data['PhaseEncodingDirection'] = proper_pe_direction
+                json_data["PhaseEncodingDirection"] = proper_pe_direction
                 with open(json_path, "w") as fp:
                     json.dump(json_data, fp, indent=3)
             ped = determine_direction(proper_pe_direction, ornt)
@@ -1129,15 +1205,22 @@ def generate_dataset_list(uploaded_files_list):
         age = "n/a"
         if "PatientAge" in json_data:
             patient_age = json_data["PatientAge"]
-            if (isinstance(patient_age, int) or isinstance(patient_age, float)):
+            if isinstance(patient_age, int) or isinstance(patient_age, float):
                 age = patient_age
 
         if age == "n/a" and "PatientBirthDate" in json_data:
             patient_birth_date = json_data["PatientBirthDate"]  # ISO 8601 "YYYY-MM-DD"
             try:
-                age = int(today_date.split("-")[0]) - int(patient_birth_date.split("-")[0])
-                - ((int(today_date.split("-")[1]), int(today_date.split("-")[2]))
-                    < (int(patient_birth_date.split("-")[2]), int(patient_birth_date.split("-")[2])))
+                age = int(today_date.split("-")[0]) - int(
+                    patient_birth_date.split("-")[0]
+                )
+                -(
+                    (int(today_date.split("-")[1]), int(today_date.split("-")[2]))
+                    < (
+                        int(patient_birth_date.split("-")[2]),
+                        int(patient_birth_date.split("-")[2]),
+                    )
+                )
             except:
                 pass
 
@@ -1189,7 +1272,7 @@ def generate_dataset_list(uploaded_files_list):
             echo_time = 0
 
         # Get the nibabel nifti image info
-        if img_file.endswith('.nii.gz'):
+        if img_file.endswith(".nii.gz"):
             try:
                 image = nib.load(img_file)
             except Exception as e:
@@ -1204,7 +1287,7 @@ def generate_dataset_list(uploaded_files_list):
                     repetition_time = image.header.get_zooms()[-1]
                     if not isinstance(repetition_time, int):
                         repetition_time = round(float(repetition_time), 2)
-                    json_data['RepetitionTime'] = repetition_time
+                    json_data["RepetitionTime"] = repetition_time
 
             # Find how many volumes are in nifti file
             try:
@@ -1220,7 +1303,7 @@ def generate_dataset_list(uploaded_files_list):
             volume_count = 1
             ndim = 2
         else:  # add as we support new imaging modalities
-            image = 'n/a'
+            image = "n/a"
             volume_count = 1
             ndim = 2
 
@@ -1232,7 +1315,7 @@ def generate_dataset_list(uploaded_files_list):
 
         # Modified SeriesNumber, which zero pads integers < 10. Helpful for sorting purposes
         if series_number < 10:
-            mod_series_number = '0' + str(series_number)
+            mod_series_number = "0" + str(series_number)
         else:
             mod_series_number = str(series_number)
 
@@ -1266,7 +1349,11 @@ def generate_dataset_list(uploaded_files_list):
         """
         Select subject (and session, if applicable) IDs to display.
         """
-        if patient_id == "n/a" and patient_name == "n/a" and patient_birth_date == "00000000":
+        if (
+            patient_id == "n/a"
+            and patient_name == "n/a"
+            and patient_birth_date == "00000000"
+        ):
             # Completely anonymized data, assume folder is the subject ID
             folder = [x for x in img_file.split("/") if not x.endswith(ext)][-1]
         else:
@@ -1300,13 +1387,17 @@ def generate_dataset_list(uploaded_files_list):
 
         for value in [img_file, patient_id, patient_name]:
             if sub_search_term in value.lower():
-                subject = re.split('[^a-zA-Z0-9]', value.lower().split(f"{sub_search_term}")[-1])[0]
+                subject = re.split(
+                    "[^a-zA-Z0-9]", value.lower().split(f"{sub_search_term}")[-1]
+                )[0]
                 break
 
         session = ""
         for value in [img_file, patient_id, patient_name]:
             if ses_search_term in value.lower():
-                session = re.split('[^a-zA-Z0-9]', value.lower().split(f"{ses_search_term}")[-1])[0]
+                session = re.split(
+                    "[^a-zA-Z0-9]", value.lower().split(f"{ses_search_term}")[-1]
+                )[0]
                 break
 
         # Remove non-alphanumeric characters from subject (and session) ID(s)
@@ -1323,7 +1414,9 @@ def generate_dataset_list(uploaded_files_list):
 
         # Files (JSON, bval/bvec, tsv) associated with imaging file
         corresponding_file_paths = [
-            x for x in corresponding_files_list if f"{img_file.split(ext)[0]}." in x and not x.endswith(ext)
+            x
+            for x in corresponding_files_list
+            if f"{img_file.split(ext)[0]}." in x and not x.endswith(ext)
         ]
 
         # Relative paths of NIfTI and JSON files (per SeriesNumber)
@@ -1377,22 +1470,29 @@ def generate_dataset_list(uploaded_files_list):
             "nibabel_image": image,
             "ndim": ndim,
             "json_path": json_path,
-            "file_directory": "/".join([x for x in img_file.split("/") if not x.endswith(ext)]),
-            'uploaded_config_file': config,
+            "file_directory": "/".join(
+                [x for x in img_file.split("/") if not x.endswith(ext)]
+            ),
+            "uploaded_config_file": config,
             "paths": paths,
             "headers": "",
             "finalized_match": False,
-            "sidecar": json_data
+            "sidecar": json_data,
         }
         dataset_list.append(sequence_info_directory)
 
     # Sort dataset_list of dictionaries
-    dataset_list = sorted(dataset_list, key=itemgetter("AcquisitionDate",
-                                                       "subject",
-                                                       "session",
-                                                       "AcquisitionTime",
-                                                       "ModifiedSeriesNumber",
-                                                       "json_path"))
+    dataset_list = sorted(
+        dataset_list,
+        key=itemgetter(
+            "AcquisitionDate",
+            "subject",
+            "session",
+            "AcquisitionTime",
+            "ModifiedSeriesNumber",
+            "json_path",
+        ),
+    )
 
     return dataset_list
 
@@ -1420,25 +1520,30 @@ def organize_dataset(dataset_list):
         List of dictionaries containing pertinent and unique information about
         the data, primarily coming from the metadata in the json files.
     """
-    dataset_list = sorted(dataset_list, key=itemgetter(
-        "subject",
-        "AcquisitionTime",
-        "ModifiedSeriesNumber")
+    dataset_list = sorted(
+        dataset_list,
+        key=itemgetter("subject", "AcquisitionTime", "ModifiedSeriesNumber"),
     )
 
     pseudo_sub = 1
     for index, unique_dic in enumerate(dataset_list):
         if unique_dic["subject"] == "n/a":
-            if (unique_dic["AcquisitionDateTime"] == "0000-00-00T00:00:00.000000"
-                    and unique_dic["PatientID"] == "n/a"
-                    and unique_dic["PatientName"] == "n/a"):
+            if (
+                unique_dic["AcquisitionDateTime"] == "0000-00-00T00:00:00.000000"
+                and unique_dic["PatientID"] == "n/a"
+                and unique_dic["PatientName"] == "n/a"
+            ):
                 # Likely working with anonymized data, so not obvious what subject/session mapping should be
                 if index == 0:
                     subj = pseudo_sub
                 else:
                     previous_data = dataset_list[index - 1]
                     if unique_dic["SeriesNumber"] >= previous_data["SeriesNumber"]:
-                        if not unique_dic["SeriesNumber"] - previous_data["SeriesNumber"] < 2:
+                        if (
+                            not unique_dic["SeriesNumber"]
+                            - previous_data["SeriesNumber"]
+                            < 2
+                        ):
                             # Probably a misalignment, adjust pseudo subject ID
                             subj = pseudo_sub - 1
                         else:
@@ -1449,13 +1554,14 @@ def organize_dataset(dataset_list):
                             pseudo_sub += 1
                         subj = pseudo_sub
 
-                unique_dic["subject"] = (unique_dic["subject"] + ("0" * (4 - len(str(subj)))) + str(subj))
+                unique_dic["subject"] = (
+                    unique_dic["subject"] + ("0" * (4 - len(str(subj)))) + str(subj)
+                )
                 unique_dic["AcquisitionDateTime"] = unique_dic["subject"][:-4]
 
-        dataset_list = sorted(dataset_list, key=itemgetter(
-            "subject",
-            "AcquisitionTime",
-            "ModifiedSeriesNumber")
+        dataset_list = sorted(
+            dataset_list,
+            key=itemgetter("subject", "AcquisitionTime", "ModifiedSeriesNumber"),
         )
 
     return dataset_list
@@ -1503,28 +1609,52 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
         subject_idx_counter += 1
 
         # Organize phenotype (e.g., species, sex, age, handedness) information
-        bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[0][0]
-        if bids_compliant is True and os.path.isfile(f"{bids_root_dir}/participants.tsv"):
-            participants_info_data = pd.read_csv(f"{bids_root_dir}/participants.tsv", sep="\t")
+        bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[
+            0
+        ][0]
+        if bids_compliant is True and os.path.isfile(
+            f"{bids_root_dir}/participants.tsv"
+        ):
+            participants_info_data = pd.read_csv(
+                f"{bids_root_dir}/participants.tsv", sep="\t"
+            )
 
             participants_info = {}
-            participants_info_columns = ([x for x in participants_info_data.columns if x != "participant_id"]
-                                         + ["PatientID", "PatientName"])
+            participants_info_columns = [
+                x for x in participants_info_data.columns if x != "participant_id"
+            ] + ["PatientID", "PatientName"]
 
             for len_index in range(len(participants_info_data)):
-                participants_info[str(len_index)] = dict.fromkeys(participants_info_columns)
+                participants_info[str(len_index)] = dict.fromkeys(
+                    participants_info_columns
+                )
 
                 for col in participants_info_columns:
                     if col not in ["PatientID", "PatientName"]:
-                        participants_info[str(len_index)][col] = str(participants_info_data[col].iloc[len_index])
+                        participants_info[str(len_index)][col] = str(
+                            participants_info_data[col].iloc[len_index]
+                        )
                     else:
-                        if "sub-" in participants_info_data["participant_id"].iloc[len_index]:
-                            participant_id = participants_info_data["participant_id"].iloc[len_index].split("-")[-1]
+                        if (
+                            "sub-"
+                            in participants_info_data["participant_id"].iloc[len_index]
+                        ):
+                            participant_id = (
+                                participants_info_data["participant_id"]
+                                .iloc[len_index]
+                                .split("-")[-1]
+                            )
                         else:
-                            participant_id = participants_info_data["participant_id"].iloc[len_index]
+                            participant_id = participants_info_data[
+                                "participant_id"
+                            ].iloc[len_index]
 
-                        participants_info[str(len_index)]["PatientID"] = str(participant_id)
-                        participants_info[str(len_index)]["PatientName"] = str(participant_id)
+                        participants_info[str(len_index)]["PatientID"] = str(
+                            participant_id
+                        )
+                        participants_info[str(len_index)]["PatientName"] = str(
+                            participant_id
+                        )
         else:
             phenotype_info = list(
                 {
@@ -1534,39 +1664,48 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
                     "handedness": x["PatientHandedness"],
                     "PatientName": x["PatientID"],
                     "PatientID": x["PatientName"],
-                    "FileDirectory": x["file_directory"]
-                } for x in sub_dics_list)[0]
+                    "FileDirectory": x["file_directory"],
+                }
+                for x in sub_dics_list
+            )[0]
 
             participants_info.update({str(x["subject_idx"]): phenotype_info})
 
         # Determine all unique sessions (if applicable) per subject
         unique_ses_date_times = []
         session_idx_counter = 0
-        ses_dates = list(set([(x["session"], x["AcquisitionDate"]) for x in sub_dics_list]))
+        ses_dates = list(
+            set([(x["session"], x["AcquisitionDate"]) for x in sub_dics_list])
+        )
 
         # Session information includes the following metadata: session, AcquisitionDate, and AcquisitionTime
         for ses_date in ses_dates:
             ses_date = list(ses_date)
             date_time = [
-                x["AcquisitionTime"] for x in sub_dics_list if x["session"] == ses_date[0]
-                and x["AcquisitionDate"] == ses_date[1]][0]
+                x["AcquisitionTime"]
+                for x in sub_dics_list
+                if x["session"] == ses_date[0] and x["AcquisitionDate"] == ses_date[1]
+            ][0]
             ses_date.append(date_time)
             dic = {
                 "session": ses_date[0],
                 "AcquisitionDate": ses_date[1],
                 "AcquisitionTime": ses_date[2],
                 "exclude": False,
-                "session_idx": 0
+                "session_idx": 0,
             }
             unique_ses_date_times.append(dic)
 
         # Sorting method is determined by whether or not the uploaded data is anonymized
         if unique_ses_date_times[0]["AcquisitionDate"] != "0000-00-00":
-            unique_ses_date_times = sorted(unique_ses_date_times, key=itemgetter("AcquisitionDate",
-                                                                                 "AcquisitionTime",
-                                                                                 "session"))
+            unique_ses_date_times = sorted(
+                unique_ses_date_times,
+                key=itemgetter("AcquisitionDate", "AcquisitionTime", "session"),
+            )
         else:
-            unique_ses_date_times = sorted(unique_ses_date_times, key=itemgetter("session"))
+            unique_ses_date_times = sorted(
+                unique_ses_date_times, key=itemgetter("session")
+            )
 
         # For each session per subject, give a unique session_idx value
         for dic in unique_ses_date_times:
@@ -1578,17 +1717,29 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
         for ses_info in unique_ses_date_times:
             patient_dic = {
                 "PatientID": [
-                    x["PatientID"] for x in sub_dics_list if x["session"] == ses_info["session"]
-                    and x["AcquisitionDate"] == ses_info["AcquisitionDate"]][0],
+                    x["PatientID"]
+                    for x in sub_dics_list
+                    if x["session"] == ses_info["session"]
+                    and x["AcquisitionDate"] == ses_info["AcquisitionDate"]
+                ][0],
                 "PatientName": [
-                    x["PatientName"] for x in sub_dics_list if x["session"] == ses_info["session"]
-                    and x["AcquisitionDate"] == ses_info["AcquisitionDate"]][0],
+                    x["PatientName"]
+                    for x in sub_dics_list
+                    if x["session"] == ses_info["session"]
+                    and x["AcquisitionDate"] == ses_info["AcquisitionDate"]
+                ][0],
                 "PatientBirthDate": [
-                    x["PatientBirthDate"] for x in sub_dics_list if x["session"] == ses_info["session"]
-                    and x["AcquisitionDate"] == ses_info["AcquisitionDate"]][0],
+                    x["PatientBirthDate"]
+                    for x in sub_dics_list
+                    if x["session"] == ses_info["session"]
+                    and x["AcquisitionDate"] == ses_info["AcquisitionDate"]
+                ][0],
                 "file_directory": [
-                    x["file_directory"] for x in sub_dics_list if x["session"] == ses_info["session"]
-                    and x["AcquisitionDate"] == ses_info["AcquisitionDate"]][0]
+                    x["file_directory"]
+                    for x in sub_dics_list
+                    if x["session"] == ses_info["session"]
+                    and x["AcquisitionDate"] == ses_info["AcquisitionDate"]
+                ][0],
             }
             patient_info.append(patient_dic)
 
@@ -1600,9 +1751,13 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
         AcquisitionDate cannot be used with anonymized data because that metadata
         is removed.
         """
-        unique_ses_dates = [[x["session"], x["AcquisitionDate"]] for x in unique_ses_date_times]
+        unique_ses_dates = [
+            [x["session"], x["AcquisitionDate"]] for x in unique_ses_date_times
+        ]
         for ses_date in unique_ses_dates:
-            unique_dates_dics_list = [x for x in unique_ses_date_times if x["AcquisitionDate"] == ses_date[1]]
+            unique_dates_dics_list = [
+                x for x in unique_ses_date_times if x["AcquisitionDate"] == ses_date[1]
+            ]
             if len(unique_dates_dics_list) > 1:
                 for date_dic in unique_dates_dics_list:
                     date_dic["AcquisitionDate"] = ses_date[1] + "." + str(date_counter)
@@ -1611,9 +1766,12 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
         # update dataset_list with updated AcquisitionDate and session_idx info
         for sub_ses_map_dic in unique_ses_date_times:
             for data_dic in dataset_list:
-                if (data_dic["subject"] == sub
-                        and data_dic["session"] == sub_ses_map_dic["session"]
-                        and data_dic["AcquisitionDate"] == sub_ses_map_dic["AcquisitionDate"].split(".")[0]):
+                if (
+                    data_dic["subject"] == sub
+                    and data_dic["session"] == sub_ses_map_dic["session"]
+                    and data_dic["AcquisitionDate"]
+                    == sub_ses_map_dic["AcquisitionDate"].split(".")[0]
+                ):
                     data_dic["AcquisitionDate"] = sub_ses_map_dic["AcquisitionDate"]
                     data_dic["session_idx"] = sub_ses_map_dic["session_idx"]
 
@@ -1629,14 +1787,20 @@ def determine_sub_ses_IDs(dataset_list, bids_compliant):
                     "species": x["PatientSpecies"],
                     "sex": x["PatientSex"],
                     "age": x["PatientAge"],
-                    "handedness": x["PatientHandedness"]
-                } for x in sub_dics_list)[0],
+                    "handedness": x["PatientHandedness"],
+                }
+                for x in sub_dics_list
+            )[0],
             "exclude": False,
             "sessions": [
-                {k: v for k, v in d.items()
-                    if k != "session_idx"
-                    and k != "AcquisitionTime"} for d in unique_ses_date_times],
-            "validationErrors": []
+                {
+                    k: v
+                    for k, v in d.items()
+                    if k != "session_idx" and k != "AcquisitionTime"
+                }
+                for d in unique_ses_date_times
+            ],
+            "validationErrors": [],
         }
 
         subs_information.append(subject_ids_info)
@@ -1683,20 +1847,26 @@ def determine_unique_series(dataset_list, bids_compliant):
         descriptor = acquisition_dic["descriptor"]
         if "_RR" in acquisition_dic["SeriesDescription"]:
             heuristic_items = [
-                round(acquisition_dic["EchoTime"] * 1000, 1),  # seconds in the sidecar; compare in 0.1 ms
+                round(
+                    acquisition_dic["EchoTime"] * 1000, 1
+                ),  # seconds in the sidecar; compare in 0.1 ms
                 acquisition_dic[descriptor].replace("_RR", ""),
                 acquisition_dic["ImageType"],
-                round(acquisition_dic["RepetitionTime"], 1)
+                round(acquisition_dic["RepetitionTime"], 1),
             ]
         else:
             heuristic_items = [
-                round(acquisition_dic["EchoTime"] * 1000, 1),  # seconds in the sidecar; compare in 0.1 ms
+                round(
+                    acquisition_dic["EchoTime"] * 1000, 1
+                ),  # seconds in the sidecar; compare in 0.1 ms
                 acquisition_dic[descriptor],
                 acquisition_dic["ImageType"],
-                round(acquisition_dic["RepetitionTime"], 1)
+                round(acquisition_dic["RepetitionTime"], 1),
             ]
 
-        if bids_compliant is True:  # Each uploaded BIDS NIfTI/JSON pair is a unique series
+        if (
+            bids_compliant is True
+        ):  # Each uploaded BIDS NIfTI/JSON pair is a unique series
             if index == 0:
                 series_idx = 0
             else:
@@ -1718,7 +1888,9 @@ def determine_unique_series(dataset_list, bids_compliant):
                         acquisition_dic["series_idx"] = series_idx
                         dataset_list_unique_series.append(acquisition_dic)
                     else:
-                        common_series_index = [x[:-1] for x in series_checker].index(heuristic_items)
+                        common_series_index = [x[:-1] for x in series_checker].index(
+                            heuristic_items
+                        )
                         common_series_idx = series_checker[common_series_index][-1]
                         acquisition_dic["series_idx"] = common_series_idx
 
@@ -1789,7 +1961,9 @@ def template_configuration(dataset_list_unique_series, subs_information, config_
     ref_subject_info = subjects_sessions_info[-1]  # Get most recent information
     ref_session_info = ref_subject_info["sessions"]
     ref_subject_id = ref_subject_info["subject"]
-    ref_patient_info = ref_subject_info["PatientInfo"][-1]  # Get most recent information
+    ref_patient_info = ref_subject_info["PatientInfo"][
+        -1
+    ]  # Get most recent information
 
     anonymized_sidecar_fields = [
         "SeriesInstanceUID",
@@ -1802,7 +1976,7 @@ def template_configuration(dataset_list_unique_series, subs_information, config_
         "PatientBirthDate",
         "PatientSex",
         "PatientWeight",
-        "AcquisitionDateTime"
+        "AcquisitionDateTime",
     ]
 
     for sub_info in subs_information:
@@ -1810,7 +1984,8 @@ def template_configuration(dataset_list_unique_series, subs_information, config_
         for key in ref_patient_info.keys():
             if ref_subject_id in ref_patient_info[key]:
                 match_start_index, match_end_index = [
-                    (x.start(), x.end()) for x in re.finditer(ref_subject_id, ref_patient_info[key])
+                    (x.start(), x.end())
+                    for x in re.finditer(ref_subject_id, ref_patient_info[key])
                 ][0]
                 sub = ref_patient_info[key][match_start_index:match_end_index]
                 sub_info["subject"] = sub
@@ -1819,21 +1994,33 @@ def template_configuration(dataset_list_unique_series, subs_information, config_
             nonzero_num = ref_subject_id.lstrip("0")
             num_leading_zeros = len(ref_subject_id) - len(nonzero_num)
             if ref_subject_id.endswith("9"):
-                sub = "0" * (num_leading_zeros - 1) + str(int(nonzero_num) + subject_counter)
+                sub = "0" * (num_leading_zeros - 1) + str(
+                    int(nonzero_num) + subject_counter
+                )
             else:
                 sub = "0" * num_leading_zeros + str(int(nonzero_num) + subject_counter)
             sub_info["subject"] = sub
             subject_counter += 1
         else:
             # Maybe subject ID contains mix of letters and numbers
-            letters = "".join([x for x in ref_subject_id if x.isalpha()])  # Assuming letters at start of sub ID string
+            letters = "".join(
+                [x for x in ref_subject_id if x.isalpha()]
+            )  # Assuming letters at start of sub ID string
             numeric_ID = "".join([x for x in ref_subject_id if x.isnumeric()])
             nonzero_num = numeric_ID.lstrip("0")
             num_leading_zeros = len(numeric_ID) - len(nonzero_num)
             if numeric_ID.endswith("9"):
-                sub = letters + "0" * (num_leading_zeros - 1) + str(int(nonzero_num) + subject_counter)
+                sub = (
+                    letters
+                    + "0" * (num_leading_zeros - 1)
+                    + str(int(nonzero_num) + subject_counter)
+                )
             else:
-                sub = letters + "0" * num_leading_zeros + str(int(nonzero_num) + subject_counter)
+                sub = (
+                    letters
+                    + "0" * num_leading_zeros
+                    + str(int(nonzero_num) + subject_counter)
+                )
             sub_info["subject"] = sub
             subject_counter += 1
 
@@ -1856,13 +2043,17 @@ def template_configuration(dataset_list_unique_series, subs_information, config_
         what is referenced in the configuration (e.g., new data is uploaded that wasn't present in configuration)
         """
         config_series_ref_list = [
-            x for x in config_dataset_list_unique_series if x["SeriesDescription"] == sd
+            x
+            for x in config_dataset_list_unique_series
+            if x["SeriesDescription"] == sd
             and x["ImageType"] == it
             and round(x["EchoTime"], 1) == round(et, 1)
             and round(x["RepetitionTime"], 1) == round(rt, 1)
         ]
 
-        if len(config_series_ref_list):  # Should only be length of 1, but being extra cautious
+        if len(
+            config_series_ref_list
+        ):  # Should only be length of 1, but being extra cautious
             config_series_ref = config_series_ref_list[0]
             ref_type = config_series_ref["type"]
             ref_entities = config_series_ref["entities"]
@@ -1879,23 +2070,29 @@ def template_configuration(dataset_list_unique_series, subs_information, config_
             unique_dic["B0FieldSource"] = ref_B0FieldSource
             unique_dic["finalized_match"] = True
             if "localizer" in ref_message:
-                unique_dic["message"] = "Datatype, suffix, and entity information was determined based on match "\
-                    "with corresponding data in ezBIDS configuration (ezBIDS_template.json) file. This data is "\
+                unique_dic["message"] = (
+                    "Datatype, suffix, and entity information was determined based on match "
+                    "with corresponding data in ezBIDS configuration (ezBIDS_template.json) file. This data is "
                     "believe to be a localizer. Please modify if incorrect"
+                )
             else:
-                unique_dic["message"] = "Datatype, suffix, and entity information was determined based on match "\
+                unique_dic["message"] = (
+                    "Datatype, suffix, and entity information was determined based on match "
                     "with corresponding data in ezBIDS configuration file. Please modify if incorrect"
+                )
 
             """
             If metadata information was added in, find it and add to the json file.
             """
             ref_object = [
-                x for x in config_dataset_list_objects
-                if "series_idx" in x.keys()
-                and x["series_idx"] == ref_series_idx
+                x
+                for x in config_dataset_list_objects
+                if "series_idx" in x.keys() and x["series_idx"] == ref_series_idx
             ]
             if len(ref_object):  # If len > 1, just take the 1st instance
-                ref_sidecar = [x["sidecar"] for x in ref_object[0]["items"] if x["name"] == "json"][0]
+                ref_sidecar = [
+                    x["sidecar"] for x in ref_object[0]["items"] if x["name"] == "json"
+                ][0]
                 for field in ref_sidecar:
                     value = ref_sidecar[field]
                     if field not in sidecar and field not in anonymized_sidecar_fields:
@@ -1911,8 +2108,15 @@ def template_configuration(dataset_list_unique_series, subs_information, config_
     events["loaded"] = False
     events["sampleValues"] = {}
 
-    return (readme, dataset_description_dic, participants_column_info,
-            dataset_list_unique_series, subs_information, events, bids_uri)
+    return (
+        readme,
+        dataset_description_dic,
+        participants_column_info,
+        dataset_list_unique_series,
+        subs_information,
+        events,
+        bids_uri,
+    )
 
 
 def create_lookup_info():
@@ -1938,21 +2142,28 @@ def create_lookup_info():
             "search_terms": ["localizer", "scout"],
             "accepted_entities": [],
             "required_entities": [],
-            "conditions": ['"_i0000" in unique_dic["paths"][0]']
+            "conditions": ['"_i0000" in unique_dic["paths"][0]'],
         }
     }
 
     for datatype in datatypes_yaml.keys():
         if datatype in accepted_datatypes:
             lookup_dic[datatype] = {}
-            rule = yaml.load(open(os.path.join(analyzer_dir, datatype_suffix_rules, datatype) + ".yaml"),
-                             Loader=yaml.FullLoader)
+            rule = yaml.load(
+                open(
+                    os.path.join(analyzer_dir, datatype_suffix_rules, datatype)
+                    + ".yaml"
+                ),
+                Loader=yaml.FullLoader,
+            )
 
             for key in rule.keys():
                 suffixes = rule[key]["suffixes"]
                 if datatype == "anat":
                     # Remove deprecated suffixes
-                    suffixes = [x for x in suffixes if x not in ["T2star", "FLASH", "PD"]]
+                    suffixes = [
+                        x for x in suffixes if x not in ["T2star", "FLASH", "PD"]
+                    ]
                 elif datatype == "dwi":
                     # suffixes = ["dwi", "sbref"]
                     suffixes = [x for x in suffixes if x in ["dwi", "sbref"]]
@@ -1961,10 +2172,18 @@ def create_lookup_info():
                     suffixes = [x for x in suffixes if x not in ["m0scan"]]
                 elif datatype == "func":
                     # Remove non-imaging suffixes
-                    suffixes = [x for x in suffixes if x not in ["events", "stim", "physio", "phase"]]
+                    suffixes = [
+                        x
+                        for x in suffixes
+                        if x not in ["events", "stim", "physio", "phase"]
+                    ]
                 elif datatype == "perf":
                     # Remove non-imaging suffixes
-                    suffixes = [x for x in suffixes if x not in ["aslcontext", "asllabeling", "physio", "stim"]]
+                    suffixes = [
+                        x
+                        for x in suffixes
+                        if x not in ["aslcontext", "asllabeling", "physio", "stim"]
+                    ]
                 elif datatype == "pet":
                     # Only keep imaging suffixes
                     suffixes = [x for x in suffixes if x in ["pet", "blood"]]
@@ -1973,36 +2192,39 @@ def create_lookup_info():
                     suffixes = [x for x in suffixes if x == "meg" and key == "meg"]
 
                 for suffix in suffixes:
-
                     lookup_dic[datatype][suffix] = {
                         "search_terms": [suffix.lower()],
                         "accepted_entities": [],
                         "required_entities": [],
-                        "conditions": []
+                        "conditions": [],
                     }
 
                     if suffix in rule[key]["suffixes"]:
-
                         entities = rule[key]["entities"]
 
                         accepted_entities = [
-                            x for x in entities.keys()
+                            x
+                            for x in entities.keys()
                             if x not in ["subject", "session"]
                         ]
-                        lookup_dic[datatype][suffix]["accepted_entities"] = accepted_entities
+                        lookup_dic[datatype][suffix]["accepted_entities"] = (
+                            accepted_entities
+                        )
 
                         required_entities = [
-                            x for x in entities.keys()
+                            x
+                            for x in entities.keys()
                             if x not in ["subject", "session"]
                             and entities[x] == "required"
                         ]
-                        lookup_dic[datatype][suffix]["required_entities"] = required_entities
+                        lookup_dic[datatype][suffix]["required_entities"] = (
+                            required_entities
+                        )
 
                         if datatype == "anat":
                             lookup_dic[datatype][suffix]["conditions"].extend(
                                 [
                                     'unique_dic["ndim"] == 3',
-
                                 ]
                             )
                             if suffix == "T1w":
@@ -2020,7 +2242,7 @@ def create_lookup_info():
                                         "anatt1",
                                         "anat_t1",
                                         "3dt1",
-                                        "3d_t1"
+                                        "3d_t1",
                                     ]
                                 )
                                 lookup_dic[datatype][suffix]["conditions"].extend(
@@ -2036,13 +2258,11 @@ def create_lookup_info():
                                         "3dt2",
                                         "3d_t2",
                                         "t2spc",
-                                        "t2_spc"
+                                        "t2_spc",
                                     ]
                                 )
                                 lookup_dic[datatype][suffix]["conditions"].extend(
-                                    [
-                                        'unique_dic["EchoTime"] > 100'
-                                    ]
+                                    ['unique_dic["EchoTime"] > 100']
                                 )
                             elif suffix == "FLAIR":
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
@@ -2051,42 +2271,30 @@ def create_lookup_info():
                                         "t2_space_da_fl",
                                         "t2space_da_fl",
                                         "t2space_dafl",
-                                        "t2_space_dafl"
+                                        "t2_space_dafl",
                                     ]
                                 )
                             elif suffix == "T2starw":
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
-                                    [
-                                        "qsm"
-                                    ]
+                                    ["qsm"]
                                 )
                                 lookup_dic[datatype][suffix]["conditions"].extend(
-                                    [
-                                        '"EchoNumber" not in unique_dic["sidecar"]'
-                                    ]
+                                    ['"EchoNumber" not in unique_dic["sidecar"]']
                                 )
                             elif suffix == "MEGRE":
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
-                                    [
-                                        "qsm"
-                                    ]
+                                    ["qsm"]
                                 )
                                 lookup_dic[datatype][suffix]["conditions"].extend(
-                                    [
-                                        '"EchoNumber" in unique_dic["sidecar"]'
-                                    ]
+                                    ['"EchoNumber" in unique_dic["sidecar"]']
                                 )
                             elif suffix == "MESE":
                                 lookup_dic[datatype][suffix]["conditions"].extend(
-                                    [
-                                        '"EchoNumber" in unique_dic["sidecar"]'
-                                    ]
+                                    ['"EchoNumber" in unique_dic["sidecar"]']
                                 )
                             elif suffix in ["MP2RAGE", "IRT1"]:
                                 lookup_dic[datatype][suffix]["conditions"].extend(
-                                    [
-                                        '"InversionTime" in unique_dic["sidecar"]'
-                                    ]
+                                    ['"InversionTime" in unique_dic["sidecar"]']
                                 )
                             elif suffix == "UNIT1":
                                 lookup_dic[datatype][suffix]["search_terms"] = [
@@ -2095,21 +2303,16 @@ def create_lookup_info():
                                 lookup_dic[datatype][suffix]["conditions"].extend(
                                     [
                                         '"UNI" in unique_dic["ImageType"]',
-                                        '"InversionTime" not in unique_dic["sidecar"]'
+                                        '"InversionTime" not in unique_dic["sidecar"]',
                                     ]
                                 )
                             elif suffix in ["MPM", "MTS"]:
                                 lookup_dic[datatype][suffix]["conditions"].extend(
-                                    [
-                                        '"FlipAngle" in unique_dic["sidecar"]'
-                                    ]
+                                    ['"FlipAngle" in unique_dic["sidecar"]']
                                 )
                             elif suffix == "PDT2":
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
-                                    [
-                                        "fse",
-                                        "pd_t2"
-                                    ]
+                                    ["fse", "pd_t2"]
                                 )
                         elif datatype == "func":
                             if suffix in ["bold", "sbref"]:
@@ -2123,7 +2326,7 @@ def create_lookup_info():
                                         "rsfmri",
                                         "rsmri",
                                         "task",
-                                        "rest"
+                                        "rest",
                                     ]
                                 )
                                 if suffix == "bold":
@@ -2133,7 +2336,7 @@ def create_lookup_info():
                                             'unique_dic["NumVolumes"] > 1',
                                             'unique_dic["RepetitionTime"] > 0',
                                             'not any(x in unique_dic["ImageType"] '
-                                            'for x in ["DERIVED", "PERFUSION", "DIFFUSION", "ASL", "UNI"])'
+                                            'for x in ["DERIVED", "PERFUSION", "DIFFUSION", "ASL", "UNI"])',
                                         ]
                                     )
                                 elif suffix == "sbref":
@@ -2143,17 +2346,13 @@ def create_lookup_info():
                                             '"sbref" in sd and unique_dic["NumVolumes"] == 1',
                                             'unique_dic["ndim"] == 3',
                                             'not any(x in unique_dic["ImageType"] '
-                                            'for x in ["DERIVED", "PERFUSION", "DIFFUSION", "ASL", "UNI"])'
+                                            'for x in ["DERIVED", "PERFUSION", "DIFFUSION", "ASL", "UNI"])',
                                         ]
                                     )
                         elif datatype == "dwi":
                             if suffix in ["dwi", "sbref"]:
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
-                                    [
-                                        "dwi",
-                                        "dti",
-                                        "dmri"
-                                    ]
+                                    ["dwi", "dti", "dmri"]
                                 )
                                 if suffix == "dwi":
                                     lookup_dic[datatype][suffix]["conditions"].extend(
@@ -2161,7 +2360,7 @@ def create_lookup_info():
                                             'any(".bvec" in x for x in unique_dic["paths"])',
                                             # '"DIFFUSION" in unique_dic["ImageType"]',
                                             'unique_dic["NumVolumes"] > 1',
-                                            'not any(x in sd for x in ["trace", "_fa_", "adc"])'
+                                            'not any(x in sd for x in ["trace", "_fa_", "adc"])',
                                         ]
                                     )
                                 elif suffix == "sbref":
@@ -2172,12 +2371,20 @@ def create_lookup_info():
                                             'not any(x in sd for x in ["trace", "_fa_", "adc"])',
                                             'unique_dic["ndim"] == 3',
                                             '("b0" in sd or "bzero" in sd or "sbref" in sd) '
-                                            'and unique_dic["NumVolumes"] == 1'
+                                            'and unique_dic["NumVolumes"] == 1',
                                         ]
                                     )
                         elif datatype == "fmap":
-                            if suffix in ["epi", "magnitude1", "magnitude2", "phasediff",
-                                          "phase1", "phase2", "magnitude", "fieldmap"]:
+                            if suffix in [
+                                "epi",
+                                "magnitude1",
+                                "magnitude2",
+                                "phasediff",
+                                "phase1",
+                                "phase2",
+                                "magnitude",
+                                "fieldmap",
+                            ]:
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
                                     [
                                         "fmap",
@@ -2186,7 +2393,7 @@ def create_lookup_info():
                                         "grefieldmap",
                                         "gre_field_map",
                                         "distortionmap",
-                                        "distortion_map"
+                                        "distortion_map",
                                     ]
                                 )
                                 if suffix == "epi":
@@ -2205,14 +2412,14 @@ def create_lookup_info():
                                             "sefmri",
                                             "semri",
                                             "pepolar",
-                                            "topup"
+                                            "topup",
                                         ]
                                     )
                                     lookup_dic[datatype][suffix]["conditions"].extend(
                                         [
                                             'unique_dic["NumVolumes"] <= 10',
                                             '"EchoNumber" not in unique_dic["sidecar"]',
-                                            'unique_dic["sidecar"]["Manufacturer"] != "GE"'
+                                            'unique_dic["sidecar"]["Manufacturer"] != "GE"',
                                         ]
                                     )
                                 elif suffix == "magnitude1":
@@ -2220,7 +2427,7 @@ def create_lookup_info():
                                         [
                                             '"EchoNumber" in unique_dic["sidecar"]',
                                             'unique_dic["EchoNumber"] == 1',
-                                            '"_e1_ph" not in unique_dic["json_path"]'
+                                            '"_e1_ph" not in unique_dic["json_path"]',
                                         ]
                                     )
                                 elif suffix == "magnitude2":
@@ -2228,7 +2435,7 @@ def create_lookup_info():
                                         [
                                             '"EchoNumber" in unique_dic["sidecar"]',
                                             'unique_dic["EchoNumber"] == 2',
-                                            '"_e2_ph" not in unique_dic["json_path"]'
+                                            '"_e2_ph" not in unique_dic["json_path"]',
                                         ]
                                     )
                                 elif suffix == "phasediff":
@@ -2238,7 +2445,7 @@ def create_lookup_info():
                                             'unique_dic["EchoNumber"] == 2',
                                             '"_e2_ph" in unique_dic["json_path"]',
                                             'len(dataset_list_unique_series) > 2 and "_e1_ph" not in '
-                                            'dataset_list_unique_series[index - 2]["json_path"]'
+                                            'dataset_list_unique_series[index - 2]["json_path"]',
                                         ]
                                     )
                                 elif suffix == "phase1":
@@ -2246,7 +2453,7 @@ def create_lookup_info():
                                         [
                                             '"EchoNumber" in unique_dic["sidecar"]',
                                             'unique_dic["EchoNumber"] == 1',
-                                            '"_e1_ph" in unique_dic["json_path"]'
+                                            '"_e1_ph" in unique_dic["json_path"]',
                                         ]
                                     )
                                 elif suffix == "phase2":
@@ -2256,10 +2463,13 @@ def create_lookup_info():
                                             'unique_dic["EchoNumber"] == 2',
                                             '"_e2_ph" in unique_dic["json_path"]',
                                             'len(dataset_list_unique_series) > 2 and "_e1_ph" in '
-                                            'dataset_list_unique_series[index - 2]["json_path"]'
+                                            'dataset_list_unique_series[index - 2]["json_path"]',
                                         ]
                                     )
-                                elif suffix in ["magnitude", "fieldmap"]:  # specific to GE scanners
+                                elif suffix in [
+                                    "magnitude",
+                                    "fieldmap",
+                                ]:  # specific to GE scanners
                                     lookup_dic[datatype][suffix]["conditions"].extend(
                                         [
                                             'unique_dic["sidecar"]["Manufacturer"] == "GE"'
@@ -2267,17 +2477,11 @@ def create_lookup_info():
                                     )
                             elif suffix == "TB1TFL":
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
-                                    [
-                                        "tflb1map",
-                                        "tfl_b1map",
-                                        "tfl_b1_map"
-                                    ]
+                                    ["tflb1map", "tfl_b1map", "tfl_b1_map"]
                                 )
                             elif suffix == "TB1RFM":
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
-                                    [
-                                        "rfmap"
-                                    ]
+                                    ["rfmap"]
                                 )
                         elif datatype == "pet":
                             if suffix == "pet":
@@ -2289,9 +2493,7 @@ def create_lookup_info():
                                 )
                             elif suffix == "blood":
                                 lookup_dic[datatype][suffix]["conditions"].extend(
-                                    [
-                                        'unique_dic["json_path"].endswith("_blood.json")'
-                                    ]
+                                    ['unique_dic["json_path"].endswith("_blood.json")']
                                 )
                         elif datatype == "meg":
                             if suffix == "meg":
@@ -2309,7 +2511,7 @@ def create_lookup_info():
                                         "_trg_",
                                         "_chn_",
                                         "_dat_",
-                                        "emptyroom"
+                                        "emptyroom",
                                     ]
                                 )
                                 lookup_dic[datatype][suffix]["conditions"].extend(
@@ -2325,9 +2527,7 @@ def create_lookup_info():
             "search_terms": ["trace", "_fa_", "adc"],
             "accepted_entities": [],
             "required_entities": [],
-            "conditions": [
-                '"DIFFUSION" in unique_dic["ImageType"]'
-            ]
+            "conditions": ['"DIFFUSION" in unique_dic["ImageType"]'],
         }
     }
 
@@ -2373,8 +2573,10 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
         json_path = unique_dic["json_path"]
 
         if unique_dic["type"] == "exclude" and unique_dic["finalized_match"] is False:
-            unique_dic["error"] = "Uploaded imaging data file contains an improper format " \
+            unique_dic["error"] = (
+                "Uploaded imaging data file contains an improper format "
                 "which cannot be read by ezBIDS. Cannot convert file."
+            )
             unique_dic["message"] = unique_dic["error"]
         elif unique_dic["finalized_match"] is False:
             # Try checking the json paths themselves for explicit information regarding datatype and suffix
@@ -2382,8 +2584,13 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                 if f"/{datatype}/" in json_path:
                     unique_dic["datatype"] = datatype
 
-                rule = yaml.load(open(os.path.join(analyzer_dir, datatype_suffix_rules, datatype) + ".yaml"),
-                                 Loader=yaml.FullLoader)
+                rule = yaml.load(
+                    open(
+                        os.path.join(analyzer_dir, datatype_suffix_rules, datatype)
+                        + ".yaml"
+                    ),
+                    Loader=yaml.FullLoader,
+                )
 
                 suffixes = [x for y in [rule[x]["suffixes"] for x in rule] for x in y]
 
@@ -2396,7 +2603,7 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                     "magnitude",
                     "magnitude1",
                     "magnitude2",
-                    "phasediff"
+                    "phasediff",
                 ]
 
                 bad_suffixes = short_suffixes + unhelpful_suffixes
@@ -2437,38 +2644,53 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                     unique_dic["suffix"] = "bold"
 
                 if unique_dic["datatype"] != "" and unique_dic["suffix"] != "":
-                    unique_dic["message"] = "Acquisition is believed to be " \
-                        f"{unique_dic['datatype']}/{unique_dic['suffix']} " \
-                        f"because '{unique_dic['suffix']}' is in the file path. " \
+                    unique_dic["message"] = (
+                        "Acquisition is believed to be "
+                        f"{unique_dic['datatype']}/{unique_dic['suffix']} "
+                        f"because '{unique_dic['suffix']}' is in the file path. "
                         f"Please modify if incorrect."
+                    )
 
         if json_path.endswith("blood.json"):
             # Set datatype and suffix values for pet/blood if we know it exists
             unique_dic["datatype"] = "pet"
             unique_dic["suffix"] = "blood"
             unique_dic["type"] = "pet/blood"
-            unique_dic["message"] = "Acquisition is believed to be pet/blood " \
-                "because the file path ends with '_blood.json. " \
+            unique_dic["message"] = (
+                "Acquisition is believed to be pet/blood "
+                "because the file path ends with '_blood.json. "
                 "Please modify if incorrect."
+            )
 
         """
         If no luck with the json paths, and assuming an ezBIDS configuration file wasn't provided, try discerning
         datatype and suffix with dcm2niix's BidsGuess. And if that doesn't produce anything, try with search terms
         in SeriesDescription (or ProtocolName) and rules.
         """
-        if (unique_dic["finalized_match"] is False
-                and (unique_dic["datatype"] == "" or unique_dic["suffix"] == "") and unique_dic["type"] == ""):
-
+        if (
+            unique_dic["finalized_match"] is False
+            and (unique_dic["datatype"] == "" or unique_dic["suffix"] == "")
+            and unique_dic["type"] == ""
+        ):
             json_data = unique_dic["sidecar"]
 
             # Try discerning datatype and suffix with dcm2niix's BidsGuess
             if "BidsGuess" in json_data:
                 bids_guess = json_data["BidsGuess"]
-                if len(bids_guess) == 2:  # should always be length of 2, but just to be safe
-                    datatype = str(bids_guess[0]).lower()  # in case BidsGuess doesn't make datatype lowercase
+                if (
+                    len(bids_guess) == 2
+                ):  # should always be length of 2, but just to be safe
+                    datatype = str(
+                        bids_guess[0]
+                    ).lower()  # in case BidsGuess doesn't make datatype lowercase
                     suffix = bids_guess[1].split("_")[-1]
-                    for bids_ref_suffix in suffixes_yaml:  # in case BidsGuess not use proper suffix case format (e.g PET)
-                        if bids_ref_suffix != suffix and bids_ref_suffix.lower() == suffix.lower():
+                    for bids_ref_suffix in (
+                        suffixes_yaml
+                    ):  # in case BidsGuess not use proper suffix case format (e.g PET)
+                        if (
+                            bids_ref_suffix != suffix
+                            and bids_ref_suffix.lower() == suffix.lower()
+                        ):
                             suffix = bids_ref_suffix
                     # Issue with BidsGuess and func/sbref identification
                     if suffix == "bold":
@@ -2478,19 +2700,31 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                         if "sbref" in sd and unique_dic["NumVolumes"] == 1:
                             suffix = "sbref"
 
-                    if datatype.lower() not in [x for x in datatypes_yaml.keys()]:  # assumed to be non-BIDS data
-                        if suffix in ["localizer", "scout"] or "_i0000" in unique_dic["paths"][0]:
+                    if datatype.lower() not in [
+                        x for x in datatypes_yaml.keys()
+                    ]:  # assumed to be non-BIDS data
+                        if (
+                            suffix in ["localizer", "scout"]
+                            or "_i0000" in unique_dic["paths"][0]
+                        ):
                             # localizer
-                            unique_dic["message"] = "Acquisition was determined to be a localizer sequence, " \
-                                "according to dcm2niix's BidsGuess heuristic, and will not be converted to BIDS. " \
+                            unique_dic["message"] = (
+                                "Acquisition was determined to be a localizer sequence, "
+                                "according to dcm2niix's BidsGuess heuristic, and will not be converted to BIDS. "
                                 "Please modify if incorrect."
+                            )
                         else:
                             # other non-BIDS data
-                            unique_dic["message"] = "Acquisition was determined to be a non-BIDS sequence, " \
-                                "according to dcm2niix's BidsGuess heuristic, and will not be converted. " \
+                            unique_dic["message"] = (
+                                "Acquisition was determined to be a non-BIDS sequence, "
+                                "according to dcm2niix's BidsGuess heuristic, and will not be converted. "
                                 "Please modify if incorrect."
+                            )
                         unique_dic["type"] = "exclude"
-                    elif suffix not in lookup_dic.get(datatype, {}) and "DERIVED" not in unique_dic["ImageType"]:
+                    elif (
+                        suffix not in lookup_dic.get(datatype, {})
+                        and "DERIVED" not in unique_dic["ImageType"]
+                    ):
                         # dcm2niix guesses dwi/_FA whenever "_fa" is in the description, even for an
                         # original (scanner, non-derived) image such as the BOLD run "func-bold_task-fa_run-1";
                         # ignore the guess and let the SeriesDescription search terms and rules below decide
@@ -2498,16 +2732,20 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                     elif suffix not in lookup_dic.get(datatype, {}):
                         # e.g. a scanner-derived FA map guessed as dwi/_FA (a derivative BIDS does not define);
                         # later lookups would raise KeyError
-                        unique_dic["message"] = f"dcm2niix's BidsGuess ({datatype}/{suffix}) is not a valid " \
-                            "BIDS datatype/suffix pair, so the acquisition will not be converted. " \
+                        unique_dic["message"] = (
+                            f"dcm2niix's BidsGuess ({datatype}/{suffix}) is not a valid "
+                            "BIDS datatype/suffix pair, so the acquisition will not be converted. "
                             "Please modify if incorrect."
+                        )
                         unique_dic["type"] = "exclude"
                     else:
                         unique_dic["datatype"] = datatype
                         unique_dic["suffix"] = suffix
-                        unique_dic["message"] = f"Acquisition is believed to be " \
-                            f"{unique_dic['datatype']}/{unique_dic['suffix']} based on " \
+                        unique_dic["message"] = (
+                            f"Acquisition is believed to be "
+                            f"{unique_dic['datatype']}/{unique_dic['suffix']} based on "
                             "the dcm2niix BidsGuess heuristic. Please modify if incorrect."
+                        )
                 else:
                     pass
 
@@ -2515,8 +2753,9 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
             If dcm2niix's BidsGuess can't give us datatype and suffix information, move on to next heuristic (search
             terms in SeriesDescription [or ProtocolName] and rules).
             """
-            if (unique_dic["datatype"] == "" or unique_dic["suffix"] == "") and unique_dic["type"] != "exclude":
-
+            if (
+                unique_dic["datatype"] == "" or unique_dic["suffix"] == ""
+            ) and unique_dic["type"] != "exclude":
                 descriptor = unique_dic["descriptor"]
                 sd = unique_dic[descriptor]
 
@@ -2531,48 +2770,82 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                         for suffix in suffixes:
                             search_terms = lookup_dic[datatype][suffix]["search_terms"]
                             conditions = lookup_dic[datatype][suffix]["conditions"]
-                            eval_checks = [eval(t, {"sd": sd,
-                                                    "unique_dic": unique_dic,
-                                                    "dataset_list_unique_series": dataset_list_unique_series,
-                                                    "index": index
-                                                    }) for t in conditions]
+                            eval_checks = [
+                                eval(
+                                    t,
+                                    {
+                                        "sd": sd,
+                                        "unique_dic": unique_dic,
+                                        "dataset_list_unique_series": dataset_list_unique_series,
+                                        "index": index,
+                                    },
+                                )
+                                for t in conditions
+                            ]
                             if any(x in sd for x in search_terms):
                                 # Search term match
                                 conditions = [
-                                    (x.replace("unique_dic", "").replace('["', "").replace('"]', "").
-                                        replace("dataset_list_unique_series[index - 2]", "")) for x in conditions
+                                    (
+                                        x.replace("unique_dic", "")
+                                        .replace('["', "")
+                                        .replace('"]', "")
+                                        .replace(
+                                            "dataset_list_unique_series[index - 2]", ""
+                                        )
+                                    )
+                                    for x in conditions
                                 ]
-                                search_hit = [x for x in search_terms if re.findall(x, sd)][0]
+                                search_hit = [
+                                    x for x in search_terms if re.findall(x, sd)
+                                ][0]
 
-                                if len([t for t in eval_checks if t is True]) == len(conditions):
+                                if len([t for t in eval_checks if t is True]) == len(
+                                    conditions
+                                ):
                                     # Search term match, as well as all necessary conditions for datatype/suffix pair
                                     unique_dic["datatype"] = datatype
                                     unique_dic["suffix"] = suffix
                                     unique_dic["type"] = ""
                                     if len(conditions):
                                         condition_passes = [
-                                            f"({index+1}): {value}" for index, value in enumerate(conditions)
+                                            f"({index + 1}): {value}"
+                                            for index, value in enumerate(conditions)
                                         ]
-                                        unique_dic["message"] = f"Acquisition is believed to be {datatype}/{suffix} " \
-                                            f"because '{search_hit}' is in the {unique_dic['descriptor']} and the " \
-                                            f"following conditions are met: {condition_passes}. " \
+                                        unique_dic["message"] = (
+                                            f"Acquisition is believed to be {datatype}/{suffix} "
+                                            f"because '{search_hit}' is in the {unique_dic['descriptor']} and the "
+                                            f"following conditions are met: {condition_passes}. "
                                             "Please modify if incorrect."
+                                        )
                                     else:
-                                        unique_dic["message"] = f"Acquisition is believed to be {datatype}/{suffix} " \
-                                            f"because '{search_hit}' is in the {unique_dic['descriptor']}. " \
+                                        unique_dic["message"] = (
+                                            f"Acquisition is believed to be {datatype}/{suffix} "
+                                            f"because '{search_hit}' is in the {unique_dic['descriptor']}. "
                                             "Please modify if incorrect."
+                                        )
                                     cont = False
                                     break
                                 else:
                                     unique_dic["type"] = "exclude"
-                                    condition_fails_ind = [i for (i, v) in enumerate(eval_checks) if v is False]
-                                    condition_fails = [v for (i, v) in enumerate(conditions) if i in condition_fails_ind]
+                                    condition_fails_ind = [
+                                        i
+                                        for (i, v) in enumerate(eval_checks)
+                                        if v is False
+                                    ]
                                     condition_fails = [
-                                        f"({index+1}): {value}" for index, value in enumerate(condition_fails)
+                                        v
+                                        for (i, v) in enumerate(conditions)
+                                        if i in condition_fails_ind
+                                    ]
+                                    condition_fails = [
+                                        f"({index + 1}): {value}"
+                                        for index, value in enumerate(condition_fails)
                                     ]
 
-                                    if (datatype in ["func", "dwi"]
-                                            and (unique_dic["ndim"] == 3 and unique_dic["NumVolumes"] > 1)):
+                                    if datatype in ["func", "dwi"] and (
+                                        unique_dic["ndim"] == 3
+                                        and unique_dic["NumVolumes"] > 1
+                                    ):
                                         """
                                         func and dwi can also have sbref suffix pairings, so 3D dimension data with
                                         only a single volume likely indicates that the sequence was closer to being
@@ -2580,64 +2853,106 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                                         """
                                         suffix = "sbref"
 
-                                    unique_dic["message"] = f"Acquisition was thought to be {datatype}/{suffix} " \
-                                        f"because '{search_hit}' is in the {unique_dic['descriptor']}, but the " \
-                                        f"following conditions were not met: {condition_fails}. Please modify " \
+                                    unique_dic["message"] = (
+                                        f"Acquisition was thought to be {datatype}/{suffix} "
+                                        f"because '{search_hit}' is in the {unique_dic['descriptor']}, but the "
+                                        f"following conditions were not met: {condition_fails}. Please modify "
                                         "if incorrect."
+                                    )
 
-                            elif datatype == "dwi" and suffix == "dwi" and any(".bvec" in x for x in unique_dic["paths"]):
+                            elif (
+                                datatype == "dwi"
+                                and suffix == "dwi"
+                                and any(".bvec" in x for x in unique_dic["paths"])
+                            ):
                                 unique_dic["datatype"] = datatype
                                 unique_dic["suffix"] = suffix
-                                unique_dic["message"] = f"Acquisition is believed to be {datatype}/{suffix} " \
-                                    "because associated bval/bvec files were found for this sequence. " \
+                                unique_dic["message"] = (
+                                    f"Acquisition is believed to be {datatype}/{suffix} "
+                                    "because associated bval/bvec files were found for this sequence. "
                                     "Please modify if incorrect."
+                                )
                         if cont is False:
                             break
                     else:
                         # Localizers
                         if datatype == "localizer":
-                            search_terms = lookup_dic[datatype]["exclude"]["search_terms"]
-                            conditions = lookup_dic["localizer"]["exclude"]["conditions"]
-                            eval_checks = [eval(t, {"sd": sd, "unique_dic": unique_dic}) for t in conditions]
-                            if (any(x in sd for x in search_terms)
-                                    or len([t for t in eval_checks if t]) == len(conditions)):
+                            search_terms = lookup_dic[datatype]["exclude"][
+                                "search_terms"
+                            ]
+                            conditions = lookup_dic["localizer"]["exclude"][
+                                "conditions"
+                            ]
+                            eval_checks = [
+                                eval(t, {"sd": sd, "unique_dic": unique_dic})
+                                for t in conditions
+                            ]
+                            if any(x in sd for x in search_terms) or len(
+                                [t for t in eval_checks if t]
+                            ) == len(conditions):
                                 unique_dic["type"] = "exclude"
-                                unique_dic["error"] = "Acquisition appears to be a localizer"
-                                unique_dic["message"] = "Acquisition is believed to be a " \
-                                    "localizer and will therefore not be converted to BIDS. Please " \
+                                unique_dic["error"] = (
+                                    "Acquisition appears to be a localizer"
+                                )
+                                unique_dic["message"] = (
+                                    "Acquisition is believed to be a "
+                                    "localizer and will therefore not be converted to BIDS. Please "
                                     "modify if incorrect."
+                                )
                         # DWI derivatives (TRACEW, FA, ADC)
                         elif datatype == "dwi_derivatives":
-                            search_terms = lookup_dic[datatype]["exclude"]["search_terms"]
-                            conditions = lookup_dic["dwi_derivatives"]["exclude"]["conditions"]
-                            eval_checks = [eval(t, {"sd": sd, "unique_dic": unique_dic}) for t in conditions]
-                            if (any(x in sd for x in search_terms)
-                                    and len([t for t in eval_checks if t]) == len(conditions)):
+                            search_terms = lookup_dic[datatype]["exclude"][
+                                "search_terms"
+                            ]
+                            conditions = lookup_dic["dwi_derivatives"]["exclude"][
+                                "conditions"
+                            ]
+                            eval_checks = [
+                                eval(t, {"sd": sd, "unique_dic": unique_dic})
+                                for t in conditions
+                            ]
+                            if any(x in sd for x in search_terms) and len(
+                                [t for t in eval_checks if t]
+                            ) == len(conditions):
                                 unique_dic["type"] = "exclude"
-                                unique_dic["error"] = "Acquisition appears to be a TRACEW, FA, or " \
-                                    "ADC, which are unsupported by ezBIDS and will therefore not " \
+                                unique_dic["error"] = (
+                                    "Acquisition appears to be a TRACEW, FA, or "
+                                    "ADC, which are unsupported by ezBIDS and will therefore not "
                                     "be converted."
-                                unique_dic["message"] = "Acquisition is believed to be a dwi derivative " \
-                                    "(TRACEW, FA, ADC), which are not supported by BIDS and will not " \
+                                )
+                                unique_dic["message"] = (
+                                    "Acquisition is believed to be a dwi derivative "
+                                    "(TRACEW, FA, ADC), which are not supported by BIDS and will not "
                                     "be converted. Please modify if incorrect."
+                                )
 
             """
             Can't determine datatype and suffix pairing, assume not BIDS-compliant acquisition,
             unless user specifies otherwise.
             """
-            if ((unique_dic["datatype"] == "" or unique_dic["suffix"] == "")
-                    and unique_dic["type"] == "" and unique_dic["message"] is None):
-                unique_dic["error"] = "Acquisition cannot be resolved. Please " \
-                    "determine whether or not this acquisition should be " \
+            if (
+                (unique_dic["datatype"] == "" or unique_dic["suffix"] == "")
+                and unique_dic["type"] == ""
+                and unique_dic["message"] is None
+            ):
+                unique_dic["error"] = (
+                    "Acquisition cannot be resolved. Please "
+                    "determine whether or not this acquisition should be "
                     "converted to BIDS."
-                unique_dic["message"] = "Acquisition is unknown because there " \
-                    "is not enough adequate information. Please modify if " \
-                    "acquisition is desired for BIDS conversion, otherwise " \
+                )
+                unique_dic["message"] = (
+                    "Acquisition is unknown because there "
+                    "is not enough adequate information. Please modify if "
+                    "acquisition is desired for BIDS conversion, otherwise "
                     "the acquisition will not be converted."
+                )
                 unique_dic["type"] = "exclude"
 
         # Combine datatype and suffix to create type variable, which is needed for internal brainlife.io storage
-        if unique_dic["finalized_match"] is False and "exclude" not in unique_dic["type"]:
+        if (
+            unique_dic["finalized_match"] is False
+            and "exclude" not in unique_dic["type"]
+        ):
             unique_dic["type"] = unique_dic["datatype"] + "/" + unique_dic["suffix"]
 
         """
@@ -2645,8 +2960,11 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
         they may have poor CNR and should consider excluding them from BIDS
         conversion if a corresponding normalized acquisition is present.
         """
-        if (unique_dic["finalized_match"] is False
-                and unique_dic["datatype"] == "anat" and "NORM" not in unique_dic["ImageType"]):
+        if (
+            unique_dic["finalized_match"] is False
+            and unique_dic["datatype"] == "anat"
+            and "NORM" not in unique_dic["ImageType"]
+        ):
             unique_dic["message"] = unique_dic["message"] + (
                 " Additionally, this acquisition appears to be "
                 "non-normalized, potentially having poor CNR. "
@@ -2656,15 +2974,22 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
             )
 
         # Warn user about non-RMS multi-echo anatomical acquisitions
-        if (unique_dic["finalized_match"] is False
-                and unique_dic["datatype"] == "anat"
-                and "EchoNumber" in unique_dic["sidecar"]
-                and "MEAN" not in unique_dic["ImageType"]):
+        if (
+            unique_dic["finalized_match"] is False
+            and unique_dic["datatype"] == "anat"
+            and "EchoNumber" in unique_dic["sidecar"]
+            and "MEAN" not in unique_dic["ImageType"]
+        ):
             # unique_dic["type"] = "exclude"
-            unique_dic["message"] = unique_dic["message"] + " " + (
-                "Acquisition also appears to be an anatomical multi-echo, but not the "
-                "combined RMS file. If the RMS file exists it is ideal to exclude this "
-                "acquisition and only save the RMS file, not the individual echoes.")
+            unique_dic["message"] = (
+                unique_dic["message"]
+                + " "
+                + (
+                    "Acquisition also appears to be an anatomical multi-echo, but not the "
+                    "combined RMS file. If the RMS file exists it is ideal to exclude this "
+                    "acquisition and only save the RMS file, not the individual echoes."
+                )
+            )
 
     """
     If there's multi-echo anatomical data and we have the mean (RMS) file, exclude the
@@ -2672,17 +2997,19 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
     """
     if config is False:
         anat_ME_RMS = [
-            ind for (ind, v) in enumerate(dataset_list_unique_series)
-            if v["datatype"] == "anat"
-            and "MEAN" in v["ImageType"]
+            ind
+            for (ind, v) in enumerate(dataset_list_unique_series)
+            if v["datatype"] == "anat" and "MEAN" in v["ImageType"]
         ]
 
         if len(anat_ME_RMS):
             for anat_ME_RMS_index in anat_ME_RMS:
                 sd = dataset_list_unique_series[anat_ME_RMS_index][descriptor]
                 anat_ind_ME_indices = [
-                    x for (x, v) in enumerate(dataset_list_unique_series)
-                    if re.sub("[^A-Za-z0-9]+", "", v[descriptor]) == re.sub("[^A-Za-z0-9]+", "", sd).replace("RMS", "")
+                    x
+                    for (x, v) in enumerate(dataset_list_unique_series)
+                    if re.sub("[^A-Za-z0-9]+", "", v[descriptor])
+                    == re.sub("[^A-Za-z0-9]+", "", sd).replace("RMS", "")
                 ]
 
                 for anat_ind_ME_index in anat_ind_ME_indices:
@@ -2722,29 +3049,38 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
     print("")
     print("Entity label identification")
     print("----------------------------")
-    entity_ordering = yaml.load(open(os.path.join(analyzer_dir, entity_ordering_file)), Loader=yaml.FullLoader)
+    entity_ordering = yaml.load(
+        open(os.path.join(analyzer_dir, entity_ordering_file)), Loader=yaml.FullLoader
+    )
 
     tb1afi_tr = 1
     tb1srge_td = 1
     for unique_dic in dataset_list_unique_series:
         if unique_dic["finalized_match"] is False:
-
             series_entities = {}
             descriptor = unique_dic["descriptor"]
-            regex = r'[^\w.]'  # "[^A-Za-z0-9]+"
+            regex = r"[^\w.]"  # "[^A-Za-z0-9]+"
             sd = re.sub(regex, "_", unique_dic[descriptor]).lower() + "_"
             json_path = unique_dic["json_path"]
 
             # Check to see if entity labels can be determined from BIDS naming convention
             for key in entities_yaml:
-                if key not in ["subject", "session", "direction"]:  # ezBIDS already knows PED for dir entity label
-                    entity = entities_yaml[key]['entity']
+                if key not in [
+                    "subject",
+                    "session",
+                    "direction",
+                ]:  # ezBIDS already knows PED for dir entity label
+                    entity = entities_yaml[key]["entity"]
                     if f"_{entity}_" in sd:
                         # series_entities[key] = re.split(regex, sd.split(f"{entity}_")[-1])[0].replace("_", "")
                         # series_entities[key] = re.split('_', sd.split(f"{entity}_")[-1])[0] Used as of 12/13/23
-                        series_entities[key] = re.split('[^a-zA-Z0-9]', re.split('_', sd.split(f"{entity}_")[-1])[0])[0]
+                        series_entities[key] = re.split(
+                            "[^a-zA-Z0-9]", re.split("_", sd.split(f"{entity}_")[-1])[0]
+                        )[0]
                     elif f"_{entity}-" in json_path:
-                        series_entities[key] = re.split('[^a-zA-Z0-9]', json_path.split(f"{entity}-")[-1])[0]
+                        series_entities[key] = re.split(
+                            "[^a-zA-Z0-9]", json_path.split(f"{entity}-")[-1]
+                        )[0]
                     else:
                         series_entities[key] = ""
                 else:
@@ -2758,22 +3094,42 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
             # task
             func_rest_keys = ["rest", "rsfmri", "fcmri", "resting"]
             # if any(x in re.sub("[^A-Za-z0-9]+", "", sd).lower() for x in func_rest_keys) and not series_entities["task"]:
-            if any(x in func_rest_keys for x in sd.split('_')) and not series_entities["task"]:
+            if (
+                any(x in func_rest_keys for x in sd.split("_"))
+                and not series_entities["task"]
+            ):
                 series_entities["task"] = "rest"
             else:
                 match_index = [
-                    x for x, y in enumerate(re.search(x, sd, re.IGNORECASE) for x in cog_atlas_tasks) if y is not None
+                    x
+                    for x, y in enumerate(
+                        re.search(x, sd, re.IGNORECASE) for x in cog_atlas_tasks
+                    )
+                    if y is not None
                 ]
                 if len(match_index):
                     task_name = cog_atlas_tasks[match_index[0]]
-                    if len(task_name) < 4:  # Too many possible false positives with short task names
-                        if any(f"task-{task_name}" in x for x in [unique_dic["json_path"], unique_dic["SeriesDescription"]]):
+                    if (
+                        len(task_name) < 4
+                    ):  # Too many possible false positives with short task names
+                        if any(
+                            f"task-{task_name}" in x
+                            for x in [
+                                unique_dic["json_path"],
+                                unique_dic["SeriesDescription"],
+                            ]
+                        ):
                             series_entities["task"] = cog_atlas_tasks[match_index[0]]
                     else:
                         series_entities["task"] = cog_atlas_tasks[match_index[0]]
 
-            if (any(x in re.sub("[^A-Za-z0-9]+", "", sd).lower() for x in ["noise", "emptyroom"])
-                    or series_entities["subject"] == "emptyroom"):  # for MEG data
+            if (
+                any(
+                    x in re.sub("[^A-Za-z0-9]+", "", sd).lower()
+                    for x in ["noise", "emptyroom"]
+                )
+                or series_entities["subject"] == "emptyroom"
+            ):  # for MEG data
                 series_entities["task"] = "noise"
 
             # dir (short for direction; required for fmap/epi and highly recommended for dwi/dwi)
@@ -2781,24 +3137,39 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
                 series_entities["direction"] = unique_dic["direction"]
 
             # echo
-            if (unique_dic["EchoNumber"]
-                and not any(x in unique_dic["type"]for x in
-                            [
-                                "fmap/epi",
-                                "fmap/magnitude1",
-                                "fmap/magnitude2",
-                                "fmap/phasediff",
-                                "fmap/phase1",
-                                "fmap/phase2",
-                                "fmap/fieldmap"])):
+            if unique_dic["EchoNumber"] and not any(
+                x in unique_dic["type"]
+                for x in [
+                    "fmap/epi",
+                    "fmap/magnitude1",
+                    "fmap/magnitude2",
+                    "fmap/phasediff",
+                    "fmap/phase1",
+                    "fmap/phase2",
+                    "fmap/fieldmap",
+                ]
+            ):
                 series_entities["echo"] = str(unique_dic["EchoNumber"])
 
             # flip
-            if (any(x in unique_dic["type"] for x in ["anat/VFA", "anat/MPM", "anat/MTS", "fmap/TB1EPI", "fmap/TB1DAM"])
-                    and "FlipAngle" in unique_dic["sidecar"]):
-                regex = re.compile('flip([1-9]*)')
+            if (
+                any(
+                    x in unique_dic["type"]
+                    for x in [
+                        "anat/VFA",
+                        "anat/MPM",
+                        "anat/MTS",
+                        "fmap/TB1EPI",
+                        "fmap/TB1DAM",
+                    ]
+                )
+                and "FlipAngle" in unique_dic["sidecar"]
+            ):
+                regex = re.compile("flip([1-9]*)")
                 try:
-                    series_entities["flip"] = regex.findall(re.sub("[^A-Za-z0-9]+", "", sd))[0]
+                    series_entities["flip"] = regex.findall(
+                        re.sub("[^A-Za-z0-9]+", "", sd)
+                    )[0]
                 except:
                     series_entities["flip"] = ""
 
@@ -2813,32 +3184,50 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
                 series_entities["acquisition"] = "tr" + str(tb1afi_tr)
                 tb1afi_tr += 1
 
-            if any(x in unique_dic["type"] for x in ["fmap/TB1SRGE"]) and "DelayTime" in unique_dic["sidecar"]:
+            if (
+                any(x in unique_dic["type"] for x in ["fmap/TB1SRGE"])
+                and "DelayTime" in unique_dic["sidecar"]
+            ):
                 series_entities["acquisition"] = "td" + str(tb1srge_td)
                 tb1srge_td += 1
 
-            if any(x in unique_dic["type"] for x in ["fmap/RB1COR"]) and "ReceiveCoilName" in unique_dic["sidecar"]:
+            if (
+                any(x in unique_dic["type"] for x in ["fmap/RB1COR"])
+                and "ReceiveCoilName" in unique_dic["sidecar"]
+            ):
                 if "Head" in unique_dic["sidecar"]["ReceiveCoilName"]:
                     series_entities["acquisition"] = "head"
                 elif "Body" in unique_dic["sidecar"]["ReceiveCoilName"]:
                     series_entities["acquisition"] = "body"
 
-            if unique_dic["sidecar"]["Manufacturer"] in ["Elekta", "Neuromag", "MEGIN"]:  # For specific MEG instances
+            if unique_dic["sidecar"]["Manufacturer"] in [
+                "Elekta",
+                "Neuromag",
+                "MEGIN",
+            ]:  # For specific MEG instances
                 sds = [x["SeriesDescription"] for x in dataset_list_unique_series]
                 # For MEG data, certain systems contain crosstalk and calibration file pairs
                 if any(".fif" in x for x in sds) and any(".dat" in x for x in sds):
-                    if unique_dic["SeriesDescription"].endswith(".dat"):  # calibration file
+                    if unique_dic["SeriesDescription"].endswith(
+                        ".dat"
+                    ):  # calibration file
                         series_entities["acquisition"] = "calibration"
-                    elif unique_dic["SeriesDescription"].endswith(".fif"):  # crosstalk file
+                    elif unique_dic["SeriesDescription"].endswith(
+                        ".fif"
+                    ):  # crosstalk file
                         series_entities["acquisition"] = "crosstalk"
 
             # inversion
-            if (any(x in unique_dic["type"] for x in ["anat/MP2RAGE", "anat/IRT1"])
-                    and "InversionTime" in unique_dic["sidecar"]):
+            if (
+                any(x in unique_dic["type"] for x in ["anat/MP2RAGE", "anat/IRT1"])
+                and "InversionTime" in unique_dic["sidecar"]
+            ):
                 # inversion_time = unique_dic["sidecar"]["InversionTime"]
-                regex = re.compile('inv([1-9]*)')
+                regex = re.compile("inv([1-9]*)")
                 try:
-                    series_entities["inversion"] = regex.findall(re.sub("[^A-Za-z0-9]+", "", sd))[0]
+                    series_entities["inversion"] = regex.findall(
+                        re.sub("[^A-Za-z0-9]+", "", sd)
+                    )[0]
                 except:
                     series_entities["inversion"] = ""
 
@@ -2847,14 +3236,19 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
                 series_entities["part"] = "real"
             elif "IMAGINARY" in unique_dic["ImageType"]:
                 series_entities["part"] = "imag"
-            elif "fmap" not in unique_dic["type"] and "PHASE" in unique_dic['ImageType']:
+            elif (
+                "fmap" not in unique_dic["type"] and "PHASE" in unique_dic["ImageType"]
+            ):
                 series_entities["part"] = "phase"
             else:
                 pass
 
             # rec (reconstruction)
-            if series_entities['reconstruction'] == 'pointspreadfunctionmodellingtimeofflight':
-                series_entities['reconstruction'] = 'PSTOF'
+            if (
+                series_entities["reconstruction"]
+                == "pointspreadfunctionmodellingtimeofflight"
+            ):
+                series_entities["reconstruction"] = "PSTOF"
 
             # Make sure any found entities are allowed for specific datatype/suffix pair
             if unique_dic["type"] != "exclude":
@@ -2863,7 +3257,9 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
                 exposed_entities = [x[0] for x in series_entities.items() if x[1] != ""]
 
                 for exposed_entity in exposed_entities:
-                    accepted_entities = lookup_dic[datatype][suffix]["accepted_entities"]
+                    accepted_entities = lookup_dic[datatype][suffix][
+                        "accepted_entities"
+                    ]
                     if exposed_entity not in accepted_entities:
                         if datatype == "anat" and exposed_entity == "echo":
                             """
@@ -2888,7 +3284,12 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
                     pass
 
             # Order the entities labels according to the BIDS specification
-            series_entities = dict(sorted(series_entities.items(), key=lambda pair: entity_ordering.index(pair[0])))
+            series_entities = dict(
+                sorted(
+                    series_entities.items(),
+                    key=lambda pair: entity_ordering.index(pair[0]),
+                )
+            )
 
             unique_dic["entities"] = series_entities
 
@@ -2916,15 +3317,25 @@ def check_part_entity(dataset_list_unique_series, config):
         dictionaries of acquisitions with a unique series group ID.
     """
     if config is False:
-        part_phase_data = [x for x in dataset_list_unique_series if x["entities"]["part"] == "phase"]
+        part_phase_data = [
+            x for x in dataset_list_unique_series if x["entities"]["part"] == "phase"
+        ]
 
         for part in part_phase_data:
             mag_data = [
-                x for x in dataset_list_unique_series if x != part
+                x
+                for x in dataset_list_unique_series
+                if x != part
                 and x["SeriesDescription"] == part["SeriesDescription"]
                 and x["type"] == part["type"]
-                and ({key: val for key, val in x["entities"].items() if key != "part"}
-                     == {key: val for key, val in part["entities"].items() if key != "part"})
+                and (
+                    {key: val for key, val in x["entities"].items() if key != "part"}
+                    == {
+                        key: val
+                        for key, val in part["entities"].items()
+                        if key != "part"
+                    }
+                )
             ]
 
             if len(mag_data) and len(mag_data) == 1:
@@ -2985,15 +3396,20 @@ def modify_objects_info(dataset_list):
     """
     objects_list = []
 
-    entity_ordering = yaml.load(open(os.path.join(analyzer_dir, entity_ordering_file)), Loader=yaml.FullLoader)
+    entity_ordering = yaml.load(
+        open(os.path.join(analyzer_dir, entity_ordering_file)), Loader=yaml.FullLoader
+    )
 
     # Find unique subject/session idx pairs in dataset and sort them
     subj_ses_pairs = [[x["subject_idx"], x["session_idx"]] for x in dataset_list]
-    unique_subj_ses_pairs = sorted([list(i) for i in set(tuple(i) for i in subj_ses_pairs)])
+    unique_subj_ses_pairs = sorted(
+        [list(i) for i in set(tuple(i) for i in subj_ses_pairs)]
+    )
 
     for unique_subj_ses in unique_subj_ses_pairs:
         scan_protocol = [
-            x for x in dataset_list
+            x
+            for x in dataset_list
             if x["subject_idx"] == unique_subj_ses[0]
             and x["session_idx"] == unique_subj_ses[1]
         ]
@@ -3012,14 +3428,22 @@ def modify_objects_info(dataset_list):
                 protocol["headers"] = str(image.header).splitlines()[1:]
 
                 object_img_array = image.dataobj
-                if object_img_array.dtype not in ["<i2", "<u2", "<f4", "int16", "uint16"]:
+                if object_img_array.dtype not in [
+                    "<i2",
+                    "<u2",
+                    "<f4",
+                    "int16",
+                    "uint16",
+                ]:
                     # Weird edge case where data array is RGB instead of integer
                     protocol["exclude"] = True
-                    protocol["error"] = "The data array for this " \
-                        "acquisition is improper, suggesting that " \
-                        "this isn't an imaging file or is a non-BIDS " \
-                        "specified acquisition and will not be converted. " \
+                    protocol["error"] = (
+                        "The data array for this "
+                        "acquisition is improper, suggesting that "
+                        "this isn't an imaging file or is a non-BIDS "
+                        "specified acquisition and will not be converted. "
                         "Please modify if incorrect."
+                    )
                     protocol["message"] = protocol["error"]
                     protocol["type"] = "exclude"
 
@@ -3027,52 +3451,67 @@ def modify_objects_info(dataset_list):
                 if len([x for x in image.shape if x < 0]):
                     protocol["exclude"] = True
                     protocol["type"] = "exclude"
-                    protocol["error"] = "Image contains negative dimension(s) and cannot be converted to BIDS format"
-                    protocol["message"] = "Image contains negative dimension(s) and cannot be converted to BIDS format"
+                    protocol["error"] = (
+                        "Image contains negative dimension(s) and cannot be converted to BIDS format"
+                    )
+                    protocol["message"] = (
+                        "Image contains negative dimension(s) and cannot be converted to BIDS format"
+                    )
 
             if protocol["error"]:
                 protocol["error"] = [protocol["error"]]
             else:
                 protocol["error"] = []
 
-            objects_entities = dict(zip([x for x in entities_yaml], [""] * len([x for x in entities_yaml])))
+            objects_entities = dict(
+                zip([x for x in entities_yaml], [""] * len([x for x in entities_yaml]))
+            )
 
             # Re-order entities to what BIDS expects
-            objects_entities = dict(sorted(objects_entities.items(), key=lambda pair: entity_ordering.index(pair[0])))
+            objects_entities = dict(
+                sorted(
+                    objects_entities.items(),
+                    key=lambda pair: entity_ordering.index(pair[0]),
+                )
+            )
 
             # Make items list (part of objects list)
             items = []
             for item in protocol["paths"]:
                 if item.endswith(".bval"):
-                    items.append({"path": item,
-                                  "name": "bval"})
+                    items.append({"path": item, "name": "bval"})
                 elif item.endswith(".bvec"):
-                    items.append({"path": item,
-                                  "name": "bvec"})
+                    items.append({"path": item, "name": "bvec"})
                 elif item.endswith(".json"):
-                    items.append({"path": item,
-                                  "name": "json",
-                                  "sidecar": protocol["sidecar"]})
+                    items.append(
+                        {"path": item, "name": "json", "sidecar": protocol["sidecar"]}
+                    )
                     if item.endswith("blood.json"):
                         path = item.split(".json")[0] + ".tsv"
                         headers = [x for x in pd.read_csv(path, sep="\t").columns]
-                        items.append({"path": path,
-                                      "name": "tsv",
-                                      "headers": headers})
+                        items.append({"path": path, "name": "tsv", "headers": headers})
                 elif item.endswith(".nii.gz"):
-                    items.append({"path": item,
-                                  "name": "nii.gz",
-                                  "pngPaths": [],
-                                  "headers": protocol["headers"]})
+                    items.append(
+                        {
+                            "path": item,
+                            "name": "nii.gz",
+                            "pngPaths": [],
+                            "headers": protocol["headers"],
+                        }
+                    )
                 elif item.endswith(tuple(MEG_extensions)):
-                    if item.endswith('.ds'):
-                        name = '.ds'
+                    if item.endswith(".ds"):
+                        name = ".ds"
                     else:
                         name = Path(item).suffix
-                    items.append({"path": item,
-                                  "name": name,
-                                  "pngPaths": [],
-                                  "headers": protocol["headers"]})
+                    items.append(
+                        {
+                            "path": item,
+                            "name": name,
+                            "pngPaths": [],
+                            "headers": protocol["headers"],
+                        }
+                    )
 
             # Objects-level info for ezBIDS_core.json
             objects_info = {
@@ -3096,8 +3535,8 @@ def modify_objects_info(dataset_list):
                     "warnings": [],
                     "filesize": protocol["filesize"],
                     "orientation": protocol["orientation"],
-                    "section_id": 1
-                }
+                    "section_id": 1,
+                },
             }
             objects_data.append(objects_info)
 
@@ -3145,7 +3584,7 @@ def extract_series_info(dataset_list_unique_series):
             "type": unique_dic["type"],
             "error": unique_dic["error"],
             "message": unique_dic["message"],
-            "object_indices": []
+            "object_indices": [],
         }
 
         ui_series_info_list.append(ui_series_info)
@@ -3155,24 +3594,36 @@ def extract_series_info(dataset_list_unique_series):
 
 def check_dwi_b0maps(dataset_list_unique_series):
     for unique_dic in dataset_list_unique_series:
-        if (unique_dic['type'] == 'dwi/dwi'
-            and unique_dic['NumVolumes'] < 10
-                and (not any(x.endswith('.bval') for x in unique_dic['paths']) and not unique_dic['exclude'])
-                or any(x in unique_dic['SeriesDescription'] for x in ('b0map', '_b0_', 'b0_'))):
-
+        if (
+            unique_dic["type"] == "dwi/dwi"
+            and unique_dic["NumVolumes"] < 10
+            and (
+                not any(x.endswith(".bval") for x in unique_dic["paths"])
+                and not unique_dic["exclude"]
+            )
+            or any(
+                x in unique_dic["SeriesDescription"] for x in ("b0map", "_b0_", "b0_")
+            )
+        ):
             # What we (likely have are DWI b0map sequences, which should be mapped as fmap/epi according to BIDS)
-            unique_dic['datatype'] = 'fmap'
-            unique_dic['suffix'] = 'epi'
-            unique_dic['type'] = 'fmap/epi'
-            if any(x in unique_dic['SeriesDescription'] for x in ('b0map', '_b0_', 'b0_')):
-                more_message = ', and b0map, _b0_, or b0_ is in the sequence description'
+            unique_dic["datatype"] = "fmap"
+            unique_dic["suffix"] = "epi"
+            unique_dic["type"] = "fmap/epi"
+            if any(
+                x in unique_dic["SeriesDescription"] for x in ("b0map", "_b0_", "b0_")
+            ):
+                more_message = (
+                    ", and b0map, _b0_, or b0_ is in the sequence description"
+                )
             else:
-                more_message = ''
-            unique_dic["message"] = "Acquisition was determined to be fmap/epi because either there are no " \
-                f"corresponding bval/bvec files, or the number of volumes is < 10 {more_message}. In BIDS parlance, " \
-                "this DWI b0map should be fmap/epi rather than dwi/dwi " \
-                "(for reference, see https://neurostars.org/t/bids-b0-correction-for-dwi/3802). " \
+                more_message = ""
+            unique_dic["message"] = (
+                "Acquisition was determined to be fmap/epi because either there are no "
+                f"corresponding bval/bvec files, or the number of volumes is < 10 {more_message}. In BIDS parlance, "
+                "this DWI b0map should be fmap/epi rather than dwi/dwi "
+                "(for reference, see https://neurostars.org/t/bids-b0-correction-for-dwi/3802). "
                 "Please modify if incorrect."
+            )
 
     return dataset_list_unique_series
 
@@ -3185,11 +3636,19 @@ print("")
 
 # Load dataframe containing all uploaded files
 try:
-    uploaded_img_list = natsorted(pd.read_csv("list", header=None, lineterminator='\n').to_numpy().flatten().tolist())
+    uploaded_img_list = natsorted(
+        pd.read_csv("list", header=None, lineterminator="\n")
+        .to_numpy()
+        .flatten()
+        .tolist()
+    )
 except:
     # Need for [rare] instances where a comma (or other escape character) is in the file path
     uploaded_img_list = natsorted(
-        pd.read_csv("list", sep=' ', header=None, lineterminator='\n').to_numpy().flatten().tolist()
+        pd.read_csv("list", sep=" ", header=None, lineterminator="\n")
+        .to_numpy()
+        .flatten()
+        .tolist()
     )
 
 # Remove dots in file names (that aren't extensions). This screws up the bids-validator otherwise
@@ -3199,7 +3658,9 @@ uploaded_img_list = fix_multiple_dots(uploaded_img_list)
 generate_MEG_json_sidecars(uploaded_img_list)
 
 # Filter uploaded files list for files that ezBIDS can't use and check for ezBIDS configuration file
-uploaded_files_list, config, config_file = modify_uploaded_dataset_list(uploaded_img_list)
+uploaded_files_list, config, config_file = modify_uploaded_dataset_list(
+    uploaded_img_list
+)
 
 # # Generate list of all possible Cognitive Atlas task terms
 cog_atlas_tasks = find_cog_atlas_tasks(cog_atlas_url)
@@ -3211,15 +3672,28 @@ dataset_list = generate_dataset_list(uploaded_files_list)
 dataset_list = organize_dataset(dataset_list)
 
 # Determine subject (and session) information
-dataset_list, subs_information, participants_info = determine_sub_ses_IDs(dataset_list, bids_compliant)
+dataset_list, subs_information, participants_info = determine_sub_ses_IDs(
+    dataset_list, bids_compliant
+)
 
 # Make a new list containing the dictionaries of only unique dataset acquisitions
-dataset_list, dataset_list_unique_series = determine_unique_series(dataset_list, bids_compliant)
+dataset_list, dataset_list_unique_series = determine_unique_series(
+    dataset_list, bids_compliant
+)
 
 # If ezBIDS configuration file detected in upload, use that for datatype, suffix, and entity identifications
 if config is True:
-    readme, dataset_description_dic, participants_column_info, dataset_list_unique_series, subs_information, events, \
-        bids_uri = template_configuration(dataset_list_unique_series, subs_information, config_file)
+    (
+        readme,
+        dataset_description_dic,
+        participants_column_info,
+        dataset_list_unique_series,
+        subs_information,
+        events,
+        bids_uri,
+    ) = template_configuration(
+        dataset_list_unique_series, subs_information, config_file
+    )
 
 else:
     # README
@@ -3254,15 +3728,15 @@ else:
             "responseTimeUnit": "sec",
             "values": None,
             "HED": None,
-            "stim_file": None
+            "stim_file": None,
         },
         "loaded": False,
         "sampleValues": {},
         "trialTypes": {
             "desc": "Indicator of type of action that is expected",
             "levels": {},
-            "longName": "Event category"
-        }
+            "longName": "Event category",
+        },
     }
 
     # BIDS URI
@@ -3272,13 +3746,17 @@ else:
 lookup_dic = create_lookup_info()
 
 # Identify datatype and suffix information
-dataset_list_unique_series = datatype_suffix_identification(dataset_list_unique_series, lookup_dic, config)
+dataset_list_unique_series = datatype_suffix_identification(
+    dataset_list_unique_series, lookup_dic, config
+)
 
 # Look for DWI b0maps, which are actually fmap/epi in BIDS parlance
 dataset_list_unique_series = check_dwi_b0maps(dataset_list_unique_series)
 
 # Identify entity label information
-dataset_list_unique_series = entity_labels_identification(dataset_list_unique_series, lookup_dic)
+dataset_list_unique_series = entity_labels_identification(
+    dataset_list_unique_series, lookup_dic
+)
 
 print("")
 print("--------------------------")
@@ -3291,7 +3769,9 @@ for index, unique_dic in enumerate(dataset_list_unique_series):
 dataset_list_unique_series = check_part_entity(dataset_list_unique_series, config)
 
 # If BIDS-compliant dataset uploaded, set and apply IntendedFor mapping
-dataset_list_unique_series = set_IntendedFor_B0FieldIdentifier_B0FieldSource(dataset_list_unique_series, bids_compliant)
+dataset_list_unique_series = set_IntendedFor_B0FieldIdentifier_B0FieldSource(
+    dataset_list_unique_series, bids_compliant
+)
 
 # Port series level information to all other acquisitions (i.e. objects level) with same series info
 dataset_list = update_dataset_list(dataset_list, dataset_list_unique_series)
@@ -3326,7 +3806,7 @@ EZBIDS = {
     "series": ui_series_info_list,
     "objects": objects_list,
     "events": events,
-    "BIDSURI": bids_uri
+    "BIDSURI": bids_uri,
 }
 
 # Write dictionary to ezBIDS_core.json

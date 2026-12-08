@@ -3,6 +3,7 @@
 Nothing identifying may leave this module. ``ScrubbedSeries`` is built from an allowlist
 (never from a blocklist), and every free-text value in it passes through ``redact``.
 """
+
 from __future__ import annotations
 
 import functools
@@ -38,9 +39,18 @@ TERM_FIELDS = (
     "StationName",
     "DeviceSerialNumber",
 )
-_DESCRIPTION_FIELDS = ("StudyDescription", "InstitutionalDepartmentName", "ProcedureStepDescription")
+_DESCRIPTION_FIELDS = (
+    "StudyDescription",
+    "InstitutionalDepartmentName",
+    "ProcedureStepDescription",
+)
 MAX_FILES_PER_DIR = 20
-_NAME_FIELDS = {"PatientName", "OperatorsName", "ReferringPhysicianName", "PerformingPhysicianName"}
+_NAME_FIELDS = {
+    "PatientName",
+    "OperatorsName",
+    "ReferringPhysicianName",
+    "PerformingPhysicianName",
+}
 
 SCRUB_ALLOWLIST = {
     "Modality",
@@ -115,8 +125,14 @@ def _date_forms(value: str) -> set[str]:
         return set()
     y, mo, d = m.groups()
     return {
-        f"{y}{mo}{d}", f"{y}-{mo}-{d}", f"{y}/{mo}/{d}", f"{y}.{mo}.{d}",
-        f"{d}.{mo}.{y}", f"{d}/{mo}/{y}", f"{mo}/{d}/{y}", f"{d}-{mo}-{y}",
+        f"{y}{mo}{d}",
+        f"{y}-{mo}-{d}",
+        f"{y}/{mo}/{d}",
+        f"{y}.{mo}.{d}",
+        f"{d}.{mo}.{y}",
+        f"{d}/{mo}/{y}",
+        f"{mo}/{d}/{y}",
+        f"{d}-{mo}-{y}",
     }
 
 
@@ -187,7 +203,9 @@ def _terms_from(field_name: str, raw: Any) -> set[str]:
                     out |= labels
                     continue
                 out.add(comp)
-                out.update(p.strip(".,-=") for p in re.split(r"[\^\s_,.\-='\u2019]+", comp))  # and their parts
+                out.update(
+                    p.strip(".,-=") for p in re.split(r"[\^\s_,.\-='\u2019]+", comp)
+                )  # and their parts
         elif field_name in {"PatientID", "OtherPatientIDs"}:
             for part in re.split(r"[@\^ ]+", value):
                 labels = bids_labels(part)
@@ -220,7 +238,9 @@ def _read_dicom(path: Path):
     return ds if ("PatientName" in ds or "SOPClassUID" in ds) else None
 
 
-def _header_terms(input_dir: Path, stats: dict, exclude: Sequence[str] = ()) -> set[str]:
+def _header_terms(
+    input_dir: Path, stats: dict, exclude: Sequence[str] = ()
+) -> set[str]:
     """Identifying values from DICOM headers under input_dir.
 
     In every directory files are read until one yields a term (DICOMDIR, presentation
@@ -239,13 +259,19 @@ def _header_terms(input_dir: Path, stats: dict, exclude: Sequence[str] = ()) -> 
                 continue
             stats["dicom_files_read"] += 1
             terms |= _ds_terms(ds.get)
-            if any(_terms_from(f, ds.get(f)) for f in TERM_FIELDS):  # descriptions alone do not end the search
+            if any(
+                _terms_from(f, ds.get(f)) for f in TERM_FIELDS
+            ):  # descriptions alone do not end the search
                 break
     return terms
 
 
-def identifying_terms(core: CoreResult, input_dir: Path, stats: dict | None = None,
-                      exclude: Sequence[str] = ()) -> set[str]:
+def identifying_terms(
+    core: CoreResult,
+    input_dir: Path,
+    stats: dict | None = None,
+    exclude: Sequence[str] = (),
+) -> set[str]:
     """Every identifying value in the ezBIDS output and in the input DICOM headers.
 
     Terms keep their original case (``redact`` ignores case and accents). When stats is
@@ -313,7 +339,9 @@ def redact(text: str, terms: set[str]) -> str:
         if m.end() == m.start():
             continue
         start, end = origin[m.start()], origin[m.end() - 1] + 1
-        while end < len(text) and _fold_char(text[end]) == "":  # trailing combining marks
+        while (
+            end < len(text) and _fold_char(text[end]) == ""
+        ):  # trailing combining marks
             end += 1
         if start < pos:
             continue
@@ -332,7 +360,9 @@ def _redact_value(value: Any, terms: set[str]) -> Any:
     if isinstance(value, (list, tuple)):
         return [_redact_value(v, terms) for v in value]
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        if _fold(str(value)) in _compiled(frozenset(terms))[0]:  # equal to a term, not merely containing it
+        if (
+            _fold(str(value)) in _compiled(frozenset(terms))[0]
+        ):  # equal to a term, not merely containing it
             return REDACTED
     return value
 
@@ -342,7 +372,11 @@ _DROP_LOWER = {k.lower() for k in SIDECAR_DROP}
 
 def _drop_keys(value: Any) -> Any:
     if isinstance(value, dict):
-        return {k: _drop_keys(v) for k, v in value.items() if str(k).lower() not in _DROP_LOWER}
+        return {
+            k: _drop_keys(v)
+            for k, v in value.items()
+            if str(k).lower() not in _DROP_LOWER
+        }
     if isinstance(value, (list, tuple)):
         return [_drop_keys(v) for v in value]
     return value
@@ -387,7 +421,9 @@ def _nifti_fields(nifti_path: Path, root: Path | None) -> dict[str, Any]:
     }
 
 
-def scrubbed_view(core: CoreResult, terms: set[str], root: Path | None = None) -> list[ScrubbedSeries]:
+def scrubbed_view(
+    core: CoreResult, terms: set[str], root: Path | None = None
+) -> list[ScrubbedSeries]:
     """The LLM's only view of the series: allowlisted fields, every string redacted.
 
     root is the staged input directory that relative NIfTI paths resolve against; without
@@ -396,7 +432,11 @@ def scrubbed_view(core: CoreResult, terms: set[str], root: Path | None = None) -
     view = []
     for s in core.series:
         sidecar = s.sidecar
-        fields = {k: sidecar[k] for k in SCRUB_ALLOWLIST if k in sidecar and k != "ImageComments_present"}
+        fields = {
+            k: sidecar[k]
+            for k in SCRUB_ALLOWLIST
+            if k in sidecar and k != "ImageComments_present"
+        }
         for k, v in _nifti_fields(s.nifti_path, root).items():
             fields.setdefault(k, v)
         fields["ImageComments_present"] = bool(sidecar.get("ImageComments"))
@@ -424,7 +464,9 @@ def is_secondary_capture(series: CoreSeries) -> bool:
     if isinstance(image_type, str):
         image_type = re.split(r"[\\/ ,]+", image_type)
     flags = {str(t).upper() for t in image_type}
-    if flags & {"SECONDARY", "DERIVED"} and str(sidecar.get("Modality", "")).upper() in {"OT", "SC"}:
+    if flags & {"SECONDARY", "DERIVED"} and str(
+        sidecar.get("Modality", "")
+    ).upper() in {"OT", "SC"}:
         return True
     sop = str(sidecar.get("SOPClassUID", ""))
     return sop == _SC_SOP_CLASS or sop.startswith(_SC_SOP_CLASS + ".")
