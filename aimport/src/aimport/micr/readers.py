@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from importlib.metadata import entry_points
 from pathlib import Path
-from typing import Any, Protocol, Self, runtime_checkable
+from typing import Any, ClassVar, Protocol, Self, runtime_checkable
 
 import numpy as np
 
@@ -132,7 +132,14 @@ def _chunk_bytes(chunks: tuple[int, ...], itemsize: int) -> int:
 class _AxisMap:
     """Maps a source's axes (any letters) onto ``tczyx``: rename, squeeze size-1 extras, transpose."""
 
-    DIRECT = {"t": "t", "c": "c", "s": "c", "z": "z", "y": "y", "x": "x"}
+    DIRECT: ClassVar[dict[str, str]] = {
+        "t": "t",
+        "c": "c",
+        "s": "c",
+        "z": "z",
+        "y": "y",
+        "x": "x",
+    }
 
     def __init__(self, src_axes: str, src_shape: tuple[int, ...], squeeze: str = ""):
         src = src_axes.lower()
