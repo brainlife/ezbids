@@ -1,4 +1,5 @@
 <template>
+    <!-- eslint-disable vue/no-mutating-props -- this editor intentionally mutates the shared reactive object before emitting updates -->
     <div class="editor-panel">
         <el-form class="editor-form">
             <div class="panel-card">
@@ -304,6 +305,7 @@
             </el-collapse-item>
         </el-collapse>
     </div>
+    <!-- eslint-enable vue/no-mutating-props -->
 </template>
 
 <script lang="ts">
