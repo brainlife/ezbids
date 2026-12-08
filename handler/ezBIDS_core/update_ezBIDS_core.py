@@ -32,7 +32,7 @@ try:
         .flatten()
         .tolist()
     )
-except:
+except Exception:  # noqa: BLE001 - retry with the alternate delimiter for unusual paths
     # Need for [rare] instances where a comma (or other escape character) is in the file path
     img_list = natsorted(
         pd.read_csv("list", sep=" ", header=None, lineterminator="\n")

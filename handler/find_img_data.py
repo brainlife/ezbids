@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from pydicom import dcmread
+from pydicom.errors import InvalidDicomError
 
 # if pet2bids is installed we use it wherever the PET data live
 try:
@@ -59,13 +60,13 @@ def find_img_data(dir):
             for f in sorted(os.listdir(full_path)):
                 try:
                     read_file = dcmread(f"{full_path}/{f}")
-                    if read_file.Modality == "MR":
-                        mri_dcm_dirs_list.append(full_path)
-                        hasImgData = True
-                        break
-                except:
+                except (AttributeError, EOFError, InvalidDicomError, OSError):
                     # Doesn't appear to be DICOM data, so skip
-                    pass
+                    read_file = None
+                if read_file is not None and read_file.Modality == "MR":
+                    mri_dcm_dirs_list.append(full_path)
+                    hasImgData = True
+                    break
 
     # Complete search
     if not hasImgData:

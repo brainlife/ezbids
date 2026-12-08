@@ -69,7 +69,7 @@ def create_thumbnail(img_file, image):
     if image.ndim == 4:
         try:
             object_img_array = image.dataobj[..., 1]
-        except:
+        except (IndexError, ValueError):
             # weird issue where an improper singleton 4D dimension is added for otherwise 3D data (see with PET)
             image = nib.funcs.squeeze_image(image)
             object_img_array = image.dataobj[:]

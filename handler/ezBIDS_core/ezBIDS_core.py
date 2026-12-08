@@ -450,7 +450,7 @@ def generate_MEG_json_sidecars(uploaded_img_list):
             # check a few parameters
             try:
                 data_id = raw.info["subject_info"]["his_id"]
-            except:
+            except (KeyError, TypeError):
                 data_id = "na"
 
             if ("noise" in fname.lower() or "emptyroom" in fname.lower()) or (
@@ -751,7 +751,7 @@ def generate_readme(DATA_DIR, bids_compliant):
         try:
             with open(f"{bids_root_dir}/README") as f:
                 lines = f.readlines()
-        except:
+        except OSError:
             lines = []
     else:
         lines = [
@@ -1138,7 +1138,7 @@ def generate_dataset_list(uploaded_files_list):
         try:
             ornt = nib.aff2axcodes(nib.load(img_file).affine)
             ornt = "".join(ornt)
-        except:
+        except Exception:  # noqa: BLE001 - malformed image metadata has no usable orientation
             ornt = None
 
         if pe_direction is not None and ornt is not None and modality != "MEG":
@@ -1219,8 +1219,8 @@ def generate_dataset_list(uploaded_files_list):
                         int(patient_birth_date.split("-")[2]),
                     )
                 )
-            except:
-                pass
+            except (IndexError, TypeError, ValueError):
+                age = "n/a"
 
         # Find AcquisitionDateTime
         if "AcquisitionDateTime" in json_data:
@@ -1289,7 +1289,7 @@ def generate_dataset_list(uploaded_files_list):
             # Find how many volumes are in nifti file
             try:
                 volume_count = image.shape[3]
-            except:
+            except IndexError:
                 volume_count = 1
         elif img_file.endswith(tuple(MEG_extensions)):
             image = "n/a"
@@ -3165,7 +3165,7 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
                     series_entities["flip"] = regex.findall(
                         re.sub("[^A-Za-z0-9]+", "", sd)
                     )[0]
-                except:
+                except IndexError:
                     series_entities["flip"] = ""
 
             # acq
@@ -3223,7 +3223,7 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
                     series_entities["inversion"] = regex.findall(
                         re.sub("[^A-Za-z0-9]+", "", sd)
                     )[0]
-                except:
+                except IndexError:
                     series_entities["inversion"] = ""
 
             # part
@@ -3637,7 +3637,7 @@ try:
         .flatten()
         .tolist()
     )
-except:
+except Exception:  # noqa: BLE001 - retry with the alternate delimiter for unusual paths
     # Need for [rare] instances where a comma (or other escape character) is in the file path
     uploaded_img_list = natsorted(
         pd.read_csv("list", sep=" ", header=None, lineterminator="\n")
