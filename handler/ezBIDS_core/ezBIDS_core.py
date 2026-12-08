@@ -32,18 +32,18 @@ DATA_DIR = sys.argv[1]
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 BIDS_SCHEMA_DIR = PROJECT_DIR / Path("bids-specification/src/schema")
 
-datatypes_yaml = yaml.load(
-    open(BIDS_SCHEMA_DIR / Path("objects/datatypes.yaml")), Loader=yaml.FullLoader
-)
-entities_yaml = yaml.load(
-    open(BIDS_SCHEMA_DIR / Path("objects/entities.yaml")), Loader=yaml.FullLoader
-)
-suffixes_yaml = yaml.load(
-    open(BIDS_SCHEMA_DIR / Path("objects/suffixes.yaml")), Loader=yaml.FullLoader
-)
-dataset_description_yaml = yaml.load(
-    open(BIDS_SCHEMA_DIR / Path("rules/dataset_metadata.yaml")), Loader=yaml.FullLoader
-)
+with open(BIDS_SCHEMA_DIR / Path("objects/datatypes.yaml")) as datatypes_file:
+    datatypes_yaml = yaml.load(datatypes_file, Loader=yaml.FullLoader)
+with open(BIDS_SCHEMA_DIR / Path("objects/entities.yaml")) as entities_file:
+    entities_yaml = yaml.load(entities_file, Loader=yaml.FullLoader)
+with open(BIDS_SCHEMA_DIR / Path("objects/suffixes.yaml")) as suffixes_file:
+    suffixes_yaml = yaml.load(suffixes_file, Loader=yaml.FullLoader)
+with open(
+    BIDS_SCHEMA_DIR / Path("rules/dataset_metadata.yaml")
+) as dataset_description_file:
+    dataset_description_yaml = yaml.load(
+        dataset_description_file, Loader=yaml.FullLoader
+    )
 datatype_suffix_rules = str(BIDS_SCHEMA_DIR / Path("rules/datatypes"))
 entity_ordering_file = str(BIDS_SCHEMA_DIR / Path("rules/entities.yaml"))
 
@@ -693,8 +693,8 @@ def set_IntendedFor_B0FieldIdentifier_B0FieldSource(
         for unique_dic in dataset_list_unique_series:
             json_path = unique_dic["json_path"]
 
-            json_data = open(json_path)
-            json_data = json.load(json_data, strict=False)
+            with open(json_path) as json_file:
+                json_data = json.load(json_file, strict=False)
 
             if "IntendedFor" in json_data:
                 IntendedFor_indices = []
@@ -792,8 +792,10 @@ def generate_dataset_description(DATA_DIR, bids_compliant):
         bids_root_dir = pd.read_csv(f"{DATA_DIR}/bids_compliant.log", header=None).iloc[
             0
         ][0]
-        dataset_description = open(f"{bids_root_dir}/dataset_description.json")
-        dataset_description = json.load(dataset_description, strict=False)
+        with open(
+            f"{bids_root_dir}/dataset_description.json"
+        ) as dataset_description_file:
+            dataset_description = json.load(dataset_description_file, strict=False)
 
         for field in dataset_description:
             if field in dataset_description_dic and "GeneratedBy" not in field:
@@ -854,8 +856,8 @@ def generate_participants_columns(DATA_DIR, bids_compliant):
     ]
 
     if bids_compliant is True and os.path.isfile(f"{bids_root_dir}/participants.json"):
-        participants_column_info = open(f"{bids_root_dir}/participants.json")
-        participants_column_info = json.load(participants_column_info, strict=False)
+        with open(f"{bids_root_dir}/participants.json") as participants_file:
+            participants_column_info = json.load(participants_file, strict=False)
     else:
         participants_column_info = {
             # "species": {
@@ -1111,8 +1113,8 @@ def generate_dataset_list(uploaded_files_list):
 
         if len(corresponding_json):
             json_path = corresponding_json[0]
-            json_data = open(corresponding_json[0])
-            json_data = json.load(json_data, strict=False)
+            with open(corresponding_json[0]) as json_file:
+                json_data = json.load(json_file, strict=False)
         else:
             json_path = img_file.split(ext)[0] + ".json"
             json_data = {
@@ -1404,8 +1406,8 @@ def generate_dataset_list(uploaded_files_list):
             with open(json_path, "w") as fp:
                 json.dump(json_data, fp, indent=3)
             corresponding_files_list = corresponding_files_list + [json_path]
-            json_data = open(json_path)
-            json_data = json.load(json_data, strict=False)
+            with open(json_path) as json_file:
+                json_data = json.load(json_file, strict=False)
 
         # Files (JSON, bval/bvec, tsv) associated with imaging file
         corresponding_file_paths = [
@@ -1932,8 +1934,8 @@ def template_configuration(dataset_list_unique_series, subs_information, config_
         Specifies whether or not user wants BIDS URI format for IntendedFor metadata mapping
     """
 
-    config_data = open(config_file)
-    config_data = json.load(config_data, strict=False)
+    with open(config_file) as config_file_handle:
+        config_data = json.load(config_file_handle, strict=False)
 
     readme = config_data["readme"]
     dataset_description_dic = config_data["datasetDescription"]
@@ -2139,13 +2141,10 @@ def create_lookup_info():
     for datatype in datatypes_yaml:
         if datatype in accepted_datatypes:
             lookup_dic[datatype] = {}
-            rule = yaml.load(
-                open(
-                    os.path.join(analyzer_dir, datatype_suffix_rules, datatype)
-                    + ".yaml"
-                ),
-                Loader=yaml.FullLoader,
-            )
+            with open(
+                os.path.join(analyzer_dir, datatype_suffix_rules, datatype) + ".yaml"
+            ) as rule_file:
+                rule = yaml.load(rule_file, Loader=yaml.FullLoader)
 
             for key in rule:
                 suffixes = rule[key]["suffixes"]
@@ -2585,13 +2584,11 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                 if f"/{datatype}/" in json_path:
                     unique_dic["datatype"] = datatype
 
-                rule = yaml.load(
-                    open(
-                        os.path.join(analyzer_dir, datatype_suffix_rules, datatype)
-                        + ".yaml"
-                    ),
-                    Loader=yaml.FullLoader,
-                )
+                with open(
+                    os.path.join(analyzer_dir, datatype_suffix_rules, datatype)
+                    + ".yaml"
+                ) as rule_file:
+                    rule = yaml.load(rule_file, Loader=yaml.FullLoader)
 
                 suffixes = [x for y in [rule[x]["suffixes"] for x in rule] for x in y]
 
@@ -3046,9 +3043,10 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
     print()
     print("Entity label identification")
     print("----------------------------")
-    entity_ordering = yaml.load(
-        open(os.path.join(analyzer_dir, entity_ordering_file)), Loader=yaml.FullLoader
-    )
+    with open(
+        os.path.join(analyzer_dir, entity_ordering_file)
+    ) as entity_ordering_file_handle:
+        entity_ordering = yaml.load(entity_ordering_file_handle, Loader=yaml.FullLoader)
 
     tb1afi_tr = 1
     tb1srge_td = 1
@@ -3392,9 +3390,10 @@ def modify_objects_info(dataset_list):
     """
     objects_list = []
 
-    entity_ordering = yaml.load(
-        open(os.path.join(analyzer_dir, entity_ordering_file)), Loader=yaml.FullLoader
-    )
+    with open(
+        os.path.join(analyzer_dir, entity_ordering_file)
+    ) as entity_ordering_file_handle:
+        entity_ordering = yaml.load(entity_ordering_file_handle, Loader=yaml.FullLoader)
 
     # Find unique subject/session idx pairs in dataset and sort them
     subj_ses_pairs = [[x["subject_idx"], x["session_idx"]] for x in dataset_list]

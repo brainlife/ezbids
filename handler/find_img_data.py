@@ -140,23 +140,19 @@ if len(meg_data_list):
     ]
 
 # Save the MRI, PET, MEG, and NIfTI lists (if they exist) to separate files
-file = open(f"{root}/dcm2niix.list", "w")
-if len(mri_dcm_dirs_list):
-    file.writelines(dcm + "\n" for dcm in mri_dcm_dirs_list)
-file.close()
+with open(f"{root}/dcm2niix.list", "w") as file:
+    if len(mri_dcm_dirs_list):
+        file.writelines(dcm + "\n" for dcm in mri_dcm_dirs_list)
 
 if len(pet_dcm_dirs_list):
-    file = open(f"{root}/pet2bids_dcm.list", "w")
-    file.writelines(dcm + "\n" for dcm in pet_dcm_dirs_list)
-    file.close()
+    with open(f"{root}/pet2bids_dcm.list", "w") as file:
+        file.writelines(dcm + "\n" for dcm in pet_dcm_dirs_list)
 
 if len(pet_ecat_files_list):
-    file = open(f"{root}/pet2bids_ecat.list", "w")
-    for ecat in pet_ecat_files_list:
-        file.write(ecat + "\n")
-    file.close()
+    with open(f"{root}/pet2bids_ecat.list", "w") as file:
+        for ecat in pet_ecat_files_list:
+            file.write(ecat + "\n")
 
 if len(meg_data_list):
-    file = open(f"{root}/meg.list", "w")
-    file.writelines(meg + "\n" for meg in meg_data_list)
-    file.close()
+    with open(f"{root}/meg.list", "w") as file:
+        file.writelines(meg + "\n" for meg in meg_data_list)

@@ -22,7 +22,8 @@ from mne.io import read_raw
 from mne_bids import BIDSPath, write_raw_bids
 
 # Begin:
-finalized_json_data = json.load(open(sys.argv[1]), strict=False)
+with open(sys.argv[1]) as finalized_json_file:
+    finalized_json_data = json.load(finalized_json_file, strict=False)
 bids_root_dir = sys.argv[2]
 
 sub_info = finalized_json_data["subjects"]

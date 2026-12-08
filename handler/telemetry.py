@@ -38,8 +38,8 @@ def gather_telemetry(dtype):
         )
 
     if os.path.isfile(json_path):
-        json_data = open(json_path)
-        json_data = json.load(json_data, strict=False)
+        with open(json_path) as json_file:
+            json_data = json.load(json_file, strict=False)
 
         for obj in json_data["objects"]:
             subject_idx = obj["subject_idx"]

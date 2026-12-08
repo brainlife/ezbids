@@ -16,8 +16,8 @@ os.environ["MPLCONFIGDIR"] = "/tmp/"
 
 root = sys.argv[1]
 
-finalized_json = open(f"{root}/finalized.json")
-finalized_json = json.load(finalized_json, strict=False)
+with open(f"{root}/finalized.json") as finalized_json_file:
+    finalized_json = json.load(finalized_json_file, strict=False)
 
 deface_list = []
 if finalized_json["deface"] == True:
