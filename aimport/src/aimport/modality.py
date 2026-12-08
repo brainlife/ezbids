@@ -9,14 +9,16 @@ Claims hold original paths and URLs, so they are local-only: ``<work>/<name>/cla
 served, uploaded or sent to the agent. Every ``work`` passed to a module is its own folder
 ``<work>/<name>``, which a new scan and ``reset_output`` clear.
 """
+
 from __future__ import annotations
 
 import json
 import os
 import re
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Callable, Iterable, Protocol, Sequence
+from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from .agent import LLMClient
@@ -33,6 +35,7 @@ EMPTY_CORE = {"series": [], "objects": [], "subjects": []}
 @dataclass
 class Claim:
     """roots: input-relative POSIX paths (files or folders); remote: normalised URLs. Local-only."""
+
     roots: list[str] = field(default_factory=list)
     remote: list[str] = field(default_factory=list)
 
@@ -41,32 +44,45 @@ class Claim:
         path.write_text(json.dumps(asdict(self), indent=2))
 
     @classmethod
-    def load(cls, path: Path) -> "Claim":
+    def load(cls, path: Path) -> Claim:
         raw = json.loads(Path(path).read_text())
-        return cls(roots=[str(r) for r in raw.get("roots", [])], remote=[str(u) for u in raw.get("remote", [])])
+        return cls(
+            roots=[str(r) for r in raw.get("roots", [])],
+            remote=[str(u) for u in raw.get("remote", [])],
+        )
 
 
 @dataclass
 class ModulePlan:
-    entries: list["PlanEntry"] = field(default_factory=list)
+    entries: list[PlanEntry] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    view: list["ScrubbedSeries"] = field(default_factory=list)
+    view: list[ScrubbedSeries] = field(default_factory=list)
     labels: dict[int, str] = field(default_factory=dict)
     images: dict[str, str | None] = field(default_factory=dict)
-    event_names: dict[str, str] = field(default_factory=dict)  # seeds Plan.event_names (codes only)
+    event_names: dict[str, str] = field(
+        default_factory=dict
+    )  # seeds Plan.event_names (codes only)
 
 
 @dataclass
 class ModuleOutput:
     manifest: dict[str, list[str]] = field(default_factory=dict)
     participants: dict[str, dict[str, str]] = field(default_factory=dict)
-    scans: dict[tuple[str, str | None], list[tuple[str, str]]] = field(default_factory=dict)
+    scans: dict[tuple[str, str | None], list[tuple[str, str]]] = field(
+        default_factory=dict
+    )
     samples: list[dict[str, str]] = field(default_factory=list)
     chunk_map: dict | None = None
     images: dict[str, str] = field(default_factory=dict)
-    labels: dict[int, str] = field(default_factory=dict)  # subject_idx -> the input's own sub- label
-    scans_with_time: bool = False  # scans rows carry a recorded time of day (else date only, at 00:00:00)
-    sex_source: str = ""  # where the module's participants sex comes from ("" = not recorded: n/a)
+    labels: dict[int, str] = field(
+        default_factory=dict
+    )  # subject_idx -> the input's own sub- label
+    scans_with_time: bool = (
+        False  # scans rows carry a recorded time of day (else date only, at 00:00:00)
+    )
+    sex_source: str = (
+        ""  # where the module's participants sex comes from ("" = not recorded: n/a)
+    )
 
 
 class Module(Protocol):
@@ -80,16 +96,33 @@ class Module(Protocol):
 
     def claim(self, input_dir: Path, remote: list[str]) -> Claim: ...
 
-    def scan(self, input_dir: Path, claim: Claim, work: Path, progress: Callable[[str], None]) -> None: ...
+    def scan(
+        self, input_dir: Path, claim: Claim, work: Path, progress: Callable[[str], None]
+    ) -> None: ...
 
     def terms(self, work: Path) -> set[str]: ...
 
-    def plan(self, work: Path, key: "PseudonymKey", existing: set[str], client: "LLMClient | None",
-             schema: "Schema", target: str) -> ModulePlan: ...
+    def plan(
+        self,
+        work: Path,
+        key: PseudonymKey,
+        existing: set[str],
+        client: LLMClient | None,
+        schema: Schema,
+        target: str,
+    ) -> ModulePlan: ...
 
-    def write(self, plan: "Plan", work: Path, input_dir: Path, terms: set[str], key: "PseudonymKey",
-              schema: "Schema", dest: Callable[[str], Path],
-              progress: Callable[[str], None] | None = None) -> ModuleOutput:
+    def write(
+        self,
+        plan: Plan,
+        work: Path,
+        input_dir: Path,
+        terms: set[str],
+        key: PseudonymKey,
+        schema: Schema,
+        dest: Callable[[str], Path],
+        progress: Callable[[str], None] | None = None,
+    ) -> ModuleOutput:
         """Write the module's entries of the approved plan. ``dest(rel)`` checks an output path
         (relative to the BIDS folder), creates its parent folder and records it; nothing may be
         written elsewhere. Returns the rows and paths the writer merges into the top-level files."""
@@ -112,7 +145,9 @@ def normalize_root(root: str) -> str:
     text = str(root).replace("\\", "/")
     p = PurePosixPath(text)
     if p.is_absolute() or ".." in p.parts:
-        raise ValueError(f"a claimed root must be a relative path inside the input: {root!r}")
+        raise ValueError(
+            f"a claimed root must be a relative path inside the input: {root!r}"
+        )
     parts = [part for part in p.parts if part not in ("", ".")]
     if not parts:
         raise ValueError("a claimed root cannot be the whole input folder")
@@ -139,7 +174,9 @@ def drop_overlaps(claims: Sequence[Claim]) -> None:
         others = {r for j, roots in enumerate(original) if j != i for r in roots}
         kept = []
         for r in original[i]:
-            if r in seen or any(str(a) in others for a in PurePosixPath(r).parents if str(a) != "."):
+            if r in seen or any(
+                str(a) in others for a in PurePosixPath(r).parents if str(a) != "."
+            ):
                 continue
             kept.append(r)
         seen.update(kept)
@@ -164,12 +201,16 @@ class ClaimedPaths:
         self.roots = [normalize_root(r) for r in roots]
         self.lexical_input = Path(os.path.abspath(input_dir))
         self.input = Path(input_dir).resolve()
-        self.lexical = [self.lexical_input / r for r in self.roots] + [self.input / r for r in self.roots]
+        self.lexical = [self.lexical_input / r for r in self.roots] + [
+            self.input / r for r in self.roots
+        ]
         self.resolved = [(self.input / r).resolve() for r in self.roots]
         self._lexical = frozenset(str(p) for p in self.lexical)
         self._resolved = frozenset(str(p) for p in self.resolved)
         # every resolved root and each of its ancestors: the folders that hold (or are) a root
-        self._holders = frozenset(str(a) for r in self.resolved for a in (r, *r.parents))
+        self._holders = frozenset(
+            str(a) for r in self.resolved for a in (r, *r.parents)
+        )
 
     def __bool__(self) -> bool:
         return bool(self.roots)
@@ -223,7 +264,11 @@ RESERVED_NAMES = frozenset({"ezbids", "output", "preview", "pre_deface"})
 def module_dir(work: Path, module: Module) -> Path:
     """The module's own work folder, <work>/<name>; ValueError for a name that could escape or collide."""
     name = module.name
-    if not isinstance(name, str) or not _MODULE_NAME.fullmatch(name) or name in RESERVED_NAMES:
+    if (
+        not isinstance(name, str)
+        or not _MODULE_NAME.fullmatch(name)
+        or name in RESERVED_NAMES
+    ):
         raise ValueError(f"invalid modality module name: {name!r}")
     return Path(work) / name
 
@@ -234,8 +279,12 @@ _PATH_TAIL = r"""(?:/[^\s'"`,;:)\]}>]*|(?![\w.-]))"""
 def redact_paths(text: str, prefixes: Iterable[str], mark: str = "[x]") -> str:
     """text with every path that starts with one of prefixes (a folder, claimed root or URL), tail
     included, replaced by mark; so "<input>/big/H17/x.tif" leaves nothing of the path."""
-    items = sorted({p.rstrip("/") for p in prefixes if p and p.rstrip("/")}, key=len, reverse=True)
+    items = sorted(
+        {p.rstrip("/") for p in prefixes if p and p.rstrip("/")}, key=len, reverse=True
+    )
     if not items:
         return text
-    pattern = re.compile(r"(?<![\w.-])(?:" + "|".join(re.escape(p) for p in items) + r")" + _PATH_TAIL)
+    pattern = re.compile(
+        r"(?<![\w.-])(?:" + "|".join(re.escape(p) for p in items) + r")" + _PATH_TAIL
+    )
     return pattern.sub(mark, text)

@@ -1,16 +1,16 @@
 # ezBIDS
 
-The secure, semi-automated mapping of neuroscience data (neurophysiology, neuroimaging and microscopy) to the Brain Imaging Data Structure ([BIDS](https://bids.neuroimaging.io/)) standard.  
+The secure, semi-automated mapping of neuroscience data (neurophysiology, neuroimaging and microscopy) to the Brain Imaging Data Structure ([BIDS](https://bids.neuroimaging.io/)) standard.
 
 <img width="1420" alt="The ezBIDS landing page" src="docs/images/ezbids-landing.png">
 
 ### Three ways to use ezBIDS
 
-| | What it is | Where your data goes | Status |
-|---|---|---|---|
-| **ezBIDS on the web** | [brainlife.io/ezbids](https://brainlife.io/ezbids): guided conversion of MRI, PET and MEG in the browser | uploaded to the ezBIDS server for conversion ([security FAQ](https://brainlife.io/docs/using_ezBIDS/#faq)) | in service |
-| **ezBIDS desktop** ([`electron/`](electron/)) | the same converter as an app, plus **AI import (beta)**: aimport inside, no Docker; no CZI (its reader is GPL-licensed: export to OME-TIFF) | stays on your computer: local store, no telemetry, no AI model | beta: build from source (tested on Mac); signed installers coming |
-| **aimport** via `bl aimport` ([`aimport/`](aimport/README.md), [Python CLI](https://github.com/brainlife/pybrainlife/tree/enh/cli#bl-aimport)) | a local importer with an optional AI agent, for neurophysiology (EEG, MEG, iEEG, NIRS, EMG), neuroimaging (MRI, PET) and microscopy | stays on your computer until you approve the upload of the validated, de-identified dataset to brainlife.io | beta: run it from source today; packaged release coming |
+|                                                                                                                                                | What it is                                                                                                                                  | Where your data goes                                                                                        | Status                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| **ezBIDS on the web**                                                                                                                          | [brainlife.io/ezbids](https://brainlife.io/ezbids): guided conversion of MRI, PET and MEG in the browser                                    | uploaded to the ezBIDS server for conversion ([security FAQ](https://brainlife.io/docs/using_ezBIDS/#faq))  | in service                                                        |
+| **ezBIDS desktop** ([`electron/`](electron/))                                                                                                  | the same converter as an app, plus **AI import (beta)**: aimport inside, no Docker; no CZI (its reader is GPL-licensed: export to OME-TIFF) | stays on your computer: local store, no telemetry, no AI model                                              | beta: build from source (tested on Mac); signed installers coming |
+| **aimport** via `bl aimport` ([`aimport/`](aimport/README.md), [Python CLI](https://github.com/brainlife/pybrainlife/tree/enh/cli#bl-aimport)) | a local importer with an optional AI agent, for neurophysiology (EEG, MEG, iEEG, NIRS, EMG), neuroimaging (MRI, PET) and microscopy         | stays on your computer until you approve the upload of the validated, de-identified dataset to brainlife.io | beta: run it from source today; packaged release coming           |
 
 **Privacy first.** With ezBIDS desktop and aimport, raw data never leaves your computer. Identifiers are stripped
 from headers, tables and text, faces are removed, dates shifted and event names coded; the output must pass a final
@@ -76,9 +76,9 @@ ezBIDS is developed as a **monorepo** with **npm workspaces** at the repository 
 
 #### Prerequisites
 
--   **Node.js** (project targets Node 20; align local and CI versions).
--   **Docker** and **Docker Compose** for the containerized stack.
--   **Git submodules** (run `git submodule update --init --recursive` before first build; `dev.sh` does this for you).
+- **Node.js** (project targets Node 20; align local and CI versions).
+- **Docker** and **Docker Compose** for the containerized stack.
+- **Git submodules** (run `git submodule update --init --recursive` before first build; `dev.sh` does this for you).
 
 ---
 
@@ -97,8 +97,8 @@ ezBIDS can be started up in two different ways.
 
 The API chooses storage based on **`IS_ELECTRON`** (see `api/config.ts` and `api/store/index.ts`):
 
--   **Docker / web-style run**: **`IS_ELECTRON` is unset or not `true`**. Session and ezBIDS state use **MongoDB** via **`MONGO_CONNECTION_STRING`** (Compose wires this to the `mongodb` service).
--   **Electron**: Main sets **`IS_ELECTRON: 'true'`** and clears Mongo for the desktop path (`MONGO_CONNECTION_STRING: ''` in the spawned env). The API then uses **`electron-store`** on disk instead of Mongo.
+- **Docker / web-style run**: **`IS_ELECTRON` is unset or not `true`**. Session and ezBIDS state use **MongoDB** via **`MONGO_CONNECTION_STRING`** (Compose wires this to the `mongodb` service).
+- **Electron**: Main sets **`IS_ELECTRON: 'true'`** and clears Mongo for the desktop path (`MONGO_CONNECTION_STRING: ''` in the spawned env). The API then uses **`electron-store`** on disk instead of Mongo.
 
 So “which database” is really **MongoDB vs local electron-store**, keyed off Electron mode.
 
@@ -114,9 +114,9 @@ This runs **MongoDB**, the **API** (TypeScript via `api/dev.sh` + `tsc-watch` in
 
 **Useful defaults from `docker-compose.yml`:**
 
--   **API**: `http://localhost:8082` (health check on `/health`). **`MONGO_CONNECTION_STRING`** points at the `mongodb` service. **`BRAINLIFE_AUTHENTICATION`** comes from your host env / `.env`.
--   **UI**: `http://localhost:3000/ezbids/`; `ui/docker-entrypoint.sh` writes **`API_HOST`** and **`BRAINLIFE_AUTHENTICATION`** into `public/runtime-env.js`. A static web build served without that file falls back to the build-time **`VITE_APIHOST`** / **`VITE_BRAINLIFE_AUTHENTICATION`** (`ui/src/runtimeEnv.ts`). Google Analytics loads only in the web UI, never in the desktop app.
--   **Handler**: repo is bind-mounted at `/app` (it uses the host's root `node_modules`, so run `npm install` first); MongoDB store, no Electron code is loaded. The image provides the tools in the desktop bundle layout (`EZBIDS_BIN_DIR=/opt/ezbids-bin`: dcm2niix pinned, 7z, allineate) and its own `python3`. Telemetry is off unless **`EZBIDS_TELEMETRY_URL`** is set (never in the desktop app).
+- **API**: `http://localhost:8082` (health check on `/health`). **`MONGO_CONNECTION_STRING`** points at the `mongodb` service. **`BRAINLIFE_AUTHENTICATION`** comes from your host env / `.env`.
+- **UI**: `http://localhost:3000/ezbids/`; `ui/docker-entrypoint.sh` writes **`API_HOST`** and **`BRAINLIFE_AUTHENTICATION`** into `public/runtime-env.js`. A static web build served without that file falls back to the build-time **`VITE_APIHOST`** / **`VITE_BRAINLIFE_AUTHENTICATION`** (`ui/src/runtimeEnv.ts`). Google Analytics loads only in the web UI, never in the desktop app.
+- **Handler**: repo is bind-mounted at `/app` (it uses the host's root `node_modules`, so run `npm install` first); MongoDB store, no Electron code is loaded. The image provides the tools in the desktop bundle layout (`EZBIDS_BIN_DIR=/opt/ezbids-bin`: dcm2niix pinned, 7z, allineate) and its own `python3`. Telemetry is off unless **`EZBIDS_TELEMETRY_URL`** is set (never in the desktop app).
 
 API and UI images are built with **`context: .`** at the repo root; see **`.dockerignore`** for what is excluded from the build context. The **handler** image uses **`build: ./handler`** (its own context).
 
@@ -146,53 +146,53 @@ Electron build and packaging logic is split between root workspace scripts (`pac
 
 **Root helper scripts (run from repo root):**
 
--   **`npm run fetch-binaries:macos`** -> `./fetch-binaries.sh darwin arm64`
--   **`npm run fetch-binaries:linux`** -> `./fetch-binaries.sh linux amd64`
--   **`npm run fetch-binaries:windows`** -> `./fetch-binaries.sh windows amd64`
--   **`npm run electron:pack-test`** -> run Electron build, then `electron-builder --dir` (unsigned/unpacked app output for testing packaging contents; run a `fetch-binaries:*` script first if `handler/bin` is missing)
--   **`npm run electron:pack`** -> full build + `electron-builder` distributables (DMG/EXE/AppImage/DEB depending on platform/target)
+- **`npm run fetch-binaries:macos`** -> `./fetch-binaries.sh darwin arm64`
+- **`npm run fetch-binaries:linux`** -> `./fetch-binaries.sh linux amd64`
+- **`npm run fetch-binaries:windows`** -> `./fetch-binaries.sh windows amd64`
+- **`npm run electron:pack-test`** -> run Electron build, then `electron-builder --dir` (unsigned/unpacked app output for testing packaging contents; run a `fetch-binaries:*` script first if `handler/bin` is missing)
+- **`npm run electron:pack`** -> full build + `electron-builder` distributables (DMG/EXE/AppImage/DEB depending on platform/target)
 
 Note: packaging/signing keys (for example Apple certificate/API key variables) are only needed for signed release workflows, not for local desktop development.
 
 **Electron workspace scripts (in `electron/package.json`):**
 
--   **`build:electron-api`** bundles `api/ezbids.ts` -> `electron/dist/ezbids.cjs`
--   **`build:electron-handler`** and **`build:electron-handler-scripts`** bundle `handler/*.ts` entry points -> `electron/dist/handler/*.cjs`
--   **`build:electron-python`**, **`build:electron-templates`**, **`build:electron-bids-spec`** copy runtime resources into `electron/dist`
--   **`build:electron-frontend`** triggers the UI workspace build for Electron output
--   **`build:electron-main`** and **`build:electron-preload`** build desktop entry files
--   **`build:electron`** runs the full chain above
--   **`app:dir`** and **`app:dist`** invoke `electron-builder`; **`app:build-dist`** runs full build then dist
+- **`build:electron-api`** bundles `api/ezbids.ts` -> `electron/dist/ezbids.cjs`
+- **`build:electron-handler`** and **`build:electron-handler-scripts`** bundle `handler/*.ts` entry points -> `electron/dist/handler/*.cjs`
+- **`build:electron-python`**, **`build:electron-templates`**, **`build:electron-bids-spec`** copy runtime resources into `electron/dist`
+- **`build:electron-frontend`** triggers the UI workspace build for Electron output
+- **`build:electron-main`** and **`build:electron-preload`** build desktop entry files
+- **`build:electron`** runs the full chain above
+- **`app:dir`** and **`app:dist`** invoke `electron-builder`; **`app:build-dist`** runs full build then dist
 
 **About `fetch-binaries.sh`:**
 
--   Fetches native/runtime assets from `brainlife/ezbids-binaries` release `vX.X.X` and extracts to **`handler/bin`** (0.0.5 at the time of writing this).
--   Usage: **`./fetch-binaries.sh <platform> [arch]`**, where `platform` is one of `darwin|linux|windows` and `arch` is `amd64|arm64`.
--   Requires `curl`, `jq`, `tar`, `unzip`; for private repo access set **`GITHUB_TOKEN`**.
--   Run this before packaging whenever `handler/bin` is missing/outdated for your target platform.
+- Fetches native/runtime assets from `brainlife/ezbids-binaries` release `vX.X.X` and extracts to **`handler/bin`** (0.0.5 at the time of writing this).
+- Usage: **`./fetch-binaries.sh <platform> [arch]`**, where `platform` is one of `darwin|linux|windows` and `arch` is `amd64|arm64`.
+- Requires `curl`, `jq`, `tar`, `unzip`; for private repo access set **`GITHUB_TOKEN`**.
+- Run this before packaging whenever `handler/bin` is missing/outdated for your target platform.
 
 ---
 
 #### Other developer workflow notes
 
--   **API only (no Docker)**: **`npm run dev`** runs **`ts-node-dev`** on **`./api/ezbids.ts`** (you must provide Mongo and paths yourself, e.g. `MONGO_CONNECTION_STRING`, upload/workdir env vars as in `api/config.ts`).
--   **Transpile / production API**: **`npm run prod`** (TypeScript compile then Node on `./build/ezbids.js`).
--   **Tests / style**: **`npm test`**, **`npm run lint-check`**, **`npm run style-check`** at the root; **Husky** is set up via **`npm run prepare-husky`** (also invoked from `dev.sh`).
--   **Desktop release builds**: CI and local packaging use scripts under **`electron/package.json`** (e.g. **`build:electron`**, **`app:dist`**); see **`.github/workflows/build-desktop.yml`**.
+- **API only (no Docker)**: **`npm run dev`** runs **`ts-node-dev`** on **`./api/ezbids.ts`** (you must provide Mongo and paths yourself, e.g. `MONGO_CONNECTION_STRING`, upload/workdir env vars as in `api/config.ts`).
+- **Transpile / production API**: **`npm run prod`** (TypeScript compile then Node on `./build/ezbids.js`).
+- **Tests / style**: **`npm test`**, **`npm run lint-check`**, **`npm run style-check`** at the root; **Husky** is set up via **`npm run prepare-husky`** (also invoked from `dev.sh`).
+- **Desktop release builds**: CI and local packaging use scripts under **`electron/package.json`** (e.g. **`build:electron`**, **`app:dist`**); see **`.github/workflows/build-desktop.yml`**.
 
 ### Authors
 
--   [Daniel Levitas](djlevitas208@gmail.com)\*
--   [Soichi Hayashi](soichih@gmail.com)\*
--   [Sophia Vinci-Booher](sophia.vinci-booher@vanderbilt.edu)
--   [Anibal Heinsfeld](anibalsolon@utexas.edu)
--   [Dheeraj Bhatia](dheeraj.bhatia@utexas.edu)
--   [Nicholas Lee](niconal902@gmail.com)
--   [Anthony Galassi](niconal902@gmail.com)
--   [Guiomar Niso](guiomar.niso@ctb.upm.es)
--   [Franco Pestilli]([@francopestilli](https://github.com/francopestilli))
+- [Daniel Levitas](djlevitas208@gmail.com)\*
+- [Soichi Hayashi](soichih@gmail.com)\*
+- [Sophia Vinci-Booher](sophia.vinci-booher@vanderbilt.edu)
+- [Anibal Heinsfeld](anibalsolon@utexas.edu)
+- [Dheeraj Bhatia](dheeraj.bhatia@utexas.edu)
+- [Nicholas Lee](niconal902@gmail.com)
+- [Anthony Galassi](niconal902@gmail.com)
+- [Guiomar Niso](guiomar.niso@ctb.upm.es)
+- [Franco Pestilli](<[@francopestilli](https://github.com/francopestilli)>)
 
-*   _Both authors contributed equally to this project_
+* _Both authors contributed equally to this project_
 
 ### Funding Acknowledgement
 
@@ -217,7 +217,7 @@ ezBIDS and aimport are developed by the Pestilli Lab at The University of Texas 
 
 Please cite the ezBIDS paper when you publish data converted with ezBIDS or aimport:
 
-> Levitas, D., Hayashi, S., Vinci-Booher, S., Heinsfeld, A., Bhatia, D., Lee, N., Galassi, A., Niso, G. & Pestilli, F. (2024). ezBIDS: Guided standardization of neuroimaging data interoperable with major data archives and platforms. *Scientific Data*, 11, 179. [doi:10.1038/s41597-024-02959-0](https://doi.org/10.1038/s41597-024-02959-0)
+> Levitas, D., Hayashi, S., Vinci-Booher, S., Heinsfeld, A., Bhatia, D., Lee, N., Galassi, A., Niso, G. & Pestilli, F. (2024). ezBIDS: Guided standardization of neuroimaging data interoperable with major data archives and platforms. _Scientific Data_, 11, 179. [doi:10.1038/s41597-024-02959-0](https://doi.org/10.1038/s41597-024-02959-0)
 
 ezBIDS and aimport are developed by the Pestilli Lab at The University of Texas at Austin and built on many open-source tools. **[CREDITS.md](CREDITS.md)** lists the BIDS papers to cite for your data type and every tool we build on, with its licence and citation ([`CITATION.cff`](CITATION.cff) is the machine-readable version).
 

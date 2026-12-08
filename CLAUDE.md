@@ -4,14 +4,14 @@ ezBIDS web (`api/`, `handler/`, `ui/`), ezBIDS desktop (`electron/`) and aimport
 
 ## Skills (`.claude/skills/`): load the matching one before you start
 
-| Skill | Load it when |
-|---|---|
-| `ezbids-checks-before-pr` | committing, opening or merging a PR, red CI, merge conflicts |
-| `aimport-deidentification-rules` | any change to what aimport reads, redacts, names, dates or writes |
-| `aimport-add-modality-or-format` | adding a modality, datatype, format or reader to aimport |
-| `ezbids-pinned-tools` | bumping dcm2niix, the validator, Deno, uv, Neuroglancer, binaries, `uv.lock` |
-| `ezbids-ui-style` | anything users see in `ui/`, `electron/` or the QA viewer |
-| `ezbids-release-and-deploy` | releases, tags, desktop builds, deploys, images, the `bl aimport` CLI |
+| Skill                            | Load it when                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| `ezbids-checks-before-pr`        | committing, opening or merging a PR, red CI, merge conflicts                 |
+| `aimport-deidentification-rules` | any change to what aimport reads, redacts, names, dates or writes            |
+| `aimport-add-modality-or-format` | adding a modality, datatype, format or reader to aimport                     |
+| `ezbids-pinned-tools`            | bumping dcm2niix, the validator, Deno, uv, Neuroglancer, binaries, `uv.lock` |
+| `ezbids-ui-style`                | anything users see in `ui/`, `electron/` or the QA viewer                    |
+| `ezbids-release-and-deploy`      | releases, tags, desktop builds, deploys, images, the `bl aimport` CLI        |
 
 ## Hard rules
 

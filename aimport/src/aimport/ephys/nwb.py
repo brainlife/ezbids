@@ -19,11 +19,12 @@ samples (and timestamps) from the source, chunk by chunk (``CHUNK_BYTES`` per re
 The text of an interval row (its string cells joined with ``" / "``, or the table name when it has none) is
 what the event coding sees, in ``read_meta`` (annotations) and in ``write`` (labels) alike.
 """
+
 from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -32,32 +33,139 @@ import numpy as np
 from ..scrub import redact
 from . import events
 
-EPOCH = datetime(1900, 1, 1, tzinfo=timezone.utc)
+EPOCH = datetime(1900, 1, 1, tzinfo=UTC)
 EPOCH_TEXT = "1900-01-01T00:00:00+00:00"
 NA = "n/a"
 CHUNK_BYTES = 16 * 2**20
 KEPT_NAMESPACES = ("core", "hdmf-common")
 EMPTIED_GROUPS = ("processing", "analysis", "stimulus")
-GENERAL_TEXT = ("session_description", "experimenter", "institution", "lab", "notes", "experiment_description",
-                "protocol", "identifier", "session_id", "keywords", "related_publications", "surgery", "virus",
-                "pharmacology", "slices", "stimulus", "data_collection", "source_script")
+GENERAL_TEXT = (
+    "session_description",
+    "experimenter",
+    "institution",
+    "lab",
+    "notes",
+    "experiment_description",
+    "protocol",
+    "identifier",
+    "session_id",
+    "keywords",
+    "related_publications",
+    "surgery",
+    "virus",
+    "pharmacology",
+    "slices",
+    "stimulus",
+    "data_collection",
+    "source_script",
+)
 INTERVAL_COLUMNS = ("start_time", "stop_time")
 SEX = {"M": 1, "F": 2}
-TYPE_WORDS = (("dbs", "dbs"), ("depth", "seeg"), ("seeg", "seeg"), ("shaft", "seeg"), ("grid", "ecog"),
-              ("strip", "ecog"), ("ecog", "ecog"))
+TYPE_WORDS = (
+    ("dbs", "dbs"),
+    ("depth", "seeg"),
+    ("seeg", "seeg"),
+    ("shaft", "seeg"),
+    ("grid", "ecog"),
+    ("strip", "ecog"),
+    ("ecog", "ecog"),
+)
 DEFAULT_TYPE = "seeg"
 CHANNEL_TYPES = ("seeg", "ecog", "dbs")
 STANDARD_TABLES = ("trials", "epochs", "invalid_times")
 # words an electrode location may hold to be written (anything else is n/a): brain regions and sides
-ANATOMY_WORDS = frozenset("""
-cortex cortical subcortical gray grey white matter frontal temporal parietal occipital insula insular cingulate
-anterior posterior superior inferior middle medial lateral mesial left right l r lh rh hemisphere lobe gyrus
-sulcus pole hippocampus hippocampal amygdala parahippocampal entorhinal fusiform lingual cuneus precuneus
-precentral postcentral central orbitofrontal orbital prefrontal premotor motor sensory sensorimotor
-supplementary area thalamus thalamic caudate putamen pallidus globus nucleus subthalamic accumbens striatum
-basal ganglia cerebellum cerebellar brainstem pons midbrain ventricle opercular operculum rectus angular
-supramarginal calcarine heschl transverse dorsal ventral rostral caudal anteromedial unknown and of
-""".split())
+ANATOMY_WORDS = frozenset(
+    [
+        "cortex",
+        "cortical",
+        "subcortical",
+        "gray",
+        "grey",
+        "white",
+        "matter",
+        "frontal",
+        "temporal",
+        "parietal",
+        "occipital",
+        "insula",
+        "insular",
+        "cingulate",
+        "anterior",
+        "posterior",
+        "superior",
+        "inferior",
+        "middle",
+        "medial",
+        "lateral",
+        "mesial",
+        "left",
+        "right",
+        "l",
+        "r",
+        "lh",
+        "rh",
+        "hemisphere",
+        "lobe",
+        "gyrus",
+        "sulcus",
+        "pole",
+        "hippocampus",
+        "hippocampal",
+        "amygdala",
+        "parahippocampal",
+        "entorhinal",
+        "fusiform",
+        "lingual",
+        "cuneus",
+        "precuneus",
+        "precentral",
+        "postcentral",
+        "central",
+        "orbitofrontal",
+        "orbital",
+        "prefrontal",
+        "premotor",
+        "motor",
+        "sensory",
+        "sensorimotor",
+        "supplementary",
+        "area",
+        "thalamus",
+        "thalamic",
+        "caudate",
+        "putamen",
+        "pallidus",
+        "globus",
+        "nucleus",
+        "subthalamic",
+        "accumbens",
+        "striatum",
+        "basal",
+        "ganglia",
+        "cerebellum",
+        "cerebellar",
+        "brainstem",
+        "pons",
+        "midbrain",
+        "ventricle",
+        "opercular",
+        "operculum",
+        "rectus",
+        "angular",
+        "supramarginal",
+        "calcarine",
+        "heschl",
+        "transverse",
+        "dorsal",
+        "ventral",
+        "rostral",
+        "caudal",
+        "anteromedial",
+        "unknown",
+        "and",
+        "of",
+    ]
+)
 PYNWB_DEFAULTS = frozenset({"no description", "no comments"})
 
 
@@ -93,7 +201,11 @@ def _series(f) -> list[Any]:
     acq = f.get("acquisition")
     if acq is None:
         return []
-    return [acq[k] for k in sorted(acq) if _ntype(acq[k]) == "ElectricalSeries" and "data" in acq[k]]
+    return [
+        acq[k]
+        for k in sorted(acq)
+        if _ntype(acq[k]) == "ElectricalSeries" and "data" in acq[k]
+    ]
 
 
 def _electrodes(f) -> dict[str, list]:
@@ -111,11 +223,15 @@ def _electrodes(f) -> dict[str, list]:
         if col in table and table[col].dtype.kind in "fiu":
             out[col] = [float(v) for v in table[col][()]]
     if "group_name" not in out and "group" in table:
-        out["group_name"] = [f[ref].name.rsplit("/", 1)[-1] for ref in table["group"][()]]
+        out["group_name"] = [
+            f[ref].name.rsplit("/", 1)[-1] for ref in table["group"][()]
+        ]
     out["group_name"] = out.get("group_name") or ["group"] * n
     groups = f.get("general/extracellular_ephys")
     out["group_description"] = [
-        _text(groups[g].attrs.get("description", "")) if g in groups else "" for g in out["group_name"]]
+        _text(groups[g].attrs.get("description", "")) if g in groups else ""
+        for g in out["group_name"]
+    ]
     out["n"] = [n]
     return out
 
@@ -125,7 +241,12 @@ def channel_names(f) -> list[str]:
     cols = _electrodes(f)
     n = cols.get("n", [0])[0]
     labels = cols.get("label")
-    if labels and len(labels) == n and len(set(labels)) == n and all(s.strip() for s in labels):
+    if (
+        labels
+        and len(labels) == n
+        and len(set(labels)) == n
+        and all(s.strip() for s in labels)
+    ):
         return [s.strip() for s in labels]
     return [f"ch{i + 1:03d}" for i in range(n)]
 
@@ -144,9 +265,14 @@ def group_types(f) -> dict[str, str]:
     cols = _electrodes(f)
     names = group_names(f)
     out: dict[str, str] = {}
-    for name, desc in zip(cols.get("group_name", []), cols.get("group_description", [])):
+    for name, desc in zip(
+        cols.get("group_name", []), cols.get("group_description", [])
+    ):
         low = f"{name} {desc}".lower()
-        out.setdefault(names[name], next((t for word, t in TYPE_WORDS if word in low), DEFAULT_TYPE))
+        out.setdefault(
+            names[name],
+            next((t for word, t in TYPE_WORDS if word in low), DEFAULT_TYPE),
+        )
     return out
 
 
@@ -155,7 +281,10 @@ def channel_types(f, types: dict[str, str] | None = None) -> list[str]:
     cols = _electrodes(f)
     names = group_names(f)
     guessed = group_types(f)
-    chosen = {**guessed, **{k: v for k, v in (types or {}).items() if v in CHANNEL_TYPES}}
+    chosen = {
+        **guessed,
+        **{k: v for k, v in (types or {}).items() if v in CHANNEL_TYPES},
+    }
     return [chosen[names[g]] for g in cols.get("group_name", [])]
 
 
@@ -186,12 +315,20 @@ def _sfreq(series) -> float:
 
 def _row_texts(table, name: str) -> list[str]:
     """The text of each row: its string cells joined with " / " (ragged columns expanded)."""
-    n = len(table["id"]) if "id" in table else (table["start_time"].shape[0] if "start_time" in table else 0)
+    n = (
+        len(table["id"])
+        if "id" in table
+        else (table["start_time"].shape[0] if "start_time" in table else 0)
+    )
     cells: list[list[str]] = [[] for _ in range(n)]
     colnames = [_text(c) for c in table.attrs.get("colnames", [])] or sorted(table)
     for col in colnames:
-        if col in INTERVAL_COLUMNS or col not in table or not hasattr(table[col], "dtype") \
-                or not _is_string(table[col]):
+        if (
+            col in INTERVAL_COLUMNS
+            or col not in table
+            or not hasattr(table[col], "dtype")
+            or not _is_string(table[col])
+        ):
             continue
         values = _texts(table[col])
         index = table.get(f"{col}_index")
@@ -218,7 +355,11 @@ def intervals(f) -> list[tuple[str, float, float, str]]:
         if _ntype(table) != "TimeIntervals" or "start_time" not in table:
             continue
         starts = [float(v) for v in table["start_time"][()]]
-        stops = [float(v) for v in table["stop_time"][()]] if "stop_time" in table else starts
+        stops = (
+            [float(v) for v in table["stop_time"][()]]
+            if "stop_time" in table
+            else starts
+        )
         for s, e, text in zip(starts, stops, _row_texts(table, name)):
             out.append((name, s, e, text))
     return out
@@ -226,7 +367,7 @@ def intervals(f) -> list[tuple[str, float, float, str]]:
 
 def _date(value: str):
     try:
-        return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        return datetime.fromisoformat(value.strip())
     except (TypeError, ValueError):
         return None
 
@@ -244,8 +385,14 @@ def read_meta(path: Path):
         nwb = io.read()
         meas = nwb.session_start_time
         subject = nwb.subject
-        birthday = getattr(subject, "date_of_birth", None) if subject is not None else None
-        sex = SEX.get(str(getattr(subject, "sex", "") or "").strip().upper()[:1]) if subject is not None else None
+        birthday = (
+            getattr(subject, "date_of_birth", None) if subject is not None else None
+        )
+        sex = (
+            SEX.get(str(getattr(subject, "sex", "") or "").strip().upper()[:1])
+            if subject is not None
+            else None
+        )
     with h5py.File(path, "r") as f:
         series = _series(f)
         if not series:
@@ -259,10 +406,18 @@ def read_meta(path: Path):
         rows = intervals(f)
     ch_types = [types[i] if i < len(types) else DEFAULT_TYPE for i in region]
     return RecordingInfo(
-        family="nwb", system=SYSTEM_FAMILIES["nwb"], sfreq=sfreq, n_channels=len(region), n_times=n_times,
-        duration_s=n_times / sfreq if sfreq else 0.0, ch_types=dict(Counter(ch_types)),
-        meas_date=meas, birthday=birthday.date() if isinstance(birthday, datetime) else birthday,
-        sex=sex, annotations=[(start, stop - start, text) for _, start, stop, text in rows])
+        family="nwb",
+        system=SYSTEM_FAMILIES["nwb"],
+        sfreq=sfreq,
+        n_channels=len(region),
+        n_times=n_times,
+        duration_s=n_times / sfreq if sfreq else 0.0,
+        ch_types=dict(Counter(ch_types)),
+        meas_date=meas,
+        birthday=birthday.date() if isinstance(birthday, datetime) else birthday,
+        sex=sex,
+        annotations=[(start, stop - start, text) for _, start, stop, text in rows],
+    )
 
 
 def subject_id(path: Path) -> str | None:
@@ -273,7 +428,9 @@ def subject_id(path: Path) -> str | None:
         return _text(ds[()]).strip() or None if ds is not None else None
 
 
-def recording_channels(path: Path, types: dict[str, str] | None = None) -> tuple[list[str], list[str]]:
+def recording_channels(
+    path: Path, types: dict[str, str] | None = None
+) -> tuple[list[str], list[str]]:
     """(names, types) of the first ElectricalSeries' channels, in data column order (``types``: the plan's
     generated group name -> type)."""
     import h5py
@@ -284,8 +441,10 @@ def recording_channels(path: Path, types: dict[str, str] | None = None) -> tuple
             return [], []
         names, types = channel_names(f), channel_types(f, types)
         region = _region(series[0])
-    return ([names[i] if i < len(names) else f"ch{i + 1:03d}" for i in region],
-            [types[i] if i < len(types) else DEFAULT_TYPE for i in region])
+    return (
+        [names[i] if i < len(names) else f"ch{i + 1:03d}" for i in region],
+        [types[i] if i < len(types) else DEFAULT_TYPE for i in region],
+    )
 
 
 def collect(t, path: Path) -> None:
@@ -343,12 +502,14 @@ def collect(t, path: Path) -> None:
             if safe_location(location) == NA:
                 t.text(location)
         for name in set(cols.get("group_name", [])):
-            t.label(name)  # group names are never written (generated names): harvested for redaction elsewhere
+            t.label(
+                name
+            )  # group names are never written (generated names): harvested for redaction elsewhere
         acq = f.get("acquisition")
-        for name in (acq or {}):
+        for name in acq or {}:
             t.label(name)
         group = f.get("intervals")
-        for name in (group or {}):
+        for name in group or {}:
             if name not in STANDARD_TABLES:
                 t.label(name)
         devices = f.get("general/devices")
@@ -384,11 +545,17 @@ def _iterator(ds, chunk_bytes: int):
     class _Rows(GenericDataChunkIterator):
         def __init__(self, source) -> None:
             self._source = source
-            row = int(np.prod(source.shape[1:])) * source.dtype.itemsize if source.ndim > 1 else source.dtype.itemsize
+            row = (
+                int(np.prod(source.shape[1:])) * source.dtype.itemsize
+                if source.ndim > 1
+                else source.dtype.itemsize
+            )
             rows = max(1, min(source.shape[0], chunk_bytes // max(1, row)))
             shape = (rows, *source.shape[1:])
             chunk = (max(1, min(rows, 2**20 // max(1, row))), *source.shape[1:])
-            super().__init__(buffer_shape=shape, chunk_shape=chunk, display_progress=False)
+            super().__init__(
+                buffer_shape=shape, chunk_shape=chunk, display_progress=False
+            )
 
         def _get_data(self, selection):
             return self._source[selection]
@@ -408,9 +575,17 @@ def _location(text: str, terms: set[str]) -> str:
     return loc if loc == NA or redact(loc, terms) == loc else NA
 
 
-def write(src: Path, dest: Path, subject_label: str, labels: dict[str, str], renames: dict[str, str], *,
-          terms: set[str] | None = None, chunk_bytes: int = CHUNK_BYTES,
-          group_types: dict[str, str] | None = None) -> dict:
+def write(
+    src: Path,
+    dest: Path,
+    subject_label: str,
+    labels: dict[str, str],
+    renames: dict[str, str],
+    *,
+    terms: set[str] | None = None,
+    chunk_bytes: int = CHUNK_BYTES,
+    group_types: dict[str, str] | None = None,
+) -> dict:
     """Write a de-identified NWB file at ``dest``; returns what the BIDS sidecars need (``ieeg_sidecars``).
 
     ``labels``: normalised original row text -> the label written (``events.label``); ``renames``: original
@@ -436,53 +611,86 @@ def write(src: Path, dest: Path, subject_label: str, labels: dict[str, str], ren
         generated = group_names(f)
         rows = intervals(f)
         subj = f.get("general/subject")
-        species = _text(subj["species"][()]).strip() if subj is not None and "species" in subj else None
-        sex = _text(subj["sex"][()]).strip().upper()[:1] if subj is not None and "sex" in subj else None
+        species = (
+            _text(subj["species"][()]).strip()
+            if subj is not None and "species" in subj
+            else None
+        )
+        sex = (
+            _text(subj["sex"][()]).strip().upper()[:1]
+            if subj is not None and "sex" in subj
+            else None
+        )
 
-        nwb = NWBFile(session_description=NA, identifier=str(uuid.uuid4()), session_start_time=EPOCH,
-                      timestamps_reference_time=EPOCH, file_create_date=[EPOCH])
-        nwb.subject = Subject(subject_id=subject_label,
-                              species=redact(species, terms) if species else None,
-                              sex=sex if sex in ("M", "F", "U", "O") else "U")
+        nwb = NWBFile(
+            session_description=NA,
+            identifier=str(uuid.uuid4()),
+            session_start_time=EPOCH,
+            timestamps_reference_time=EPOCH,
+            file_create_date=[EPOCH],
+        )
+        nwb.subject = Subject(
+            subject_id=subject_label,
+            species=redact(species, terms) if species else None,
+            sex=sex if sex in ("M", "F", "U", "O") else "U",
+        )
         device = nwb.create_device(name="amplifier", description=NA)
         n = cols.get("n", [0])[0]
         groups: dict[str, Any] = {}
         for g, loc in zip(cols["group_name"], cols.get("location", [NA] * n)):
             if g not in groups:
-                groups[g] = nwb.create_electrode_group(name=generated[g], description=NA,
-                                                       location=_location(loc, terms), device=device)
+                groups[g] = nwb.create_electrode_group(
+                    name=generated[g],
+                    description=NA,
+                    location=_location(loc, terms),
+                    device=device,
+                )
         nwb.add_electrode_column(name="label", description="electrode label")
         coords = {k: cols.get(k) for k in ("x", "y", "z", "imp")}
         for i in range(n):
             kw = {k: (v[i] if v else None) for k, v in coords.items() if v}
-            nwb.add_electrode(group=groups[cols["group_name"][i]],
-                              location=_location(cols.get("location", [NA] * n)[i], terms),
-                              label=names[i], **kw)
+            nwb.add_electrode(
+                group=groups[cols["group_name"][i]],
+                location=_location(cols.get("location", [NA] * n)[i], terms),
+                label=names[i],
+                **kw,
+            )
 
         written_series = []
         for k, s in enumerate(series, 1):
             region = _region(s)
             data_attrs = s["data"].attrs
-            kw: dict[str, Any] = dict(
-                name="ElectricalSeries" if k == 1 else f"ElectricalSeries{k}",
-                data=_iterator(s["data"], chunk_bytes),
-                electrodes=nwb.create_electrode_table_region(region, "the recorded electrodes"),
-                conversion=float(data_attrs.get("conversion", 1.0)),
-                offset=float(data_attrs.get("offset", 0.0)),
-                resolution=float(data_attrs.get("resolution", -1.0)),
-                description=NA, comments=NA)
+            kw: dict[str, Any] = {
+                "name": "ElectricalSeries" if k == 1 else f"ElectricalSeries{k}",
+                "data": _iterator(s["data"], chunk_bytes),
+                "electrodes": nwb.create_electrode_table_region(
+                    region, "the recorded electrodes"
+                ),
+                "conversion": float(data_attrs.get("conversion", 1.0)),
+                "offset": float(data_attrs.get("offset", 0.0)),
+                "resolution": float(data_attrs.get("resolution", -1.0)),
+                "description": NA,
+                "comments": NA,
+            }
             if "starting_time" in s:
-                kw.update(rate=float(s["starting_time"].attrs["rate"]), starting_time=float(s["starting_time"][()]))
+                kw.update(
+                    rate=float(s["starting_time"].attrs["rate"]),
+                    starting_time=float(s["starting_time"][()]),
+                )
             else:
                 kw.update(timestamps=_iterator(s["timestamps"], chunk_bytes))
             if "channel_conversion" in s:
-                kw["channel_conversion"] = np.asarray(s["channel_conversion"][()], dtype=float)
+                kw["channel_conversion"] = np.asarray(
+                    s["channel_conversion"][()], dtype=float
+                )
             nwb.add_acquisition(ElectricalSeries(**kw))
             written_series.append((kw["name"], region))
 
         tables: dict[str, list[tuple[float, float, str]]] = {}
         for table, start, stop, text in rows:
-            tables.setdefault(table, []).append((start, stop, events.label(text, labels)))
+            tables.setdefault(table, []).append(
+                (start, stop, events.label(text, labels))
+            )
         for k, (table, items) in enumerate(tables.items(), 1):
             name = table if table in STANDARD_TABLES else f"intervals_{k:03d}"
             ti = TimeIntervals(name=name, description=NA)
@@ -500,7 +708,9 @@ def write(src: Path, dest: Path, subject_label: str, labels: dict[str, str], ren
 
         dest.parent.mkdir(parents=True, exist_ok=True)
         with NWBHDF5IO(str(dest), "w") as io:
-            io.write(nwb, cache_spec=False)  # no cached schema text (library authors, examples)
+            io.write(
+                nwb, cache_spec=False
+            )  # no cached schema text (library authors, examples)
         first = series[0]
         sfreq = _sfreq(first)
         n_times = int(first["data"].shape[0])
@@ -508,11 +718,24 @@ def write(src: Path, dest: Path, subject_label: str, labels: dict[str, str], ren
     _prune(dest)
     region = written_series[0][1]
     return {
-        "sfreq": sfreq, "n_times": n_times, "unit": unit,
-        "channels": [(names[i], types[i] if i < len(types) else DEFAULT_TYPE) for i in region],
-        "electrodes": [(names[i], *(coords[c][i] if coords[c] else None for c in ("x", "y", "z")),
-                        groups[cols["group_name"][i]].name) for i in range(n)],
-        "events": sorted((start, stop - start, events.label(text, labels)) for _, start, stop, text in rows),
+        "sfreq": sfreq,
+        "n_times": n_times,
+        "unit": unit,
+        "channels": [
+            (names[i], types[i] if i < len(types) else DEFAULT_TYPE) for i in region
+        ],
+        "electrodes": [
+            (
+                names[i],
+                *(coords[c][i] if coords[c] else None for c in ("x", "y", "z")),
+                groups[cols["group_name"][i]].name,
+            )
+            for i in range(n)
+        ],
+        "events": sorted(
+            (start, stop - start, events.label(text, labels))
+            for _, start, stop, text in rows
+        ),
     }
 
 
@@ -554,8 +777,12 @@ def to_raw(path: Path, group_types: dict[str, str] | None = None):
     info = mne.create_info(names, sfreq, types, verbose=False)
     raw = mne.io.RawArray(data.T, info, verbose=False)
     if rows:
-        raw.set_annotations(mne.Annotations([r[1] for r in rows], [r[2] - r[1] for r in rows],
-                                            [r[3] for r in rows]), verbose="error")
+        raw.set_annotations(
+            mne.Annotations(
+                [r[1] for r in rows], [r[2] - r[1] for r in rows], [r[3] for r in rows]
+            ),
+            verbose="error",
+        )
     return raw
 
 
@@ -583,15 +810,22 @@ class Series:
             self._data = s["data"]
             names, types = channel_names(self._f), channel_types(self._f)
             region = _region(s)
-            self.ch_names = [names[i] if i < len(names) else f"ch{i + 1:03d}" for i in region]
-            self.ch_types = [types[i] if i < len(types) else DEFAULT_TYPE for i in region]
+            self.ch_names = [
+                names[i] if i < len(names) else f"ch{i + 1:03d}" for i in region
+            ]
+            self.ch_types = [
+                types[i] if i < len(types) else DEFAULT_TYPE for i in region
+            ]
             self.sfreq = _sfreq(s)
             self.n_times = int(self._data.shape[0])
             attrs = self._data.attrs
             self._conversion = float(attrs.get("conversion", 1.0))
             self._offset = float(attrs.get("offset", 0.0))
-            self._channel_conversion = (np.asarray(s["channel_conversion"][()], dtype=float)
-                                        if "channel_conversion" in s else None)
+            self._channel_conversion = (
+                np.asarray(s["channel_conversion"][()], dtype=float)
+                if "channel_conversion" in s
+                else None
+            )
         except Exception:
             self._f.close()
             raise

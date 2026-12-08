@@ -17,10 +17,10 @@ Agents never deploy, push images or tag releases: they prepare and test, a maint
 
 ## Desktop
 
-| Workflow | Trigger | What it does |
-|---|---|---|
+| Workflow                                           | Trigger                                                                                     | What it does                                                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `desktop-smoke-test.yml` "Desktop pack smoke test" | `workflow_dispatch` (`gh workflow run desktop-smoke-test.yml --ref <branch>`) and `v*` tags | unsigned `--dir` pack on mac arm64, Linux x64, Windows x64; packaged binaries, aimport engine scan -> `validated`, app launch |
-| `build-desktop.yml` "Build Desktop App" | `v*` tags only | creates the GitHub release, signs + notarizes mac, builds dmg / NSIS exe / AppImage + deb, uploads them |
+| `build-desktop.yml` "Build Desktop App"            | `v*` tags only                                                                              | creates the GitHub release, signs + notarizes mac, builds dmg / NSIS exe / AppImage + deb, uploads them                       |
 
 1. Run the smoke test on the release branch by hand and get it green before anyone tags.
 2. A maintainer pushes the `v*` tag; both workflows run. Check the release assets.

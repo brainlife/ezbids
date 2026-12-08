@@ -21,15 +21,15 @@ Everything below goes in the same PR. Load `aimport-deidentification-rules` firs
 
 ## Quick reference
 
-| What | Where |
-|---|---|
-| Module interface | `aimport/src/aimport/modality.py` |
-| BIDS -> brainlife map | `aimport/src/aimport/data/bids_brainlife_map.yaml` |
+| What                        | Where                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| Module interface            | `aimport/src/aimport/modality.py`                                               |
+| BIDS -> brainlife map       | `aimport/src/aimport/data/bids_brainlife_map.yaml`                              |
 | Draft datatypes (generated) | `aimport/src/aimport/data/datatype_drafts/`, `aimport/tools/draft_datatypes.py` |
-| Test datasets | `aimport/tests/DATASETS.md` |
-| Citations / licences | `CREDITS.md`, `CITATION.cff` |
-| Landing statuses | `ui/src/features/landing/landing/data.ts` |
-| QA viewer | `aimport/src/aimport/viewer.py`, `aimport/viewer-client/` |
+| Test datasets               | `aimport/tests/DATASETS.md`                                                     |
+| Citations / licences        | `CREDITS.md`, `CITATION.cff`                                                    |
+| Landing statuses            | `ui/src/features/landing/landing/data.ts`                                       |
+| QA viewer                   | `aimport/src/aimport/viewer.py`, `aimport/viewer-client/`                       |
 
 ## Common mistakes
 

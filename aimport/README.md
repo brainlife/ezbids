@@ -112,39 +112,39 @@ All examples use `T="Authorization: Bearer $AIMPORT_TOKEN"` and `U=http://localh
    ID to its session labels already in the project, e.g. `{"01": ["1", "2"]}`) does the same for session
    labels; `target` is `bids` (default) or `datatypes`.
 
-   ```
-   curl -s -X POST $U/scan -H "$T" -H 'Content-Type: application/json' \
-     -d '{"project_id": "my-project", "existing_subjects": [], "target": "bids"}'
-   ```
+    ```
+    curl -s -X POST $U/scan -H "$T" -H 'Content-Type: application/json' \
+      -d '{"project_id": "my-project", "existing_subjects": [], "target": "bids"}'
+    ```
 
 2. **Wait.** `GET /status` gives `stage` (`idle`, `scanning`, `planned`, `executing`, `validated`,
    `invalid`, `failed`), a message and warnings. `GET /events` is a server-sent-events stream of the same
    changes (it ends at `planned`, `validated`, `invalid` or `failed`). While a run is busy, editing or starting another gets 409.
 
-   ```
-   curl -s $U/status -H "$T"
-   curl -sN $U/events -H "$T"
-   ```
+    ```
+    curl -s $U/status -H "$T"
+    curl -sN $U/events -H "$T"
+    ```
 
 3. **Read the plan.** `GET /plan` returns the series entries and the ancillary files.
 
-   ```
-   curl -s $U/plan -H "$T"
-   ```
+    ```
+    curl -s $U/plan -H "$T"
+    ```
 
-   Fields of a series entry a reviewer can edit: `subject`, `session`, `datatype`, `suffix`, `entities`
-   (for example `{"task": "rest", "run": "1"}`), `deface`, `exclude`, and the brainlife mapping
-   (`brainlife_datatype`, `brainlife_tags`). Every other field is read-only and an edit to it is refused
-   (422): `id`, `series_idx`, `subject_idx`, `session_idx`, `deface_opt_out` (set when a reviewer turns
-   defacing off for an anatomical image; without it the writer refuses to write that image undefaced),
-   `brainlife_by_person` (set when a reviewer sets the brainlife mapping; later edits keep that mapping
-   until the entry's `datatype`, `suffix` or `entities` change), and
-   the context the engine derives again after every edit: `source` (`heuristic`, `agent`, `person` or `none`), `confidence`, `reason`,
-   `agent_note` (when the agent disagrees with the heuristic), `status` (`ok`, `unknown`, `unsupported`,
-   `excluded_by_default`; secondary-capture and report series are excluded by default because identifiers
-   can be burned into pixels). Plan-level fields: `dataset_name`, `readme`, `dataset_description`
-   (Authors, License, Funding, EthicsApprovals, ReferencesAndLinks, DatasetDOI, HowToAcknowledge,
-   Acknowledgements), `deface_method`, `warnings`.
+    Fields of a series entry a reviewer can edit: `subject`, `session`, `datatype`, `suffix`, `entities`
+    (for example `{"task": "rest", "run": "1"}`), `deface`, `exclude`, and the brainlife mapping
+    (`brainlife_datatype`, `brainlife_tags`). Every other field is read-only and an edit to it is refused
+    (422): `id`, `series_idx`, `subject_idx`, `session_idx`, `deface_opt_out` (set when a reviewer turns
+    defacing off for an anatomical image; without it the writer refuses to write that image undefaced),
+    `brainlife_by_person` (set when a reviewer sets the brainlife mapping; later edits keep that mapping
+    until the entry's `datatype`, `suffix` or `entities` change), and
+    the context the engine derives again after every edit: `source` (`heuristic`, `agent`, `person` or `none`), `confidence`, `reason`,
+    `agent_note` (when the agent disagrees with the heuristic), `status` (`ok`, `unknown`, `unsupported`,
+    `excluded_by_default`; secondary-capture and report series are excluded by default because identifiers
+    can be burned into pixels). Plan-level fields: `dataset_name`, `readme`, `dataset_description`
+    (Authors, License, Funding, EthicsApprovals, ReferencesAndLinks, DatasetDOI, HowToAcknowledge,
+    Acknowledgements), `deface_method`, `warnings`.
 
 4. **Edit.** `PATCH /plan` takes any of `edits`, `ancillary_edits`, `dataset_description`, `dataset_name`
    `readme` and `event_names`. Edits are applied all or nothing; a bad one answers 422 and changes nothing. A `subject`
@@ -152,36 +152,36 @@ All examples use `T="Authorization: Bearer $AIMPORT_TOKEN"` and `U=http://localh
    `existing_subjects`, is refused, and the new ID is recorded in the pseudonym key when the plan is
    executed (so a later import of that person gets it).
 
-   `event_names` names the codes of EEG/MEG/iEEG/NIRS/EMG events (`{"E001": "eyes closed"}`). An event
-   text is kept only when it is a safe label (a number, `Stimulus/S  1`, `BAD_*`, `Sleep stage N2`, a
-   word such as `rest` or `target`, ...) holding no identifying term; any other text becomes `E001`,
-   `E002`, ... and the original stays in `work/ephys/events.json`, never in the plan, the API or the
-   output. A name is 1 to 40 letters, digits, spaces or `_ . / + -`; an unknown code, a bad name or a
-   name holding an identifying term (also with `_ . - / +` written differently), or two codes given one name, answers 400. Kept labels are written exactly as in the recording (texts differing only in case or spacing share the label least by case-folded text). The written `trial_type` is the name. Channel names
-   that hold an identifying term (or are not plain, or longer than 32 characters) are renamed
-   `<type>_<NNN>`, for example `eeg_002`; 10-20 and sensor names stay.
+    `event_names` names the codes of EEG/MEG/iEEG/NIRS/EMG events (`{"E001": "eyes closed"}`). An event
+    text is kept only when it is a safe label (a number, `Stimulus/S  1`, `BAD_*`, `Sleep stage N2`, a
+    word such as `rest` or `target`, ...) holding no identifying term; any other text becomes `E001`,
+    `E002`, ... and the original stays in `work/ephys/events.json`, never in the plan, the API or the
+    output. A name is 1 to 40 letters, digits, spaces or `_ . / + -`; an unknown code, a bad name or a
+    name holding an identifying term (also with `_ . - / +` written differently), or two codes given one name, answers 400. Kept labels are written exactly as in the recording (texts differing only in case or spacing share the label least by case-folded text). The written `trial_type` is the name. Channel names
+    that hold an identifying term (or are not plain, or longer than 32 characters) are renamed
+    `<type>_<NNN>`, for example `eeg_002`; 10-20 and sensor names stay.
 
-   Electrophysiology entries (`modality: "ephys"`) are planned from the recordings' headers:
-   - **Subject**: recordings in one `sub-<label>` folder are one person; when the MRI part of the same
-     import used that folder, they get that MRI subject's ID. Otherwise the ID comes from the pseudonym
-     key (the header's patient ID, else its name, else a run-local identity). MEG empty-room recordings
-     go to the literal subject `emptyroom` (task `noise`), which is never a key or project subject and
-     cannot be renamed.
-   - **Session**: the input's `ses-` label when it is usable (a date-like or identifying label, such as
-     MNE-BIDS's `ses-YYYYMMDD`, counts as none); otherwise `01`, `02`, ... by recording day when a subject
-     was recorded on more than one day; otherwise none.
-   - **Run**: the input's `run-` labels when every recording sharing a BIDS name (subject, session, task,
-     acq, datatype) has a usable, distinct one; otherwise, when several share a name, `1`, `2`, ... by
-     recording time.
-   - `ephys_format` (editable) is the output format, one of `BrainVision`/`EDF`/`BDF` (eeg),
-     `BrainVision`/`EDF` (ieeg; `NWB` for NWB input), `EDF`/`BDF` (emg), `FIF` (meg), `SNIRF` (nirs);
-     `keep_headshape` (editable, meg and eeg) keeps the head-shape points, which are dropped by default.
+    Electrophysiology entries (`modality: "ephys"`) are planned from the recordings' headers:
+    - **Subject**: recordings in one `sub-<label>` folder are one person; when the MRI part of the same
+      import used that folder, they get that MRI subject's ID. Otherwise the ID comes from the pseudonym
+      key (the header's patient ID, else its name, else a run-local identity). MEG empty-room recordings
+      go to the literal subject `emptyroom` (task `noise`), which is never a key or project subject and
+      cannot be renamed.
+    - **Session**: the input's `ses-` label when it is usable (a date-like or identifying label, such as
+      MNE-BIDS's `ses-YYYYMMDD`, counts as none); otherwise `01`, `02`, ... by recording day when a subject
+      was recorded on more than one day; otherwise none.
+    - **Run**: the input's `run-` labels when every recording sharing a BIDS name (subject, session, task,
+      acq, datatype) has a usable, distinct one; otherwise, when several share a name, `1`, `2`, ... by
+      recording time.
+    - `ephys_format` (editable) is the output format, one of `BrainVision`/`EDF`/`BDF` (eeg),
+      `BrainVision`/`EDF` (ieeg; `NWB` for NWB input), `EDF`/`BDF` (emg), `FIF` (meg), `SNIRF` (nirs);
+      `keep_headshape` (editable, meg and eeg) keeps the head-shape points, which are dropped by default.
 
-   ```
-   curl -s -X PATCH $U/plan -H "$T" -H 'Content-Type: application/json' \
-     -d '{"edits": [{"id": "<entry id>", "entities": {"task": "rest"}, "exclude": false}],
-          "dataset_name": "Resting-state pilot", "readme": "Pilot scans, 10 participants."}'
-   ```
+    ```
+    curl -s -X PATCH $U/plan -H "$T" -H 'Content-Type: application/json' \
+      -d '{"edits": [{"id": "<entry id>", "entities": {"task": "rest"}, "exclude": false}],
+           "dataset_name": "Resting-state pilot", "readme": "Pilot scans, 10 participants."}'
+    ```
 
 5. **Ancillary files.** The input's non-imaging files (participants, phenotype, README, CHANGES, LICENSE,
    CITATION, inherited sidecars, events, folders) are listed in the plan as `ancillary` entries with an
@@ -190,18 +190,18 @@ All examples use `T="Authorization: Bearer $AIMPORT_TOKEN"` and `U=http://localh
    will be written, with the reviewer's action, column choices and edited content applied (`content` is
    null for a dropped, locked or folder entry). Locked entries may only be dropped.
 
-   ```
-   curl -s $U/ancillary/a8 -H "$T"
-   curl -s -X PATCH $U/plan -H "$T" -H 'Content-Type: application/json' \
-     -d '{"ancillary_edits": [{"id": "a8", "columns": {"notes": "drop"}},
-                              {"id": "a3", "content": "Plain text of the README"}]}'
-   ```
+    ```
+    curl -s $U/ancillary/a8 -H "$T"
+    curl -s -X PATCH $U/plan -H "$T" -H 'Content-Type: application/json' \
+      -d '{"ancillary_edits": [{"id": "a8", "columns": {"notes": "drop"}},
+                               {"id": "a3", "content": "Plain text of the README"}]}'
+    ```
 
 6. **Approve.** Choose the defacing method here (see below). Any later edit un-approves the plan.
 
-   ```
-   curl -s -X POST $U/approve -H "$T" -H 'Content-Type: application/json' -d '{"deface_method": "pydeface"}'
-   ```
+    ```
+    curl -s -X POST $U/approve -H "$T" -H 'Content-Type: application/json' -d '{"deface_method": "pydeface"}'
+    ```
 
 7. **Execute.** Writes the BIDS output, defaces, validates. Poll `/status` or follow `/events` until
    `validated` (no validator errors), `invalid` (the output was written but the validator reported errors;
@@ -214,17 +214,17 @@ All examples use `T="Authorization: Bearer $AIMPORT_TOKEN"` and `U=http://localh
    `<work>/ezbids.log`, where ezBIDS's own output is kept. Only the plan of the last scan can be executed: a
    new scan removes the previous plan, even if the scan then fails.
 
-   ```
-   curl -s -X POST $U/execute -H "$T"
-   ```
+    ```
+    curl -s -X POST $U/execute -H "$T"
+    ```
 
 8. **Preview.** After `validated` or `invalid`, `GET /preview/<entry id>?which=defaced|original&index=0` returns the image
    file (for a viewer such as NiiVue), so you can compare before and after defacing. It and the QA viewer's
    `/qa/data` (below) are the only routes that return image data, and only to this computer.
 
-   ```
-   curl -s "$U/preview/<entry id>?which=original" -H "$T" -o original.nii.gz
-   ```
+    ```
+    curl -s "$U/preview/<entry id>?which=original" -H "$T" -o original.nii.gz
+    ```
 
 ## Electrophysiology and optical
 
@@ -232,13 +232,13 @@ aimport also imports EEG, MEG, iEEG, fNIRS and EMG recordings, alone or beside M
 recording is converted (never copied) to a BIDS format and de-identified before it is written; the details are
 in [Electrophysiology output](#electrophysiology-output).
 
-| Datatype | Accepted input | Written as (`ephys_format`, first is the default) |
-|---|---|---|
-| eeg | EDF/EDF+, BDF, GDF, BrainVision, EEGLAB, Neuroscan `.cnt`, Nihon Kohden, Persyst, FIF | BrainVision, EDF, BDF |
-| ieeg | the EEG formats, NWB | BrainVision, EDF (NWB input: NWB) |
-| emg | the EEG formats with EMG channels | EDF, BDF (BDF input: BDF) |
-| meg | FIF, CTF `.ds`, KIT, BTi/4D | FIF |
-| nirs | SNIRF, NIRx, Hitachi | SNIRF |
+| Datatype | Accepted input                                                                        | Written as (`ephys_format`, first is the default) |
+| -------- | ------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| eeg      | EDF/EDF+, BDF, GDF, BrainVision, EEGLAB, Neuroscan `.cnt`, Nihon Kohden, Persyst, FIF | BrainVision, EDF, BDF                             |
+| ieeg     | the EEG formats, NWB                                                                  | BrainVision, EDF (NWB input: NWB)                 |
+| emg      | the EEG formats with EMG channels                                                     | EDF, BDF (BDF input: BDF)                         |
+| meg      | FIF, CTF `.ds`, KIT, BTi/4D                                                           | FIF                                               |
+| nirs     | SNIRF, NIRx, Hitachi                                                                  | SNIRF                                             |
 
 The datatype comes from a BIDS datatype folder, else the recording system, else the channel types. Change the
 format with a plan edit: `{"edits": [{"id": "<entry id>", "ephys_format": "EDF"}]}`. Recordings aimport cannot
@@ -278,20 +278,21 @@ are in "Image details" below; in short:
   a short code like `A12`, or a tissue word like `brain` or `left`) and found nowhere else, else renumbered with
   "label renumbered: not a safe label" in the entry's reason.
 - **Not read, and said so in the plan** (the entry is `unsupported` and excluded):
-  - `.vsi`, `.oib`, `.oif`, `.ims`, `.lsm`, `.scn`, `.mrxs`: "needs Bio-Formats (not included): export to OME-TIFF
-    or OME-Zarr first";
-  - raw PS-OCT `.dat` tiles: "raw interferometer data: reconstruct first";
-  - tiles of one plane: "tile mosaic: stitch first (aimport converts single images and VISoR stacks)";
-  - PNG and JPEG images of a BIDS dataset: "PNG and JPEG images are not read: export to OME-TIFF or OME-Zarr first";
-  - BIDS `photo` files: "photographs are not imported";
-  - `.czi` where CZI support is not installed (the ezBIDS desktop app): "CZI support is not installed in this
-    build (GPL-licensed reader); export to OME-TIFF or use the Docker engine". CZI is read by bioio-czi
-    (aicspylibczi), which is GPL-3.0, so it is the optional extra `aimport[czi]`: the engine image installs it
-    (`--extra czi`), the desktop runtime leaves it out.
+    - `.vsi`, `.oib`, `.oif`, `.ims`, `.lsm`, `.scn`, `.mrxs`: "needs Bio-Formats (not included): export to OME-TIFF
+      or OME-Zarr first";
+    - raw PS-OCT `.dat` tiles: "raw interferometer data: reconstruct first";
+    - tiles of one plane: "tile mosaic: stitch first (aimport converts single images and VISoR stacks)";
+    - PNG and JPEG images of a BIDS dataset: "PNG and JPEG images are not read: export to OME-TIFF or OME-Zarr first";
+    - BIDS `photo` files: "photographs are not imported";
+    - `.czi` where CZI support is not installed (the ezBIDS desktop app): "CZI support is not installed in this
+      build (GPL-licensed reader); export to OME-TIFF or use the Docker engine". CZI is read by bioio-czi
+      (aicspylibczi), which is GPL-3.0, so it is the optional extra `aimport[czi]`: the engine image installs it
+      (`--extra czi`), the desktop runtime leaves it out.
 
-  When an approved plan would write no image at all, `POST /execute` answers 400 "nothing to write: every entry is
-  excluded or unsupported" and the stage stays `planned`.
-- **Reference or conversion.** An OME-Zarr input is a *reference dataset*: aimport writes only new metadata and a
+    When an approved plan would write no image at all, `POST /execute` answers 400 "nothing to write: every entry is
+    excluded or unsupported" and the stage stays `planned`.
+
+- **Reference or conversion.** An OME-Zarr input is a _reference dataset_: aimport writes only new metadata and a
   local chunk map, and the chunks stay where they are (they are read from there by the QA viewer and by
   `bl aimport` when uploading). Everything else is converted to OME-Zarr. The plan shows each entry's
   `write_mode` and `output_bytes`, and warns how much conversion writes to the work folder ("conversion writes
@@ -321,10 +322,10 @@ at every written image, and at each defaced image against its original, before a
 
 1. Ask for a one-time code (bearer token, like every other call):
 
-   ```
-   curl -s -X POST $U/viewer/session -H "$T"
-   # {"code": "<32 hex>", "url": "/viewer/open?code=<32 hex>"}
-   ```
+    ```
+    curl -s -X POST $U/viewer/session -H "$T"
+    # {"code": "<32 hex>", "url": "/viewer/open?code=<32 hex>"}
+    ```
 
 2. Open `$U` + `url` in a browser on the same computer within 60 seconds. The code works once; it is traded
    for a session cookie (HttpOnly, SameSite=Strict, valid until the engine stops) and the browser lands on
@@ -446,11 +447,11 @@ What it serves, and why it stays local:
 
 The model is chosen with one setting, `AIMPORT_MODEL`. The default is `claude-opus-5-5`.
 
-| `AIMPORT_MODEL` starts with | Provider | Environment needed |
-|---|---|---|
-| `claude` | Anthropic | `ANTHROPIC_API_KEY` |
-| `gpt`, `o1`, `o3` | OpenAI | `OPENAI_API_KEY` |
-| `qwen` | Qwen through Ollama or DashScope | `OLLAMA_BASE_URL` (a local model: nothing leaves the machine) or `DASHSCOPE_API_KEY` |
+| `AIMPORT_MODEL` starts with | Provider                         | Environment needed                                                                   |
+| --------------------------- | -------------------------------- | ------------------------------------------------------------------------------------ |
+| `claude`                    | Anthropic                        | `ANTHROPIC_API_KEY`                                                                  |
+| `gpt`, `o1`, `o3`           | OpenAI                           | `OPENAI_API_KEY`                                                                     |
+| `qwen`                      | Qwen through Ollama or DashScope | `OLLAMA_BASE_URL` (a local model: nothing leaves the machine) or `DASHSCOPE_API_KEY` |
 
 Pass the variables into the container with `-e` (for a local Ollama from Docker Desktop,
 `OLLAMA_BASE_URL=http://host.docker.internal:11434`). The model sees only the scrubbed view described
@@ -624,11 +625,11 @@ entry's `ephys_format` (never a copy of the source file):
 - Microscopy (`micr`) packages, locked for Python 3.11 (the image): bioio 3.7.1, bioio-czi 4.1.0 (aicspylibczi; the GPL-3.0 extra `aimport[czi]`, installed in the image, not in the desktop app), bioio-nd2 2.5.0, bioio-lif 2.0.1, tifffile 2026.3.3, ome-types 0.7.0, zarr 3.1.6, fsspec[http] 2026.9.0, dask[array] 2026.11.0, ngff-zarr 0.53.0, scipy 1.17.1, h5py 3.16.0. All have wheels for manylinux x86_64 and macOS arm64.
 - Electrophysiology and optical (`eeg`, `meg`, `ieeg`, `nirs`, `emg`) packages, locked for Python 3.11 (the image): mne 1.13.2, mne-bids 0.20.0, edfio 0.4.18 (EDF/BDF export), pybv 0.8.1 (BrainVision export), defusedxml 0.7.1, pynwb 4.2.0, matplotlib 3.11.2 (h5py 3.16.0 as above); neo 0.14.6 is the optional extra `aimport[neo]` (Blackrock) and is not in the image. All have wheels for manylinux x86_64 and macOS arm64 (pure Python, or binary wheels for matplotlib, contourpy, kiwisolver, pillow and rpds-py).
 - Ephys capability ruling (Task 1, `tests/test_ephys_capability.py`), which sets `ephys.OUTPUT_FORMATS` and `ephys.MNE_READERS`:
-  - every reader family resolves in MNE 1.13.2, MEF3 included (`read_raw_mef`); that reader imports `pymef` (MNE's optional extra, not an aimport dependency) when it opens a file, and neo has no MEF3 reader, so MEF3 input cannot be read in the image as it stands;
-  - MNE-BIDS anonymize with an explicit `format=` writes new files (no output byte-identical to the source) for eeg-BrainVision, eeg-EDF, ieeg-BrainVision (EDF source) and meg-FIF (CTF source);
-  - MNE-BIDS writes `datatype="emg"` as EDF and as BDF (`emg_placement` is required), and EEG as BDF, so BDF stays an output format;
-  - MNE-BIDS writes NIRS from an h5py-written SNIRF with `anonymize=None`: `_nirs.snirf`, `_nirs.json`, `_channels.tsv`, plus `sub-<label>_optodes.tsv` and `sub-<label>_coordsystem.json` (no task entity);
-  - the pinned validator passes the bids-examples `eeg`, `ieeg`, `meg` (`ds000247`), `fnirs` and all eight `emg_*` sets with bids-examples' CI flags (`--config default-config.json`, which ignores `EMPTY_FILE`, and `--ignoreNiftiHeaders`).
+    - every reader family resolves in MNE 1.13.2, MEF3 included (`read_raw_mef`); that reader imports `pymef` (MNE's optional extra, not an aimport dependency) when it opens a file, and neo has no MEF3 reader, so MEF3 input cannot be read in the image as it stands;
+    - MNE-BIDS anonymize with an explicit `format=` writes new files (no output byte-identical to the source) for eeg-BrainVision, eeg-EDF, ieeg-BrainVision (EDF source) and meg-FIF (CTF source);
+    - MNE-BIDS writes `datatype="emg"` as EDF and as BDF (`emg_placement` is required), and EEG as BDF, so BDF stays an output format;
+    - MNE-BIDS writes NIRS from an h5py-written SNIRF with `anonymize=None`: `_nirs.snirf`, `_nirs.json`, `_channels.tsv`, plus `sub-<label>_optodes.tsv` and `sub-<label>_coordsystem.json` (no task entity);
+    - the pinned validator passes the bids-examples `eeg`, `ieeg`, `meg` (`ds000247`), `fnirs` and all eight `emg_*` sets with bids-examples' CI flags (`--config default-config.json`, which ignores `EMPTY_FILE`, and `--ignoreNiftiHeaders`).
 - OME-Zarr output is NGFF **0.5** (Zarr v3, sharded) by default; set `AIMPORT_NGFF_VERSION=0.4` for Zarr v2. The validator ruling behind the default (Task 1, `tests/test_micr_validator.py`): `@bids/validator` 2.4.1 on schema 1.11.2 accepts NGFF 0.5, NGFF 0.4 and metadata-only stores (chunks deleted). It treats a `.ome.zarr/` directory as opaque: it rejects only an empty directory (`EMPTY_FILE`) and never reads `zarr.json`/`.zattrs` (a corrupt `zarr.json` passes, and sidecar `PixelSize` is not compared with the NGFF scale), so aimport checks its own OME-Zarr metadata.
 - Remote microscopy sources (`micr/remote.py`): only `https://` and `s3://` URLs (`s3://b/k` is read as `https://b.s3.amazonaws.com/k`), anonymous, with no user information, query, IP-literal or `localhost` host; redirects are followed only to the same origin or an `https` `*.amazonaws.com` host. Discovery probes `<url>/zarr.json`, then `<url>/.zattrs`, then the extension or `Content-Type`; only OME-Zarr, NIfTI and TIFF are accepted. Every read is an HTTP range request counted by a `ByteCounter` (which can cap it): an OME-Zarr store is read through zarr (metadata and the chunks asked for), a file through 64 KiB blocks, and nothing is downloaded whole. Counting the pages of a remote multi-page TIFF walks its IFD chain (one range read per page).
 - Microscopy plan entries (`micr/module.py`): the scan writes `work/micr/records.json` (local only, like `claim.json`: paths, URLs, name facts and image facts, acquisition date included), one record per image or tile group (VISoR and numbered tiles of one folder share one, raw PS-OCT `.dat` tiles one per folder). Plan entries carry only generated values: `subject_idx`/`series_idx` from 1,000,000 up, subject IDs from the pseudonym key (original `micr:id=<donor>`), samples `slice<NNN>`, the input's `sample-` label or `1, 2, ...`, `acq-<PS-OCT contrast>`, `stain-ch<nm>`, `chunk-<position or tile>` when a sample has several, a suffix from names (`OCT`, `SPIM`) or the OME acquisition mode, and a description built from the image facts. `write_mode` is `reference` for OME-Zarr (no copy, `output_bytes` 0) and `convert` otherwise (`output_bytes` = level 0 x 1.34). A remote source's donor is the nearest donor-like folder walking up from the file (`CMC/Raw/Moe/tract-tracing/MN27_.../` gives `MN27`, `CMC/Derivatives/Moe/PS-OCT/Enface/...` gives `Moe`), else its file or store name without its format/vendor fragments (`hdr`, the en-face codes `EnR`, `EnRef`, ...), never the bucket or the top folder under it (a project); remote sources without a donor share a subject when they sit under the same parent folder (contrast folders such as `Reflectivity/` skipped) with the same slice. A remote VISoR tile is planned from its first page and `frames_per_file`. Module planners run after the MRI subjects took their IDs, so MRI subject IDs and session labels are those of an MRI-only plan. Microscopy entries stay `micr` (another datatype makes them unknown, as does `micr` on an MRI entry); `sample_type` (default `tissue`) is editable within the BIDS enum. A microscopy-only scan has no DICOM-header warning; a supplementary folder (such as `sourcedata/`) holding claimed input is left out with a warning giving the count.

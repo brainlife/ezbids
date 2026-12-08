@@ -64,7 +64,7 @@ function handle(
 
                     //check status
                     console.debug(name + ' finished: ' + code);
-                    if (code != 0) {
+                    if (code !== 0) {
                         session.status = 'failed';
                         session.status_msg = `failed to run ${name} -- code:${code}\n${lasterr}`;
                         sessionStore.save(session).then(resolve).catch(reject);
@@ -178,7 +178,7 @@ async function handleUploaded(session) {
                     return cb(err);
                 }
                 await sessionStore.save(session);
-                cb();
+                return cb();
             });
         }
     );

@@ -84,7 +84,7 @@ export default defineComponent({
     methods: {
         findSessionFromString(sub: string, ses: string) {
             const subject = this.findSubjectFromString(sub);
-            return subject.sessions.find((s: Session) => s.session == ses);
+            return subject.sessions.find((s: Session) => s.session === ses);
         },
 
         excludeSubject(sub: string, b: boolean) {
@@ -92,7 +92,7 @@ export default defineComponent({
                 const subject = this.findSubjectFromString(sub);
                 subject.exclude = b;
             } else {
-                const o_subs = this.ezbids._organized.filter((e: OrganizedSubject) => e.sub == sub);
+                const o_subs = this.ezbids._organized.filter((e: OrganizedSubject) => e.sub === sub);
                 o_subs.forEach((o_sub: OrganizedSubject) => {
                     o_sub.sess.forEach((ses) => {
                         ses.objects.forEach((obj) => {
@@ -123,9 +123,9 @@ export default defineComponent({
                 const session = this.findSessionFromString(sub, ses);
                 if (session) session.exclude = b;
             } else {
-                const o_subs = this.ezbids._organized.filter((e: OrganizedSubject) => e.sub == sub);
+                const o_subs = this.ezbids._organized.filter((e: OrganizedSubject) => e.sub === sub);
                 o_subs.forEach((o_sub: OrganizedSubject) => {
-                    const o_ses = o_sub.sess.filter((s) => s.sess == ses);
+                    const o_ses = o_sub.sess.filter((s) => s.sess === ses);
                     o_ses.forEach((ses) => {
                         ses.objects.forEach((obj) => {
                             obj.exclude = b;

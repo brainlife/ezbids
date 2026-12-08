@@ -15,7 +15,7 @@
                 <g class="grid">
                     <line v-for="t in ticks" :key="t.v" :x1="x(t.v)" :x2="x(t.v)" :y1="0" :y2="plotH" />
                 </g>
-                <g v-for="(r, i) in ranges" :key="r.label" @mouseenter="hover = i" @focus="hover = i" tabindex="0">
+                <g v-for="(r, i) in ranges" :key="r.label" tabindex="0" @mouseenter="hover = i" @focus="hover = i">
                     <rect class="hit" :x="0" :y="i * ROW" :width="W" :height="ROW" />
                     <text
                         class="row-label"

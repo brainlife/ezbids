@@ -11,6 +11,7 @@ Privacy and safety rules:
   The caller owns the key's lock and must call key.save() afterwards, because date offsets are
   created on first use and the writer must not write key files.
 """
+
 from __future__ import annotations
 
 import gzip
@@ -18,9 +19,9 @@ import json
 import os
 import re
 import shutil
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Callable, Sequence
 
 import nibabel as nib
 import numpy as np
@@ -39,7 +40,17 @@ NIFTI_EXTS = (".nii.gz", ".nii")
 SIDE_EXTS = (".bval", ".bvec")
 NIFTI_TEXT_FIELDS = ("descrip", "aux_file", "intent_name", "db_name")
 INTENDED_DATATYPES = {"func", "dwi"}
-PLACEHOLDER_DATES = {"", "n/a", "na", "anon", "anonymous", "unknown", "none", "0", "00000000"}
+PLACEHOLDER_DATES = {
+    "",
+    "n/a",
+    "na",
+    "anon",
+    "anonymous",
+    "unknown",
+    "none",
+    "0",
+    "00000000",
+}
 AGE_CAP = 89
 SCANS_DATE_ONLY = "date only for microscopy images; time not recorded"  # scans.json acq_time of a session with module images
 SAMPLES_HEADER = ("sample_id", "participant_id", "sample_type")
@@ -80,7 +91,11 @@ def _parse_date(value) -> date | None:
     if text.lower() in PLACEHOLDER_DATES or text.startswith("0000"):
         return None
     try:
-        return date.fromisoformat(text) if "-" in text else datetime.strptime(text, "%Y%m%d").date()
+        return (
+            date.fromisoformat(text)
+            if "-" in text
+            else datetime.strptime(text, "%Y%m%d").date()
+        )
     except ValueError:
         return None
 
@@ -98,13 +113,17 @@ def _acq_time(obj: CoreObject, offset_days: int) -> str:
     if day is None or clock is None:
         return NA
     try:
-        shifted = datetime(day.year, day.month, day.day, *clock) + timedelta(days=offset_days)
+        shifted = datetime(day.year, day.month, day.day, *clock) + timedelta(
+            days=offset_days
+        )
     except OverflowError:
         return NA
     return shifted.strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def write_clean_nifti(src: Path, dest: Path, zero_mask: np.ndarray | None = None) -> None:
+def write_clean_nifti(
+    src: Path, dest: Path, zero_mask: np.ndarray | None = None
+) -> None:
     """A byte-exact copy of the stored data with a header cleared of text and extensions.
 
     descrip, aux_file, intent_name and db_name are emptied and header extensions dropped; the
@@ -114,7 +133,9 @@ def write_clean_nifti(src: Path, dest: Path, zero_mask: np.ndarray | None = None
     """
     img = nib.load(str(src))
     if not isinstance(img, nib.Nifti1Image) or isinstance(img, nib.Nifti2Image):
-        raise ValueError(f"only NIfTI-1 images can be written, not {type(img).__name__}: {src.name}")
+        raise TypeError(
+            f"only NIfTI-1 images can be written, not {type(img).__name__}: {src.name}"
+        )
     hdr = img.header.copy()
     for name in NIFTI_TEXT_FIELDS:
         hdr[name] = b""
@@ -125,9 +146,22 @@ def write_clean_nifti(src: Path, dest: Path, zero_mask: np.ndarray | None = None
         if zero_mask.shape != raw.shape:
             raise ValueError("zero_mask does not match the image shape")
         slope, inter = img.dataobj.slope, img.dataobj.inter
-        fill = 0 if not inter else (-inter / slope if np.issubdtype(raw.dtype, np.floating) else round(-inter / slope))
-        if np.issubdtype(raw.dtype, np.integer) and not np.iinfo(raw.dtype).min <= fill <= np.iinfo(raw.dtype).max:
-            raise ValueError(f"no {raw.dtype} value reads back as zero with intercept {inter} and slope {slope}")
+        fill = (
+            0
+            if not inter
+            else (
+                -inter / slope
+                if np.issubdtype(raw.dtype, np.floating)
+                else round(-inter / slope)
+            )
+        )
+        if (
+            np.issubdtype(raw.dtype, np.integer)
+            and not np.iinfo(raw.dtype).min <= fill <= np.iinfo(raw.dtype).max
+        ):
+            raise ValueError(
+                f"no {raw.dtype} value reads back as zero with intercept {inter} and slope {slope}"
+            )
         raw = np.where(zero_mask, np.asarray(fill, dtype=raw.dtype), raw)
     opener = gzip.open if dest.name.endswith(".gz") else open
     with opener(dest, "wb") as f:
@@ -137,7 +171,9 @@ def write_clean_nifti(src: Path, dest: Path, zero_mask: np.ndarray | None = None
 class _Item:
     """One object to write: its source files and its BIDS name."""
 
-    def __init__(self, entry: PlanEntry, obj: CoreObject, nifti: Path, sources: dict[str, Path]):
+    def __init__(
+        self, entry: PlanEntry, obj: CoreObject, nifti: Path, sources: dict[str, Path]
+    ):
         self.entry, self.obj, self.nifti, self.sources = entry, obj, nifti, sources
         self.entities = dict(entry.entities)
         self.suffix = entry.suffix  # magnitude1/2 may be reassigned by echo
@@ -153,17 +189,40 @@ class _Item:
 
 
 class _Writer:
-    def __init__(self, plan: Plan, core: CoreResult, input_dir: Path, terms: set[str], key: PseudonymKey,
-                 schema: Schema, out_dir: Path, staged_dir: Path,
-                 manifest: dict[str, list[str]] | None = None, refused: list[str] | None = None,
-                 exclude: Sequence[str] = (), modules: Sequence[Module] = (), work_dir: Path | None = None,
-                 progress: Callable[[str], None] | None = None, chunk_map: dict | None = None):
+    def __init__(
+        self,
+        plan: Plan,
+        core: CoreResult,
+        input_dir: Path,
+        terms: set[str],
+        key: PseudonymKey,
+        schema: Schema,
+        out_dir: Path,
+        staged_dir: Path,
+        manifest: dict[str, list[str]] | None = None,
+        refused: list[str] | None = None,
+        exclude: Sequence[str] = (),
+        modules: Sequence[Module] = (),
+        work_dir: Path | None = None,
+        progress: Callable[[str], None] | None = None,
+        chunk_map: dict | None = None,
+    ):
         self.refused = refused
         self.chunk_map = chunk_map
         self.modules, self.work_dir, self.progress = list(modules), work_dir, progress
-        self.outputs: list[ModuleOutput] = []  # what the modules wrote (rows merged into the top-level files)
-        self.claimed = ClaimedPaths(input_dir, exclude)  # claimed roots: never walked for DICOMs
-        self.plan, self.core, self.terms, self.key, self.schema = plan, core, terms, key, schema
+        self.outputs: list[
+            ModuleOutput
+        ] = []  # what the modules wrote (rows merged into the top-level files)
+        self.claimed = ClaimedPaths(
+            input_dir, exclude
+        )  # claimed roots: never walked for DICOMs
+        self.plan, self.core, self.terms, self.key, self.schema = (
+            plan,
+            core,
+            terms,
+            key,
+            schema,
+        )
         self.input_dir = Path(input_dir).resolve()
         self.staged_dir = Path(staged_dir)
         self.out_dir = Path(out_dir).resolve()
@@ -181,7 +240,9 @@ class _Writer:
         path = _normal(staged / rel)
         if rel.is_absolute() or not _inside(path, staged):
             raise ValueError(f"source path outside the staged folder: {rel}")
-        if not _inside(path.resolve(), staged) and not _inside(path.resolve(), self.input_dir):
+        if not _inside(path.resolve(), staged) and not _inside(
+            path.resolve(), self.input_dir
+        ):
             raise ValueError(f"source path outside the staged and input folders: {rel}")
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -206,19 +267,25 @@ class _Writer:
     def items(self) -> list[_Item]:
         by_key: dict[tuple[int, int, int], list[CoreObject]] = {}
         for o in self.core.objects:
-            by_key.setdefault((o.series_idx, o.subject_idx, o.session_idx), []).append(o)
+            by_key.setdefault((o.series_idx, o.subject_idx, o.session_idx), []).append(
+                o
+            )
         items = []
         for e in self.plan.entries:
             if e.exclude or e.status != "ok" or not e.datatype or not e.suffix:
                 continue
-            objs = sorted(by_key.get((e.series_idx, e.subject_idx, e.session_idx), []),
-                          key=lambda o: (o.acquisition_date, o.acquisition_time))
+            objs = sorted(
+                by_key.get((e.series_idx, e.subject_idx, e.session_idx), []),
+                key=lambda o: (o.acquisition_date, o.acquisition_time),
+            )
             suffixes = self.echo_suffixes(e, objs)
             for o in objs:
                 nifti = next((p for p in o.paths if p.name.endswith(NIFTI_EXTS)), None)
                 if nifti is None:
                     continue
-                sources = {s: p for p in o.paths for s in SIDE_EXTS if p.name.endswith(s)}
+                sources = {
+                    s: p for p in o.paths for s in SIDE_EXTS if p.name.endswith(s)
+                }
                 item = _Item(e, o, nifti, sources)
                 item.suffix = suffixes.get(id(o), e.suffix)
                 items.append(item)
@@ -240,13 +307,18 @@ class _Writer:
             order = sorted(values, key=float)
         except (TypeError, ValueError):
             return {}
-        return {id(o): f"magnitude{order.index(o.sidecar[field]) + 1}" for o in objs
-                if order.index(o.sidecar[field]) < 2}
+        return {
+            id(o): f"magnitude{order.index(o.sidecar[field]) + 1}"
+            for o in objs
+            if order.index(o.sidecar[field]) < 2
+        }
 
     def name_items(self, items: list[_Item]) -> None:
         def name(it: _Item) -> str:
             e = it.entry
-            rel = self.schema.filename(e.subject, e.session, e.datatype, it.suffix, it.entities, it.ext)
+            rel = self.schema.filename(
+                e.subject, e.session, e.datatype, it.suffix, it.entities, it.ext
+            )
             self.check_rel(rel)
             return rel
 
@@ -271,7 +343,11 @@ class _Writer:
         self.dest(rel).write_text(text, encoding="utf-8")
 
     def write_json(self, rel: str, data: dict) -> None:
-        self.write_text(rel, json.dumps(scrub_sidecar(data, self.terms), indent=2, ensure_ascii=False) + "\n")
+        self.write_text(
+            rel,
+            json.dumps(scrub_sidecar(data, self.terms), indent=2, ensure_ascii=False)
+            + "\n",
+        )
 
     def write_nifti(self, src: Path, dest: Path) -> None:
         write_clean_nifti(src, dest)
@@ -285,8 +361,11 @@ class _Writer:
             self.write_item(it, by_session[(it.entry.subject, it.entry.session)])
         outputs = self.outputs = self.write_modules()
         self.generated.jsons["dataset_description.json"] = {
-            "Name": self.plan.dataset_name, "BIDSVersion": BIDS_VERSION, "DatasetType": "raw",
-            "GeneratedBy": [{"Name": "brainlife.io/aimport"}]}
+            "Name": self.plan.dataset_name,
+            "BIDSVersion": BIDS_VERSION,
+            "DatasetType": "raw",
+            "GeneratedBy": [{"Name": "brainlife.io/aimport"}],
+        }
         if self.plan.readme:
             self.generated.texts["README.md"] = self.plan.readme
         self.write_participants(items)
@@ -299,14 +378,27 @@ class _Writer:
         for out in outputs:
             images.update(out.images)
             written_ids |= set(out.manifest)
-        entries = [it.entry for it in items] + [e for e in self.plan.entries if e.id in written_ids]
+        entries = [it.entry for it in items] + [
+            e for e in self.plan.entries if e.id in written_ids
+        ]
         ids = id_maps(self.core, entries, written=images)
         for out in outputs:
             for idx, label in out.labels.items():
-                if label not in ids.labels.values():  # a label mapping two ways is left out (see id_maps)
+                if (
+                    label not in ids.labels.values()
+                ):  # a label mapping two ways is left out (see id_maps)
                     ids.labels[idx] = label
-        self.written += write_ancillary(self.plan, self.input_dir, self.out_dir, self.terms, ids, self.key,
-                                        schema=self.schema, generated=self.generated, refused=self.refused)
+        self.written += write_ancillary(
+            self.plan,
+            self.input_dir,
+            self.out_dir,
+            self.terms,
+            ids,
+            self.key,
+            schema=self.schema,
+            generated=self.generated,
+            refused=self.refused,
+        )
         stray = list(self.out_dir.rglob("*aimport-key*"))
         if stray:
             raise RuntimeError(f"pseudonym key found in the output folder: {stray}")
@@ -318,8 +410,16 @@ class _Writer:
         for m in self.modules:
             if self.work_dir is None:
                 raise ValueError("modality modules need the work folder")
-            out = m.write(self.plan, module_dir(self.work_dir, m), self.input_dir, self.terms, self.key,
-                          self.schema, self.dest, progress=self.progress)
+            out = m.write(
+                self.plan,
+                module_dir(self.work_dir, m),
+                self.input_dir,
+                self.terms,
+                self.key,
+                self.schema,
+                self.dest,
+                progress=self.progress,
+            )
             if self.manifest is not None:
                 for eid, paths in out.manifest.items():
                     self.manifest.setdefault(eid, []).extend(paths)
@@ -339,23 +439,39 @@ class _Writer:
             self.manifest.setdefault(it.entry.id, []).append(it.rel)
         for ext, rel in it.sources.items():
             shutil.copyfile(self.source(rel), self.dest(it.stem + ext))
-        sidecar = {k: v for k, v in it.obj.sidecar.items() if v is not None and k != "IntendedFor"}
+        sidecar = {
+            k: v
+            for k, v in it.obj.sidecar.items()
+            if v is not None and k != "IntendedFor"
+        }
         task = it.entry.entities.get("task")
         if task and "TaskName" not in sidecar:
-            sidecar["TaskName"] = task  # BIDS requires it for task images (the label is a valid TaskName)
+            sidecar["TaskName"] = (
+                task  # BIDS requires it for task images (the label is a valid TaskName)
+            )
         if it.entry.datatype == "fmap":
-            targets = sorted("bids::" + s.rel for s in siblings if s.entry.datatype in INTENDED_DATATYPES)
+            targets = sorted(
+                "bids::" + s.rel
+                for s in siblings
+                if s.entry.datatype in INTENDED_DATATYPES
+            )
             if targets:
                 sidecar["IntendedFor"] = targets
         self.write_json(it.stem + ".json", sidecar)
 
-    def write_scans(self, by_session: dict[tuple[str, str | None], list[_Item]]) -> None:
+    def write_scans(
+        self, by_session: dict[tuple[str, str | None], list[_Item]]
+    ) -> None:
         rows_by: dict[tuple[str, str | None], list[tuple[str, str]]] = {}
         for (subject, session), items in by_session.items():
             offset = self.key.date_offset_days(subject)
             base = f"sub-{subject}" + (f"/ses-{session}" if session else "")
-            rows_by[(subject, session)] = [(it.rel[len(base) + 1:], _acq_time(it.obj, offset)) for it in items]
-        dated: set[tuple[str, str | None]] = set()  # sessions with module rows (date only)
+            rows_by[(subject, session)] = [
+                (it.rel[len(base) + 1 :], _acq_time(it.obj, offset)) for it in items
+            ]
+        dated: set[tuple[str, str | None]] = (
+            set()
+        )  # sessions with module rows (date only)
         for out in self.outputs:
             for k, rows in out.scans.items():
                 rows_by.setdefault(k, []).extend(rows)
@@ -364,9 +480,13 @@ class _Writer:
         for (subject, session), rows in rows_by.items():
             stem = f"sub-{subject}{f'_ses-{session}' if session else ''}_scans"
             base = f"sub-{subject}" + (f"/ses-{session}" if session else "")
-            self.generated.tables[f"{base}/{stem}.tsv"] = [["filename", "acq_time"]] + [list(r) for r in sorted(rows)]
+            self.generated.tables[f"{base}/{stem}.tsv"] = [["filename", "acq_time"]] + [
+                list(r) for r in sorted(rows)
+            ]
             if (subject, session) in dated:
-                self.generated.jsons[f"{base}/{stem}.json"] = {"acq_time": {"Description": SCANS_DATE_ONLY}}
+                self.generated.jsons[f"{base}/{stem}.json"] = {
+                    "acq_time": {"Description": SCANS_DATE_ONLY}
+                }
 
     def write_samples(self) -> None:
         """samples.tsv (sample_id, participant_id, sample_type): one row per subject and sample a
@@ -374,12 +494,19 @@ class _Writer:
         rows: dict[tuple[str, str], list[str]] = {}
         for out in self.outputs:
             for r in out.samples:
-                rows.setdefault((r["participant_id"], r["sample_id"]),
-                                [r["sample_id"], r["participant_id"], r.get("sample_type") or NA])
+                rows.setdefault(
+                    (r["participant_id"], r["sample_id"]),
+                    [r["sample_id"], r["participant_id"], r.get("sample_type") or NA],
+                )
         if rows:
-            self.generated.tables["samples.tsv"] = [list(SAMPLES_HEADER)] + [rows[k] for k in sorted(rows)]
+            self.generated.tables["samples.tsv"] = [list(SAMPLES_HEADER)] + [
+                rows[k] for k in sorted(rows)
+            ]
             self.generated.jsons["samples.json"] = {
-                "sample_type": {"Description": "BIDS sample type of each sample (from the import plan)"}}
+                "sample_type": {
+                    "Description": "BIDS sample type of each sample (from the import plan)"
+                }
+            }
 
     # --- participants ----------------------------------------------------------
 
@@ -387,10 +514,16 @@ class _Writer:
         subjects: dict[str, list[_Item]] = {}
         for it in items:
             subjects.setdefault(it.entry.subject, []).append(it)
-        demographics = {subject: self.demographics(subjects[subject]) for subject in subjects}
-        for out in self.outputs:  # module subjects: n/a unless the MRI side knows them (MRI demographics win)
+        demographics = {
+            subject: self.demographics(subjects[subject]) for subject in subjects
+        }
+        for out in (
+            self.outputs
+        ):  # module subjects: n/a unless the MRI side knows them (MRI demographics win)
             for subject, values in out.participants.items():
-                demographics.setdefault(subject, (values.get("age", NA), values.get("sex", NA)))
+                demographics.setdefault(
+                    subject, (values.get("age", NA), values.get("sex", NA))
+                )
         rows = [["participant_id", "age", "sex"]]
         for subject in sorted(demographics):
             age, sex = demographics[subject]
@@ -398,13 +531,20 @@ class _Writer:
         self.generated.tables["participants.tsv"] = rows
         self.generated.jsons["participants.json"] = {
             "age": {"Description": "age at first scan of this import", "Units": "year"},
-            "sex": {"Description": self.sex_description(set(subjects), set(demographics),
-                                                        {o.sex_source for o in self.outputs if o.sex_source}),
-                    "Levels": {"M": "male", "F": "female", "O": "other"}},
+            "sex": {
+                "Description": self.sex_description(
+                    set(subjects),
+                    set(demographics),
+                    {o.sex_source for o in self.outputs if o.sex_source},
+                ),
+                "Levels": {"M": "male", "F": "female", "O": "other"},
+            },
         }
 
     @staticmethod
-    def sex_description(mri: set[str], everyone: set[str], sources: set[str] = frozenset()) -> str:
+    def sex_description(
+        mri: set[str], everyone: set[str], sources: set[str] = frozenset()
+    ) -> str:
         if sources:  # a module records sex (electrophysiology headers)
             where = " or ".join((["the DICOM header"] if mri else []) + sorted(sources))
             return f"sex from {where}; n/a when not recorded"
@@ -429,14 +569,23 @@ class _Writer:
         for it in items:
             for rel in (it.nifti, *it.obj.paths):
                 d = _normal(self.input_dir / rel).parent
-                if (_inside(d, self.input_dir) and d not in dirs and d.is_dir()
-                        and not self.claimed.covers(d)):
+                if (
+                    _inside(d, self.input_dir)
+                    and d not in dirs
+                    and d.is_dir()
+                    and not self.claimed.covers(d)
+                ):
                     dirs.append(d)
         for d in dirs:
             yield from self.read_dir(d, self.claimed)
-        ids = {str(i.get("PatientID", "")).strip() for sidx in {it.obj.subject_idx for it in items}
-               for s in self.core.subjects if s.subject_idx == sidx for i in s.patient_info
-               if not is_placeholder("PatientID", i.get("PatientID"))}
+        ids = {
+            str(i.get("PatientID", "")).strip()
+            for sidx in {it.obj.subject_idx for it in items}
+            for s in self.core.subjects
+            if s.subject_idx == sidx
+            for i in s.patient_info
+            if not is_placeholder("PatientID", i.get("PatientID"))
+        }
         if ids:
             for dirpath, subdirs, _files in os.walk(self.input_dir):
                 self.claimed.prune(Path(dirpath), subdirs)
@@ -457,11 +606,24 @@ class _Writer:
                     yield ds
 
 
-def write_bids(plan: Plan, core: CoreResult, input_dir: Path, terms: set[str], key: PseudonymKey,
-               schema: Schema, out_dir: Path, *, staged_dir: Path,
-               manifest: dict[str, list[str]] | None = None, refused: list[str] | None = None,
-               exclude: Sequence[str] = (), modules: Sequence[Module] = (), work_dir: Path | None = None,
-               progress: Callable[[str], None] | None = None, chunk_map: dict | None = None) -> list[Path]:
+def write_bids(
+    plan: Plan,
+    core: CoreResult,
+    input_dir: Path,
+    terms: set[str],
+    key: PseudonymKey,
+    schema: Schema,
+    out_dir: Path,
+    *,
+    staged_dir: Path,
+    manifest: dict[str, list[str]] | None = None,
+    refused: list[str] | None = None,
+    exclude: Sequence[str] = (),
+    modules: Sequence[Module] = (),
+    work_dir: Path | None = None,
+    progress: Callable[[str], None] | None = None,
+    chunk_map: dict | None = None,
+) -> list[Path]:
     """Write the approved plan as a BIDS dataset in out_dir; returns every file written.
 
     exclude: claimed roots (input-relative), never walked for DICOM headers.
@@ -480,17 +642,42 @@ def write_bids(plan: Plan, core: CoreResult, input_dir: Path, terms: set[str], k
     """
     if not plan.approved:
         raise PermissionError("the plan has not been approved")
-    for e in plan.entries:  # defence in depth: an anat image is written with its face only on request
-        if e.datatype == "anat" and e.status == "ok" and not e.exclude and not e.deface and not e.deface_opt_out:
-            raise ValueError(f"{e.id}: anatomical image without defacing and the reviewer did not opt out")
+    for e in (
+        plan.entries
+    ):  # defence in depth: an anat image is written with its face only on request
+        if (
+            e.datatype == "anat"
+            and e.status == "ok"
+            and not e.exclude
+            and not e.deface
+            and not e.deface_opt_out
+        ):
+            raise ValueError(
+                f"{e.id}: anatomical image without defacing and the reviewer did not opt out"
+            )
     out = Path(out_dir)
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise FileExistsError(f"output folder exists and is not empty: {out}")
     existed = out.exists()
     out.mkdir(parents=True, exist_ok=True)
     try:
-        return _Writer(plan, core, input_dir, terms, key, schema, out, staged_dir, manifest, refused, exclude,
-                       modules, work_dir, progress, chunk_map).run()
+        return _Writer(
+            plan,
+            core,
+            input_dir,
+            terms,
+            key,
+            schema,
+            out,
+            staged_dir,
+            manifest,
+            refused,
+            exclude,
+            modules,
+            work_dir,
+            progress,
+            chunk_map,
+        ).run()
     except BaseException:
         if manifest is not None:
             manifest.clear()
@@ -498,7 +685,9 @@ def write_bids(plan: Plan, core: CoreResult, input_dir: Path, terms: set[str], k
             chunk_map.clear()
         if existed:
             for child in out.iterdir():
-                shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
+                shutil.rmtree(
+                    child
+                ) if child.is_dir() and not child.is_symlink() else child.unlink()
         else:
             shutil.rmtree(out, ignore_errors=True)
         raise

@@ -80,13 +80,13 @@
                         <Description v-if="page === 'description'" ref="description" />
                         <Subject v-if="page === 'subject'" ref="subject" />
                         <SeriesPage v-if="page === 'seriespage'" ref="seriespage" @niivue="openNiivue" />
-                        <Events v-if="page === 'event'" ref="event" @mapObjects="mapObjects" />
+                        <Events v-if="page === 'event'" ref="event" @map-objects="mapObjects" />
                         <Objects
                             v-if="page === 'object'"
                             ref="object"
                             @niivue="openNiivue"
-                            @mapObjects="mapObjects"
-                            @updateObject="updateObject"
+                            @map-objects="mapObjects"
+                            @update-object="updateObject"
                         />
                         <Deface v-if="page === 'deface'" ref="deface" @niivue="openNiivue" />
                         <Participant v-if="page === 'participant'" ref="participant" />
@@ -95,11 +95,11 @@
                     </div>
                 </div>
                 <footer v-if="session" class="page-action">
-                    <el-button style="width: 260px" v-if="backLabel" :type="backButtonType" @click="back">
+                    <el-button v-if="backLabel" style="width: 260px" :type="backButtonType" @click="back">
                         <font-awesome-icon :icon="['fas', 'angle-left']" />
                         {{ backLabel }}
                     </el-button>
-                    <el-button style="width: 260px" v-if="nextLabel" type="primary" @click="next">
+                    <el-button v-if="nextLabel" style="width: 260px" type="primary" @click="next">
                         {{ nextLabel }}
                         <font-awesome-icon :icon="['fas', 'angle-right']" />
                     </el-button>
@@ -134,7 +134,6 @@ import { setSectionIDs, funcQA, fmapQA, dwiQA, petQA, setRun, setVolumeThreshold
 
 import niivue from '@/components/niivue.vue';
 import { IObject } from '@/store/store.types';
-import DisplayMode from '@/components/DisplayMode.vue';
 import BrandLockup from '@/components/brand/BrandLockup.vue';
 export default defineComponent({
     components: {
@@ -377,6 +376,8 @@ export default defineComponent({
                         case 'object':
                             createEventsTSV(this.ezbids, this.ezbids.events);
                             break;
+                        default:
+                            break;
                     }
 
                     const scrollEl = this.$refs.mainScroll as HTMLElement | undefined;
@@ -387,7 +388,7 @@ export default defineComponent({
 
         back() {
             const idx = this.pages.findIndex((p) => p.key === this.page);
-            if (idx == 0) {
+            if (idx === 0) {
                 if (confirm('Do you really want to start over?')) {
                     this.$router.push('/dashboard');
                 }
@@ -437,7 +438,7 @@ export default defineComponent({
             }
 
             o._exclude = o.exclude;
-            if (o._type == 'exclude') o._exclude = true;
+            if (o._type === 'exclude') o._exclude = true;
 
             const subject = this.findSubject(o);
             if (subject.exclude) o._exclude = true;

@@ -6,6 +6,7 @@ like ``claim.json``. Plan entries carry only generated text and labels: subject 
 pseudonym key (original ``micr:id=<donor>``), sample labels from numbers, entities from known
 vocabulary. ``ImageInfo.acquired`` never leaves the records; scans.tsv dates are written from them.
 """
+
 from __future__ import annotations
 
 import json
@@ -14,10 +15,11 @@ import math
 import re
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from ..modality import Claim, ModuleOutput, ModulePlan
@@ -47,21 +49,53 @@ RAW_REASON = "raw interferometer data: reconstruct first"
 UNREADABLE_REASON = "could not be read as a microscopy image"
 NO_SUFFIX_REASON = "microscopy technique not recognised: choose the suffix"
 SIZE_WARNING = "conversion writes about {n:.1f} GB to the work folder"
-NO_DONOR = ("microscopy: no donor code was found for {n} subject(s): they get new subject IDs for this "
-            "import only, not linked to earlier imports")
+NO_DONOR = (
+    "microscopy: no donor code was found for {n} subject(s): they get new subject IDs for this "
+    "import only, not linked to earlier imports"
+)
 
 # OME Channel AcquisitionMode -> BIDS micr suffix (None: no BIDS suffix for it)
 ACQUISITION_MODES: dict[str, str | None] = {
-    "SingleMoleculeImaging": None, "LaserScanningConfocalMicroscopy": "CONF", "MultiPhotonMicroscopy": "2PE",
-    "BrightField": "BF", "DarkField": "DF", "PhaseContrast": "PC", "DifferentialInterferenceContrast": "DIC",
-    "WideField": "FLUO", "SPIM": "SPIM",
+    "SingleMoleculeImaging": None,
+    "LaserScanningConfocalMicroscopy": "CONF",
+    "MultiPhotonMicroscopy": "2PE",
+    "BrightField": "BF",
+    "DarkField": "DF",
+    "PhaseContrast": "PC",
+    "DifferentialInterferenceContrast": "DIC",
+    "WideField": "FLUO",
+    "SPIM": "SPIM",
 }
-PSOCT_HINTS = frozenset({"ps-oct", "psoct", "oct", "enface", "reflectivity", "retardance", "orientation",
-                         "opticaxis", "cross"})
+PSOCT_HINTS = frozenset(
+    {
+        "ps-oct",
+        "psoct",
+        "oct",
+        "enface",
+        "reflectivity",
+        "retardance",
+        "orientation",
+        "opticaxis",
+        "cross",
+    }
+)
 SPIM_HINTS = frozenset({"visor", "exaspim", "spim", "lightsheet", "light-sheet"})
-FORMAT_NAMES = {"ome-zarr": "OME-Zarr", "ome-tiff": "OME-TIFF", "tiff": "TIFF", "visor": "VISoR TIFF",
-                "svs": "SVS", "czi": "CZI", "nd2": "ND2", "lif": "LIF", "nifti": "NIfTI", "mat": "MATLAB",
-                "raw-psoct": "raw PS-OCT", "unsupported": "microscopy file", "png": "PNG", "photo": "photograph"}
+FORMAT_NAMES = {
+    "ome-zarr": "OME-Zarr",
+    "ome-tiff": "OME-TIFF",
+    "tiff": "TIFF",
+    "visor": "VISoR TIFF",
+    "svs": "SVS",
+    "czi": "CZI",
+    "nd2": "ND2",
+    "lif": "LIF",
+    "nifti": "NIfTI",
+    "mat": "MATLAB",
+    "raw-psoct": "raw PS-OCT",
+    "unsupported": "microscopy file",
+    "png": "PNG",
+    "photo": "photograph",
+}
 _UNIT_TEXT = {"um": "µm", "mm": "mm", "nm": "nm"}
 _POS_DIR = re.compile(r"(?i)(^|[_\-.])pos\d+$")
 
@@ -73,7 +107,9 @@ _POS_DIR = re.compile(r"(?i)(^|[_\-.])pos\d+$")
 class _Group:
     family: str
     group: str  # local: input-relative folder or file; remote: the URL
-    members: list[str] = field(default_factory=list)  # local files read for this record, sorted
+    members: list[str] = field(
+        default_factory=list
+    )  # local files read for this record, sorted
     remote: bool = False
 
 
@@ -105,11 +141,17 @@ def _groups(input_dir: Path, found: list[Found], remote_urls: set[str]) -> list[
             continue
         folder = str(PurePosixPath(f.rel).parent)
         if f.family == "raw-psoct":
-            out.setdefault(("raw-psoct", folder), _Group("raw-psoct", folder)).members.append(f.rel)
+            out.setdefault(
+                ("raw-psoct", folder), _Group("raw-psoct", folder)
+            ).members.append(f.rel)
         elif f.family == "tiff" and _has_visor_meta(input_dir, folder):
-            out.setdefault(("visor", folder), _Group("visor", folder)).members.append(f.rel)
+            out.setdefault(("visor", folder), _Group("visor", folder)).members.append(
+                f.rel
+            )
         elif f.family == "tiff" and names.facts(f.rel).tile is not None:
-            out.setdefault(("tiff", folder), _Group("tiff", folder)).members.append(f.rel)
+            out.setdefault(("tiff", folder), _Group("tiff", folder)).members.append(
+                f.rel
+            )
         else:
             out[(f.family, f.rel)] = _Group(f.family, f.rel, [f.rel])
     groups = sorted(out.values(), key=lambda g: (g.group, g.family))
@@ -132,11 +174,13 @@ def _facts_dict(f: names.NameFacts) -> dict:
     return d
 
 
-def info_dict(info: "ImageInfo") -> dict:
+def info_dict(info: ImageInfo) -> dict:
     """ImageInfo as JSON for the local records (acquired as an ISO date). Never for the plan or an API."""
     d = asdict(info)
     d["shape"] = list(info.shape)
-    d["acquired"] = info.acquired.isoformat() if isinstance(info.acquired, date) else None
+    d["acquired"] = (
+        info.acquired.isoformat() if isinstance(info.acquired, date) else None
+    )
     return d
 
 
@@ -161,13 +205,30 @@ def _remote_visor(url: str) -> tuple[Any, set[str]]:
     meta = remote.sibling_json(url, "acqinfo_metadata.json") or {}
     settings = meta.get("settings") if isinstance(meta.get("settings"), dict) else {}
     frames = settings.get("frames_per_file")
-    frames = int(frames) if isinstance(frames, (int, float)) and not isinstance(frames, bool) and frames > 0 else 1
+    frames = (
+        int(frames)
+        if isinstance(frames, (int, float))
+        and not isinstance(frames, bool)
+        and frames > 0
+        else 1
+    )
     size, channel = readers.visor_facts(meta)
     terms |= collect_terms(meta)
     axes, shape = ("zyx", (frames, *plane)) if frames > 1 else ("yx", plane)
-    channels = [ChannelInfo(channel, None, channel_code(channel, 0))] if channel else [ChannelInfo(None, None, "ch0")]
-    info = ImageInfo(family="visor", axes=axes, shape=shape, dtype=dtype, pixel_size=size, pixel_unit="um",
-                     channels=channels)
+    channels = (
+        [ChannelInfo(channel, None, channel_code(channel, 0))]
+        if channel
+        else [ChannelInfo(None, None, "ch0")]
+    )
+    info = ImageInfo(
+        family="visor",
+        axes=axes,
+        shape=shape,
+        dtype=dtype,
+        pixel_size=size,
+        pixel_unit="um",
+        channels=channels,
+    )
     return info, terms
 
 
@@ -190,16 +251,30 @@ def _read(input_dir: Path, g: _Group) -> tuple[dict | None, set[str], str | None
         try:
             info = info_dict(src.info)
             layout = getattr(src, "zarr_layout", None)
-            if layout is not None:  # what layout_refusal decides on at planning (and again at execute)
+            if (
+                layout is not None
+            ):  # what layout_refusal decides on at planning (and again at execute)
                 from .metadata import channel_count
-                from .reference import dataset_dirs, has_source_windows, layout_facts, symlinked
+                from .reference import (
+                    dataset_dirs,
+                    has_source_windows,
+                    layout_facts,
+                    symlinked,
+                )
 
-                link = False if g.remote else symlinked(input_dir, g.group, dataset_dirs(layout))
-                info["reference_layout"] = layout_facts(layout, src.info.zarr_format, link)
+                link = (
+                    False
+                    if g.remote
+                    else symlinked(input_dir, g.group, dataset_dirs(layout))
+                )
+                info["reference_layout"] = layout_facts(
+                    layout, src.info.zarr_format, link
+                )
                 # whether the written omero windows will be the source's (the QA viewer keeps them) or
                 # placeholders (it computes a window from the coarsest level)
-                info["reference_layout"]["source_windows"] = has_source_windows(layout.windows,
-                                                                                channel_count(src.info))
+                info["reference_layout"]["source_windows"] = has_source_windows(
+                    layout.windows, channel_count(src.info)
+                )
             return info, set(src.terms), None
         finally:
             src.close()
@@ -220,7 +295,7 @@ def _where(rec: dict) -> str:
     return rec["rel"]
 
 
-_PATH_STYLE_S3 = re.compile(r"s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com", re.I)
+_PATH_STYLE_S3 = re.compile(r"s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com", re.IGNORECASE)
 
 
 def remote_key(url: str) -> str:
@@ -234,17 +309,55 @@ def remote_key(url: str) -> str:
 
 # File-name fragments that are never a donor: format and vendor words (a header suffix, an extension word) and
 # the PS-OCT en-face contrast abbreviations En<X> (EnR, EnRef, EnCr, EnAO ...).
-_NAME_NOT_DONOR = frozenset({"hdr", "img", "nii", "gz", "tif", "tiff", "zarr", "ome", "dat", "mat", "raw", "bin",
-                             "h5", "hdf5", "json", "txt", "log", "png", "jpg", "jpeg", "bmp", "avi", "lsm",
-                             "oib", "oif", "ims", "czi", "nd2", "lif", "svs", "vsi", "ndpi", "scn", "mrxs"})
+_NAME_NOT_DONOR = frozenset(
+    {
+        "hdr",
+        "img",
+        "nii",
+        "gz",
+        "tif",
+        "tiff",
+        "zarr",
+        "ome",
+        "dat",
+        "mat",
+        "raw",
+        "bin",
+        "h5",
+        "hdf5",
+        "json",
+        "txt",
+        "log",
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "avi",
+        "lsm",
+        "oib",
+        "oif",
+        "ims",
+        "czi",
+        "nd2",
+        "lif",
+        "svs",
+        "vsi",
+        "ndpi",
+        "scn",
+        "mrxs",
+    }
+)
 _EN_CONTRAST = re.compile(r"En[A-Z][A-Za-z]{0,3}")
 
 
 def _name_donor(name: str) -> str | None:
     """The donor of a file or store name (names.facts), its format/vendor fragments removed first."""
     stem = names._EXT.sub("", name)
-    keep = [t for t in names._tokens(stem)
-            if t.lower() not in _NAME_NOT_DONOR and not _EN_CONTRAST.fullmatch(t)]
+    keep = [
+        t
+        for t in names._tokens(stem)
+        if t.lower() not in _NAME_NOT_DONOR and not _EN_CONTRAST.fullmatch(t)
+    ]
     return names.facts("_".join(keep)).donor if keep else None
 
 
@@ -286,10 +399,16 @@ def _url_terms(url: str) -> set[str]:
     return terms
 
 
-def scan_records(input_dir: Path, claim: Claim, found: list[Found] | None,
-                 progress: Callable[[str], None]) -> list[dict]:
+def scan_records(
+    input_dir: Path,
+    claim: Claim,
+    found: list[Found] | None,
+    progress: Callable[[str], None],
+) -> list[dict]:
     input_dir = Path(input_dir)
-    if found is None:  # re-derive the families from the claim (claim.json keeps only roots and URLs)
+    if (
+        found is None
+    ):  # re-derive the families from the claim (claim.json keeps only roots and URLs)
         found = []
         for rel in claim.roots:
             fam = _family_of(input_dir, rel)
@@ -322,8 +441,12 @@ def scan_records(input_dir: Path, claim: Claim, found: list[Found] | None,
                 terms.add(facts.donor)
         if error and error not in (RAW_REASON, UNREADABLE_REASON):
             error = _clean_error(error, terms)
-        terms = without_bids_words(terms)  # BIDS vocabulary is never a term; a BIDS-like value gives its labels
-        rec.update(facts=_facts_dict(facts), info=info, error=error, terms=sorted(terms))
+        terms = without_bids_words(
+            terms
+        )  # BIDS vocabulary is never a term; a BIDS-like value gives its labels
+        rec.update(
+            facts=_facts_dict(facts), info=info, error=error, terms=sorted(terms)
+        )
         car = None if g.remote else bids_sidecar_pixel_size(input_dir, where)
         if car:
             rec["bids_pixel_size"] = car
@@ -351,9 +474,19 @@ def bids_sidecar_pixel_size(input_dir: Path, where: str) -> dict | None:
     if not isinstance(doc, dict):
         return None
     size, units = doc.get("PixelSize"), doc.get("PixelSizeUnits")
-    if units not in SIDECAR_UNITS or not isinstance(size, list) or len(size) not in (2, 3):
+    if (
+        units not in SIDECAR_UNITS
+        or not isinstance(size, list)
+        or len(size) not in (2, 3)
+    ):
         return None
-    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in size):
+    if any(
+        isinstance(v, bool)
+        or not isinstance(v, (int, float))
+        or not math.isfinite(v)
+        or v <= 0
+        for v in size
+    ):
         return None
     return {"size": [float(v) for v in size], "units": units}
 
@@ -392,15 +525,17 @@ def _suffix(rec: dict, hints: set[str]) -> tuple[str | None, str]:
     if rec["family"] == "visor" or hints & SPIM_HINTS:
         return "SPIM", "light-sheet (VISoR, exaSPIM) name"
     mode = info.get("acquisition_mode")
-    if mode in ACQUISITION_MODES and ACQUISITION_MODES[mode]:
+    if ACQUISITION_MODES.get(mode):
         return ACQUISITION_MODES[mode], "OME acquisition mode"
     return None, NO_SUFFIX_REASON
 
 
-OME_IMMERSION = frozenset({"Oil", "Water", "WaterDipping", "Air", "Multi", "Glycerol", "Other"})
+OME_IMMERSION = frozenset(
+    {"Oil", "Water", "WaterDipping", "Air", "Multi", "Glycerol", "Other"}
+)
 
 
-def micr_view(records: list[dict]) -> list["ScrubbedSeries"]:
+def micr_view(records: list[dict]) -> list[ScrubbedSeries]:
     """The agent's view of each readable record: image facts and generic layout words only.
 
     Never a path, a name, a date, an OME string or the acquisition date (``acquired``). Hints are
@@ -423,38 +558,71 @@ def micr_view(records: list[dict]) -> list["ScrubbedSeries"]:
             "PixelSize": [size[a] for a in "xyz" if a in size],
             "PixelSizeUnits": info.get("pixel_unit"),
             "ChannelCount": len(channels),
-            "ExcitationWavelengths": [c["excitation_nm"] for c in channels if c.get("excitation_nm") is not None],
-            "EmissionWavelengths": [c["emission_nm"] for c in channels if c.get("emission_nm") is not None],
+            "ExcitationWavelengths": [
+                c["excitation_nm"]
+                for c in channels
+                if c.get("excitation_nm") is not None
+            ],
+            "EmissionWavelengths": [
+                c["emission_nm"] for c in channels if c.get("emission_nm") is not None
+            ],
             "ObjectiveMagnification": info.get("objective_magnification"),
             "ObjectiveNA": info.get("objective_na"),
-            "Immersion": info.get("immersion") if info.get("immersion") in OME_IMMERSION else None,
+            "Immersion": info.get("immersion")
+            if info.get("immersion") in OME_IMMERSION
+            else None,
             "FormatFamily": rec["family"],
             "Levels": info.get("levels", 1),
             "DataType": info.get("dtype"),
             "Hints": hints,
         }
-        out.append(ScrubbedSeries(MICR_INDEX_BASE + i, "", "", f"micr/{suffix or 'unknown'}", fields))
+        out.append(
+            ScrubbedSeries(
+                MICR_INDEX_BASE + i, "", "", f"micr/{suffix or 'unknown'}", fields
+            )
+        )
     return out
 
 
-def _apply_agent(mp: ModulePlan, records: list[dict], client: "LLMClient | None", schema: "Schema",
-                 terms: set[str]) -> None:
+def _apply_agent(
+    mp: ModulePlan,
+    records: list[dict],
+    client: LLMClient | None,
+    schema: Schema,
+    terms: set[str],
+) -> None:
     """Ask the agent about the readable entries and apply the planner's agreement rules."""
     from ..agent import MICR_CLASSIFY_SYSTEM, MICR_GENERATED, classify
-    from ..planner import AGENT_MIN, AGREE_MIN, DISAGREE_CONFIDENCE, _agent_text, _guess_text, _usable
+    from ..planner import (
+        AGENT_MIN,
+        AGREE_MIN,
+        DISAGREE_CONFIDENCE,
+        _agent_text,
+        _guess_text,
+        _usable,
+    )
 
     if client is None:
         return
     view = micr_view(records)
     mp.view = view
     by_idx = {e.series_idx: e for e in mp.entries}
-    heuristic = {s.series_idx: ("micr", by_idx[s.series_idx].suffix, {}) for s in view
-                 if s.series_idx in by_idx and by_idx[s.series_idx].suffix}
-    for g in classify(view, heuristic, client, schema, MICR_CLASSIFY_SYSTEM, ("micr",), MICR_GENERATED):
+    heuristic = {
+        s.series_idx: ("micr", by_idx[s.series_idx].suffix, {})
+        for s in view
+        if s.series_idx in by_idx and by_idx[s.series_idx].suffix
+    }
+    for g in classify(
+        view, heuristic, client, schema, MICR_CLASSIFY_SYSTEM, ("micr",), MICR_GENERATED
+    ):
         e = by_idx.get(g.series_idx)
         if e is None or g.datatype is None or e.status not in ("ok", "unknown"):
             continue
-        extra = {k: v for k, v in g.entities.items() if k in ("acquisition", "stain") and _usable(v, terms)}
+        extra = {
+            k: v
+            for k, v in g.entities.items()
+            if k in ("acquisition", "stain") and _usable(v, terms)
+        }
         if e.suffix and g.suffix == e.suffix:
             e.confidence = max(AGREE_MIN, g.confidence)
             for k, v in extra.items():
@@ -499,16 +667,24 @@ def describe(rec: dict, write_mode: str) -> str:
     if channels:
         parts.append(f"{channels} channel{'s' if channels != 1 else ''}")
     axes, shape = info.get("axes", ""), info.get("shape") or []
-    dims = [str(shape[axes.index(a)]) for a in "xyz" if a in axes and axes.index(a) < len(shape)]
+    dims = [
+        str(shape[axes.index(a)])
+        for a in "xyz"
+        if a in axes and axes.index(a) < len(shape)
+    ]
     if dims:
         parts.append("×".join(dims))
     x = (info.get("pixel_size") or {}).get("x")
     if x:
         unit = info.get("pixel_unit")
-        parts.append(f"{x:g} {_UNIT_TEXT.get(unit, 'µm')}" if unit else f"{x:g} (unit unknown)")
+        parts.append(
+            f"{x:g} {_UNIT_TEXT.get(unit, 'µm')}" if unit else f"{x:g} (unit unknown)"
+        )
     if n > 1:
         parts.append(f"{n} tiles")
-    tail = "reference (no copy)" if write_mode == "reference" else "converted to OME-Zarr"
+    tail = (
+        "reference (no copy)" if write_mode == "reference" else "converted to OME-Zarr"
+    )
     return ", ".join(parts) + "; " + tail
 
 
@@ -527,14 +703,30 @@ def _input_label(where: str, prefix: str) -> str | None:
         for piece in part.split("_"):
             piece = piece.split(".")[0]
             if piece.startswith(prefix + "-") and len(piece) > len(prefix) + 1:
-                return piece[len(prefix) + 1:]
+                return piece[len(prefix) + 1 :]
     return None
 
 
 # an input label (sample-, ses-, chunk-) is kept only when it is one of these shapes and no term of anything else
 SAFE_LABEL = re.compile(r"^(\d+|[A-Za-z]?\d{1,4}[A-Za-z]?|[A-Za-z])$")
-SAFE_LABEL_WORDS = frozenset({"brain", "cortex", "hippocampus", "cerebellum", "spinal", "cord", "tissue", "slice",
-                              "section", "block", "left", "right", "lh", "rh"})
+SAFE_LABEL_WORDS = frozenset(
+    {
+        "brain",
+        "cortex",
+        "hippocampus",
+        "cerebellum",
+        "spinal",
+        "cord",
+        "tissue",
+        "slice",
+        "section",
+        "block",
+        "left",
+        "right",
+        "lh",
+        "rh",
+    }
+)
 LABEL_PREFIXES = ("sample", "ses", "chunk")
 RENUMBERED_NOTE = "label renumbered: not a safe label"
 
@@ -572,7 +764,9 @@ def safe_label(label: str | None, others: set[str]) -> bool:
 
     if not label or not (SAFE_LABEL.match(label) or label.lower() in SAFE_LABEL_WORDS):
         return False
-    return _usable(label, others) and label.lower() not in {t.lower() for t in others if isinstance(t, str)}
+    return _usable(label, others) and label.lower() not in {
+        t.lower() for t in others if isinstance(t, str)
+    }
 
 
 def kept_input_labels(records: list[dict]) -> set[str]:
@@ -608,8 +802,14 @@ def _stain(rec: dict) -> str | None:
     return None
 
 
-def plan_entries(records: list[dict], key: "PseudonymKey", existing: set[str], schema: "Schema",
-                 target: str, client: "LLMClient | None" = None) -> ModulePlan:
+def plan_entries(
+    records: list[dict],
+    key: PseudonymKey,
+    existing: set[str],
+    schema: Schema,
+    target: str,
+    client: LLMClient | None = None,
+) -> ModulePlan:
     from ..brainlife_map import to_brainlife
     from ..planner import _check_nameable, _usable, check_pixel_size
     from .reference import layout_refusal
@@ -637,8 +837,14 @@ def plan_entries(records: list[dict], key: "PseudonymKey", existing: set[str], s
         donor = records[i]["facts"].get("donor")
         label = _input_label(wheres[i], "sub")
         # the input's own sub- label, when it is a plain number (a code like H17 identifies the donor)
-        proposed = (label if label and label == donor and label.isdigit() and _usable(label, terms - {label})
-                    else None)
+        proposed = (
+            label
+            if label
+            and label == donor
+            and label.isdigit()
+            and _usable(label, terms - {label})
+            else None
+        )
         subject_ids[o] = key.subject_id(o, existing, proposed)
         if label and label == donor:
             mp.labels[subject_idx[o]] = label
@@ -696,7 +902,9 @@ def plan_entries(records: list[dict], key: "PseudonymKey", existing: set[str], s
     chunks: list[str | None] = []
     for i, where in enumerate(wheres):
         label = _input_label(where, "chunk")
-        keep = label if label and label.isdigit() and safe_label(label, others) else None
+        keep = (
+            label if label and label.isdigit() and safe_label(label, others) else None
+        )
         if label and keep is None:
             renumbered.add(i)
         chunks.append(keep)
@@ -717,38 +925,86 @@ def plan_entries(records: list[dict], key: "PseudonymKey", existing: set[str], s
         if stain:
             entities["stain"] = stain
         if rec["family"] == "raw-psoct":
-            d = dict(status="unsupported", exclude=True, reason=RAW_REASON)
+            d = {"status": "unsupported", "exclude": True, "reason": RAW_REASON}
             write_mode = ""
         elif info is None:
-            d = dict(status="unsupported", exclude=True, reason=rec.get("error") or UNREADABLE_REASON)
+            d = {
+                "status": "unsupported",
+                "exclude": True,
+                "reason": rec.get("error") or UNREADABLE_REASON,
+            }
             write_mode = ""
         elif is_mosaic(rec):
-            d = dict(status="unsupported", exclude=True, reason=MOSAIC_REASON)
+            d = {"status": "unsupported", "exclude": True, "reason": MOSAIC_REASON}
             write_mode = ""
-        elif rec["family"] == "ome-zarr" and layout_refusal(info.get("reference_layout")):
-            d = dict(status="unsupported", exclude=True, reason=layout_refusal(info.get("reference_layout")))
+        elif rec["family"] == "ome-zarr" and layout_refusal(
+            info.get("reference_layout")
+        ):
+            d = {
+                "status": "unsupported",
+                "exclude": True,
+                "reason": layout_refusal(info.get("reference_layout")),
+            }
             write_mode = ""
         else:
             write_mode = "reference" if rec["family"] == "ome-zarr" else "convert"
-            d = (dict(status="ok", exclude=False, reason=f"microscopy heuristic: {why}") if suffix
-                 else dict(status="unknown", exclude=True, reason=why))
+            d = (
+                {
+                    "status": "ok",
+                    "exclude": False,
+                    "reason": f"microscopy heuristic: {why}",
+                }
+                if suffix
+                else {"status": "unknown", "exclude": True, "reason": why}
+            )
         if i in renumbered:
             d["reason"] = f"{d['reason']}; {RENUMBERED_NOTE}"
         n_files = max(1, len(rec.get("members") or []))
-        output = int(_level0_bytes(info) * n_files * CONVERT_OVERHEAD) if write_mode == "convert" else 0
+        output = (
+            int(_level0_bytes(info) * n_files * CONVERT_OVERHEAD)
+            if write_mode == "convert"
+            else 0
+        )
         spatial, sizes, units = pixel_size_of(info)
         car = rec.get("bids_pixel_size")
-        if car and (sizes is None or units is None) and len(car["size"]) == len(spatial):
-            sizes, units = list(car["size"]), car["units"]  # the input's own sidecar: a source value
-        entries.append(PlanEntry(
-            id=f"m{i}-sub{subject_idx[o]}-ses{session_idx}", series_idx=MICR_INDEX_BASE + i,
-            subject_idx=subject_idx[o], session_idx=session_idx, subject=subject_ids[o], session=session,
-            datatype="micr", suffix=suffix, entities=entities, brainlife_datatype=None, brainlife_tags=[],
-            source="heuristic" if suffix else "none", confidence=0.8 if suffix else 0.0, reason=d["reason"],
-            deface=False, exclude=d["exclude"], status=d["status"], description=describe(rec, write_mode),
-            modality="micr", sample_type=DEFAULT_SAMPLE_TYPE, write_mode=write_mode, output_bytes=output,
-            pixel_size=sizes, pixel_size_units=units, spatial_axes=spatial,
-        ))
+        if (
+            car
+            and (sizes is None or units is None)
+            and len(car["size"]) == len(spatial)
+        ):
+            sizes, units = (
+                list(car["size"]),
+                car["units"],
+            )  # the input's own sidecar: a source value
+        entries.append(
+            PlanEntry(
+                id=f"m{i}-sub{subject_idx[o]}-ses{session_idx}",
+                series_idx=MICR_INDEX_BASE + i,
+                subject_idx=subject_idx[o],
+                session_idx=session_idx,
+                subject=subject_ids[o],
+                session=session,
+                datatype="micr",
+                suffix=suffix,
+                entities=entities,
+                brainlife_datatype=None,
+                brainlife_tags=[],
+                source="heuristic" if suffix else "none",
+                confidence=0.8 if suffix else 0.0,
+                reason=d["reason"],
+                deface=False,
+                exclude=d["exclude"],
+                status=d["status"],
+                description=describe(rec, write_mode),
+                modality="micr",
+                sample_type=DEFAULT_SAMPLE_TYPE,
+                write_mode=write_mode,
+                output_bytes=output,
+                pixel_size=sizes,
+                pixel_size_units=units,
+                spatial_axes=spatial,
+            )
+        )
         if write_mode and "rel" in rec:
             for m in rec.get("members") or [rec["rel"]]:
                 mp.images[m] = None
@@ -758,13 +1014,21 @@ def plan_entries(records: list[dict], key: "PseudonymKey", existing: set[str], s
     _apply_agent(mp, records, client, schema, terms)
     for e in entries:
         if e.status == "ok":
-            d = dict(datatype=e.datatype, suffix=e.suffix, entities=e.entities, status=e.status,
-                     exclude=e.exclude, reason=e.reason)
+            d = {
+                "datatype": e.datatype,
+                "suffix": e.suffix,
+                "entities": e.entities,
+                "status": e.status,
+                "exclude": e.exclude,
+                "reason": e.reason,
+            }
             _check_nameable(d, e.subject, e.session, schema, "micr")
             check_pixel_size(d, e)
             e.status, e.exclude, e.reason = d["status"], d["exclude"], d["reason"]
         if e.status == "ok":
-            e.brainlife_datatype, e.brainlife_tags = to_brainlife(e.datatype, e.suffix, e.entities, {})
+            e.brainlife_datatype, e.brainlife_tags = to_brainlife(
+                e.datatype, e.suffix, e.entities, {}
+            )
             if target == "datatypes" and e.brainlife_datatype is None:
                 e.exclude, e.reason = True, e.reason + "; no brainlife datatype"
         if e.write_mode == "convert" and not e.exclude:
@@ -775,12 +1039,17 @@ def plan_entries(records: list[dict], key: "PseudonymKey", existing: set[str], s
     return mp
 
 
-MOSAIC_REASON = "tile mosaic: stitch first (aimport converts single images and VISoR stacks)"
+MOSAIC_REASON = (
+    "tile mosaic: stitch first (aimport converts single images and VISoR stacks)"
+)
 
 
 def is_mosaic(rec: dict) -> bool:
     """Several files that are tiles of one plane (not VISoR frame stacks): aimport cannot stitch them."""
-    return rec["family"] not in ("visor", "raw-psoct") and len(rec.get("members") or []) > 1
+    return (
+        rec["family"] not in ("visor", "raw-psoct")
+        and len(rec.get("members") or []) > 1
+    )
 
 
 def pixel_size_of(info: dict | None) -> tuple[str, list[float] | None, str | None]:
@@ -791,8 +1060,13 @@ def pixel_size_of(info: dict | None) -> tuple[str, list[float] | None, str | Non
     spatial = "".join(a for a in "xyz" if a in axes)
     size = info.get("pixel_size") or {}
     values = [size.get(a) for a in spatial]
-    if not spatial or any(not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or v <= 0
-                          for v in values):
+    if not spatial or any(
+        not isinstance(v, (int, float))
+        or isinstance(v, bool)
+        or not math.isfinite(v)
+        or v <= 0
+        for v in values
+    ):
         return spatial, None, info.get("pixel_unit")
     return spatial, [float(v) for v in values], info.get("pixel_unit")
 
@@ -803,7 +1077,9 @@ def _chunks(entries: list[PlanEntry], records: list[dict]) -> None:
     for i, e in enumerate(entries):
         if not e.write_mode:
             continue
-        groups[(e.subject_idx, e.session, e.suffix, tuple(sorted(e.entities.items())))].append(i)
+        groups[
+            (e.subject_idx, e.session, e.suffix, tuple(sorted(e.entities.items())))
+        ].append(i)
     for idxs in groups.values():
         if len(idxs) < 2:
             continue
@@ -833,10 +1109,15 @@ class MicrModule:
         self._found = (Claim(list(c.roots), list(c.remote)), found)
         return c
 
-    def scan(self, input_dir: Path, claim: Claim, work: Path, progress: Callable[[str], None]) -> None:
+    def scan(
+        self, input_dir: Path, claim: Claim, work: Path, progress: Callable[[str], None]
+    ) -> None:
         found = None
-        if self._found is not None and self._found[0].roots == list(claim.roots) \
-                and self._found[0].remote == list(claim.remote):
+        if (
+            self._found is not None
+            and self._found[0].roots == list(claim.roots)
+            and self._found[0].remote == list(claim.remote)
+        ):
             found = self._found[1]
         records = scan_records(Path(input_dir), claim, found, progress)
         work = Path(work)
@@ -846,14 +1127,38 @@ class MicrModule:
     def terms(self, work: Path) -> set[str]:
         return record_terms(load_records(work))
 
-    def plan(self, work: Path, key: "PseudonymKey", existing: set[str], client: "LLMClient | None",
-             schema: "Schema", target: str) -> ModulePlan:
+    def plan(
+        self,
+        work: Path,
+        key: PseudonymKey,
+        existing: set[str],
+        client: LLMClient | None,
+        schema: Schema,
+        target: str,
+    ) -> ModulePlan:
         return plan_entries(load_records(work), key, existing, schema, target, client)
 
-    def write(self, plan: "Plan", work: Path, input_dir: Path, terms: set[str], key: "PseudonymKey",
-              schema: "Schema", dest: Callable[[str], Path],
-              progress: Callable[[str], None] | None = None) -> ModuleOutput:
-        return write_entries(plan, load_records(work), Path(input_dir), terms, key, schema, dest, progress)
+    def write(
+        self,
+        plan: Plan,
+        work: Path,
+        input_dir: Path,
+        terms: set[str],
+        key: PseudonymKey,
+        schema: Schema,
+        dest: Callable[[str], Path],
+        progress: Callable[[str], None] | None = None,
+    ) -> ModuleOutput:
+        return write_entries(
+            plan,
+            load_records(work),
+            Path(input_dir),
+            terms,
+            key,
+            schema,
+            dest,
+            progress,
+        )
 
 
 # --- write ----------------------------------------------------------------------------------------
@@ -864,7 +1169,9 @@ WRITE_PROGRESS = "writing microscopy image {k} of {n}"
 def _acquired(rec: dict) -> date | None:
     """The record's acquisition date (ImageInfo.acquired), else the first date in its name. Used for
     scans.tsv acq_time only, shifted by the subject's offset; never written anywhere else."""
-    raw = (rec.get("info") or {}).get("acquired") or next(iter(rec["facts"].get("dates") or []), None)
+    raw = (rec.get("info") or {}).get("acquired") or next(
+        iter(rec["facts"].get("dates") or []), None
+    )
     try:
         return date.fromisoformat(raw) if raw else None
     except (TypeError, ValueError):
@@ -889,7 +1196,9 @@ def _inside_input(input_dir: Path, rel: str) -> Path:
     return path
 
 
-CONVERT_BLOCK_SIZE = 2**12  # remote read-ahead while converting (each block is read once, in pieces)
+CONVERT_BLOCK_SIZE = (
+    2**12
+)  # remote read-ahead while converting (each block is read once, in pieces)
 
 
 def _remote_cap(rec: dict) -> int:
@@ -907,16 +1216,24 @@ def open_record(rec: dict, input_dir: Path) -> Any:
     if "url" in rec:
         from . import remote
 
-        src, _counter = remote.open_remote(rec["url"], rec["family"], max_bytes=_remote_cap(rec),
-                                           block_size=CONVERT_BLOCK_SIZE)
+        src, _counter = remote.open_remote(
+            rec["url"],
+            rec["family"],
+            max_bytes=_remote_cap(rec),
+            block_size=CONVERT_BLOCK_SIZE,
+        )
         return src
     members = list(rec.get("members") or [rec["rel"]])
     if len(members) > 1 and rec["family"] != "visor":
-        raise NotImplementedError("tile groups other than VISoR positions cannot be converted yet")
+        raise NotImplementedError(
+            "tile groups other than VISoR positions cannot be converted yet"
+        )
     sources = []
     try:
         for m in members:
-            sources.append(readers.open_image(_inside_input(input_dir, m), rec["family"]))
+            sources.append(
+                readers.open_image(_inside_input(input_dir, m), rec["family"])
+            )
         return stack_sources(sources)
     except BaseException:
         for s in sources:
@@ -949,17 +1266,23 @@ def reference_location(rec: dict) -> dict[str, str]:
 
 
 def with_plan_pixel_size_check(e: PlanEntry) -> None:
-    from .metadata import PixelSizeUnknown, _UNIT_M
+    from .metadata import _UNIT_M, PixelSizeUnknown
 
-    if e.pixel_size is None or e.pixel_size_units not in _UNIT_M or \
-            (e.spatial_axes and len(e.pixel_size) != len(e.spatial_axes)):
+    if (
+        e.pixel_size is None
+        or e.pixel_size_units not in _UNIT_M
+        or (e.spatial_axes and len(e.pixel_size) != len(e.spatial_axes))
+    ):
         raise PixelSizeUnknown("pixel size unknown: set it in the plan")
 
 
-def _names(entries: list[PlanEntry], schema: "Schema") -> dict[str, str]:
+def _names(entries: list[PlanEntry], schema: Schema) -> dict[str, str]:
     """entry id -> output path (relative to the BIDS folder); a run- index for names that would clash."""
+
     def name(e: PlanEntry, entities: dict[str, str]) -> str:
-        return schema.filename(e.subject, e.session, "micr", e.suffix, entities, ".ome.zarr/").rstrip("/")
+        return schema.filename(
+            e.subject, e.session, "micr", e.suffix, entities, ".ome.zarr/"
+        ).rstrip("/")
 
     names = {e.id: name(e, e.entities) for e in entries}
     counts: dict[str, int] = defaultdict(int)
@@ -977,9 +1300,16 @@ def _names(entries: list[PlanEntry], schema: "Schema") -> dict[str, str]:
     return names
 
 
-def write_entries(plan: "Plan", records: list[dict], input_dir: Path, terms: set[str], key: "PseudonymKey",
-                  schema: "Schema", dest: Callable[[str], Path],
-                  progress: Callable[[str], None] | None = None) -> ModuleOutput:
+def write_entries(
+    plan: Plan,
+    records: list[dict],
+    input_dir: Path,
+    terms: set[str],
+    key: PseudonymKey,
+    schema: Schema,
+    dest: Callable[[str], Path],
+    progress: Callable[[str], None] | None = None,
+) -> ModuleOutput:
     """Write every included micr entry with its sidecar, check what was written, and return the rows
     for participants, samples and scans. Convert entries become OME-Zarr in the configured version;
     reference entries (OME-Zarr inputs) get only new metadata (micr/reference.py), in their source's
@@ -988,13 +1318,29 @@ def write_entries(plan: "Plan", records: list[dict], input_dir: Path, terms: set
     from . import NGFF_VERSION
     from .convert import check_ome_zarr, to_ome_zarr
     from .metadata import sidecar, with_plan_pixel_size
-    from .reference import (chunk_map, dataset_dirs, ngff_version_for, source_factors, symlinked,
-                            write_reference)
+    from .reference import (
+        chunk_map,
+        dataset_dirs,
+        ngff_version_for,
+        source_factors,
+        symlinked,
+        write_reference,
+    )
 
     out = ModuleOutput()
-    entries = [e for e in plan.entries if e.modality == "micr" and e.datatype == "micr" and e.status == "ok"
-               and not e.exclude and e.suffix and e.write_mode]
-    for e in entries:  # defence in depth: the planner makes these unsupported or unknown
+    entries = [
+        e
+        for e in plan.entries
+        if e.modality == "micr"
+        and e.datatype == "micr"
+        and e.status == "ok"
+        and not e.exclude
+        and e.suffix
+        and e.write_mode
+    ]
+    for (
+        e
+    ) in entries:  # defence in depth: the planner makes these unsupported or unknown
         i = e.series_idx - MICR_INDEX_BASE
         if 0 <= i < len(records) and is_mosaic(records[i]):
             raise NotImplementedError(MOSAIC_REASON)
@@ -1011,18 +1357,26 @@ def write_entries(plan: "Plan", records: list[dict], input_dir: Path, terms: set
             progress(WRITE_PROGRESS.format(k=k, n=len(entries)))
         rel = names[e.id]
         reference = e.write_mode == "reference"
-        src = open_reference(rec, input_dir) if reference else open_record(rec, input_dir)
+        src = (
+            open_reference(rec, input_dir) if reference else open_record(rec, input_dir)
+        )
         try:
             src.info.acquired = None
             # the plan's pixel size (from the source or the reviewer); never an invented one
             info = src.info = with_plan_pixel_size(src.info, e)
             path = dest(rel)
             levels = None
-            if reference:  # the source's Zarr format; metadata only, the chunks stay at the source
+            if (
+                reference
+            ):  # the source's Zarr format; metadata only, the chunks stay at the source
                 version = ngff_version_for(info.zarr_format)
                 layout = src.zarr_layout
-                link = "rel" in rec and symlinked(input_dir, rec["rel"], dataset_dirs(layout))
-                written = write_reference(src, reference_location(rec), path, info, terms=terms, symlink=link)
+                link = "rel" in rec and symlinked(
+                    input_dir, rec["rel"], dataset_dirs(layout)
+                )
+                written = write_reference(
+                    src, reference_location(rec), path, info, terms=terms, symlink=link
+                )
                 for sub, facts in written.items():
                     if f"{rel}/{sub}" in arrays:
                         raise ValueError("two referenced arrays share an output path")
@@ -1030,34 +1384,62 @@ def write_entries(plan: "Plan", records: list[dict], input_dir: Path, terms: set
                 levels = source_factors(info, layout)
             else:
                 version = NGFF_VERSION
-                step = (lambda msg, k=k: progress(f"{WRITE_PROGRESS.format(k=k, n=len(entries))}: {msg}")) \
-                    if progress is not None else None
+                step = (
+                    (
+                        lambda msg, k=k: progress(
+                            f"{WRITE_PROGRESS.format(k=k, n=len(entries))}: {msg}"
+                        )
+                    )
+                    if progress is not None
+                    else None
+                )
                 to_ome_zarr(src, path, version, step)
             # numbers and vocabulary only; strings are redacted anyway (numbers are not: a pixel size
             # equal to a path number is not identifying, and must match the NGFF scale)
-            car = {k: redact(v, terms) if isinstance(v, str) else v for k, v in sidecar(info, e).items()}
-            check_ome_zarr(path, car, version, info.shape, info.dtype, reference=reference, level_factors=levels)
+            car = {
+                k: redact(v, terms) if isinstance(v, str) else v
+                for k, v in sidecar(info, e).items()
+            }
+            check_ome_zarr(
+                path,
+                car,
+                version,
+                info.shape,
+                info.dtype,
+                reference=reference,
+                level_factors=levels,
+            )
         finally:
             src.close()
         stem = rel[: -len(".ome.zarr")]
-        dest(stem + ".json").write_text(json.dumps(car, indent=2) + "\n", encoding="utf-8")
+        dest(stem + ".json").write_text(
+            json.dumps(car, indent=2) + "\n", encoding="utf-8"
+        )
         out.manifest.setdefault(e.id, []).append(rel)
         out.participants.setdefault(e.subject, {"age": "n/a", "sex": "n/a"})
         base = f"sub-{e.subject}" + (f"/ses-{e.session}" if e.session else "")
         offset = key.date_offset_days(e.subject)
         out.scans.setdefault((e.subject, e.session), []).append(
-            (rel[len(base) + 1:], _acq_time(_acquired(rec), offset)))
+            (rel[len(base) + 1 :], _acq_time(_acquired(rec), offset))
+        )
         sample = e.entities.get("sample")
         if sample:
-            samples.setdefault((e.subject, sample), {
-                "sample_id": f"sample-{sample}", "participant_id": f"sub-{e.subject}",
-                "sample_type": e.sample_type or DEFAULT_SAMPLE_TYPE})
+            samples.setdefault(
+                (e.subject, sample),
+                {
+                    "sample_id": f"sample-{sample}",
+                    "participant_id": f"sub-{e.subject}",
+                    "sample_type": e.sample_type or DEFAULT_SAMPLE_TYPE,
+                },
+            )
         if "rel" in rec:
             for m in rec.get("members") or [rec["rel"]]:
                 out.images[m] = rel
         label = _input_label(_where(rec), "sub")
         if label and label == rec["facts"].get("donor"):
-            out.labels[e.subject_idx] = label  # as planned: supplied tables link their rows by it
+            out.labels[e.subject_idx] = (
+                label  # as planned: supplied tables link their rows by it
+            )
     out.samples = [samples[k] for k in sorted(samples)]
     if arrays:
         out.chunk_map = chunk_map(arrays)

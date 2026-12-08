@@ -39,7 +39,7 @@ export default defineComponent({
                 `${this.config.apihost}/download/${this.session._id}/dcm2niix_error?token=${jwt.data}`
             );
             this.errors = 'Failed to load dcm2niix error log';
-            if (res.status == 200) this.errors = await res.data;
+            if (res.status === 200) this.errors = await res.data;
         } catch (e) {
             console.error(e);
         }

@@ -6,6 +6,7 @@ them are claim roots, so a multi-file recording is claimed as a unit. ``.ds``, `
 folders, BTi and NIRx run folders and BIDS datatype folders are claimed as one root and not walked
 more than needed. Remote sources are not supported for ephys; ``remote`` is ignored.
 """
+
 from __future__ import annotations
 
 import json
@@ -19,22 +20,101 @@ from pathlib import Path
 from ..micr import names
 from ..modality import Claim
 
-FAMILIES = ("edf", "bdf", "gdf", "brainvision", "eeglab", "cnt", "egi", "nihon", "persyst", "mef3", "fif", "ctf",
-            "bti", "kit", "nirx", "hitachi", "snirf", "nwb", "blackrock", "unsupported", "headshape")
-EPHYS_VOCAB = ("eeg", "meg", "ieeg", "nirs", "fnirs", "emg", "rest", "resting", "task", "run", "noise", "emptyroom",
-               "erm", "sleep", "oddball", "mmn", "motor", "tapping", "auditory", "visual", "faces", "nback",
-               "eyes", "open", "closed")
+FAMILIES = (
+    "edf",
+    "bdf",
+    "gdf",
+    "brainvision",
+    "eeglab",
+    "cnt",
+    "egi",
+    "nihon",
+    "persyst",
+    "mef3",
+    "fif",
+    "ctf",
+    "bti",
+    "kit",
+    "nirx",
+    "hitachi",
+    "snirf",
+    "nwb",
+    "blackrock",
+    "unsupported",
+    "headshape",
+)
+EPHYS_VOCAB = (
+    "eeg",
+    "meg",
+    "ieeg",
+    "nirs",
+    "fnirs",
+    "emg",
+    "rest",
+    "resting",
+    "task",
+    "run",
+    "noise",
+    "emptyroom",
+    "erm",
+    "sleep",
+    "oddball",
+    "mmn",
+    "motor",
+    "tapping",
+    "auditory",
+    "visual",
+    "faces",
+    "nback",
+    "eyes",
+    "open",
+    "closed",
+)
 # file extensions, so they are not read as names in paths
-EPHYS_EXTENSIONS = ("edf", "bdf", "gdf", "vhdr", "vmrk", "fdt", "fif", "snirf", "nwb", "sqd", "con", "cnt", "lay",
-                    "hdr", "wl1", "wl2", "evt", "tri", "ds", "mff", "mefd", "nev", "ns1", "ns2", "ns3", "ns4",
-                    "ns5", "ns6", "set", "pos", "hsp", "mrk", "elp")
+EPHYS_EXTENSIONS = (
+    "edf",
+    "bdf",
+    "gdf",
+    "vhdr",
+    "vmrk",
+    "fdt",
+    "fif",
+    "snirf",
+    "nwb",
+    "sqd",
+    "con",
+    "cnt",
+    "lay",
+    "hdr",
+    "wl1",
+    "wl2",
+    "evt",
+    "tri",
+    "ds",
+    "mff",
+    "mefd",
+    "nev",
+    "ns1",
+    "ns2",
+    "ns3",
+    "ns4",
+    "ns5",
+    "ns6",
+    "set",
+    "pos",
+    "hsp",
+    "mrk",
+    "elp",
+)
 EPHYS_VOCAB = EPHYS_VOCAB + EPHYS_EXTENSIONS
 VOCAB = names.VOCAB + EPHYS_VOCAB
 
 DATATYPES = ("eeg", "meg", "ieeg", "nirs", "emg")
-FIF_DERIVED = re.compile(r"-(ave|cov|epo|fwd|inv|trans|sol|proj)\.fif(\.gz)?$", re.I)
-FIF_SPLIT = re.compile(r"^(?P<base>.+)-(?P<n>\d+)(?P<ext>\.fif(\.gz)?)$", re.I)
-BIDS_SPLIT = re.compile(r"_split-(\d+)(?=_[A-Za-z0-9]+\.fif(\.gz)?$)", re.I)
+FIF_DERIVED = re.compile(
+    r"-(ave|cov|epo|fwd|inv|trans|sol|proj)\.fif(\.gz)?$", re.IGNORECASE
+)
+FIF_SPLIT = re.compile(r"^(?P<base>.+)-(?P<n>\d+)(?P<ext>\.fif(\.gz)?)$", re.IGNORECASE)
+BIDS_SPLIT = re.compile(r"_split-(\d+)(?=_[A-Za-z0-9]+\.fif(\.gz)?$)", re.IGNORECASE)
 MAX_SIDECAR = 1 << 20
 UNSUPPORTED_EXT = (".oxy3", ".oxy4", ".oxy5", ".oxyproj", ".omm")
 REASON_OPTICAL = "export to SNIRF first"
@@ -47,8 +127,24 @@ REASON_PERSYST = "Persyst data file outside its folder"
 HEADSHAPE_EXT = (".pos", ".hsp", ".elp")
 REASON_HS_OFF = "head-shape file: not kept (keep_headshape is off)"
 REASON_HS_ORPHAN = "head-shape file without a recording"
-EEG_MEG_FAMILIES = frozenset({"edf", "bdf", "gdf", "brainvision", "eeglab", "cnt", "egi", "nihon", "persyst", "mef3",
-                              "fif", "ctf", "bti", "kit"})
+EEG_MEG_FAMILIES = frozenset(
+    {
+        "edf",
+        "bdf",
+        "gdf",
+        "brainvision",
+        "eeglab",
+        "cnt",
+        "egi",
+        "nihon",
+        "persyst",
+        "mef3",
+        "fif",
+        "ctf",
+        "bti",
+        "kit",
+    }
+)
 EMPTY_TOKENS = frozenset({"emptyroom", "erm", "noise"})
 EGI_VERSIONS = (2, 3, 4, 5, 6, 7)
 EEGREF_RE = re.compile(r"^[A-Za-z0-9 _/+-]{1,32}$")
@@ -64,8 +160,12 @@ class Recording:
     headshape: list[str] = field(default_factory=list)
     empty_room: bool = False
     excluded: str | None = None
-    meta: dict = field(default_factory=dict)  # from a BIDS input: task/run/acq and safe numeric fields
-    headshape_of: str | None = None  # family "headshape": the rel of the recording it belongs to (None: orphan)
+    meta: dict = field(
+        default_factory=dict
+    )  # from a BIDS input: task/run/acq and safe numeric fields
+    headshape_of: str | None = (
+        None  # family "headshape": the rel of the recording it belongs to (None: orphan)
+    )
 
 
 def _head(path: str | os.PathLike, n: int) -> bytes:
@@ -84,13 +184,19 @@ def is_empty_room(rel: str) -> bool:
 
 
 def _plain_name(name: str) -> bool:
-    return bool(name) and name not in (".", "..") and "/" not in name and "\\" not in name and "\0" not in name
+    return (
+        bool(name)
+        and name not in (".", "..")
+        and "/" not in name
+        and "\\" not in name
+        and "\0" not in name
+    )
 
 
 def _ini_value(path: str, key: str, section: str | None = None) -> str | None:
     """First ``key=value`` in the text file (optionally within ``[section]``); header files only."""
     try:
-        text = Path(path).read_bytes()[:1 << 20].decode("utf-8", "replace")
+        text = Path(path).read_bytes()[: 1 << 20].decode("utf-8", "replace")
     except OSError:
         return None
     cur = None
@@ -124,7 +230,11 @@ def _nwb_has_electrical_series(path: str) -> bool:
                     if group == "processing" and hasattr(child, "values"):
                         for sub in child.values():
                             nt = sub.attrs.get("neurodata_type", b"")
-                            nt = nt.decode("utf-8", "replace") if isinstance(nt, bytes) else nt
+                            nt = (
+                                nt.decode("utf-8", "replace")
+                                if isinstance(nt, bytes)
+                                else nt
+                            )
                             if nt == "ElectricalSeries":
                                 return True
     except Exception:  # noqa: BLE001 - not an HDF5/NWB file
@@ -139,16 +249,31 @@ def _bids_meta(directory: Path, name: str) -> dict:
         key, sep, val = part.partition("-")
         if sep and key in ("task", "run", "acq") and LABEL_RE.fullmatch(val):
             meta[key] = val
-    stem = re.sub(r"\.(edf|bdf|vhdr|set|fif|snirf|nwb|gdf|cnt|sqd|con|lay)(\.gz)?$", "", name, flags=re.I)
+    stem = re.sub(
+        r"\.(edf|bdf|vhdr|set|fif|snirf|nwb|gdf|cnt|sqd|con|lay)(\.gz)?$",
+        "",
+        name,
+        flags=re.IGNORECASE,
+    )
     sidecar = directory / f"{stem}.json"
     try:
-        data = (json.loads(sidecar.read_bytes()[:MAX_SIDECAR + 1].decode("utf-8"))
-                if sidecar.is_file() and not sidecar.is_symlink() and sidecar.stat().st_size <= MAX_SIDECAR else {})
+        data = (
+            json.loads(sidecar.read_bytes()[: MAX_SIDECAR + 1].decode("utf-8"))
+            if sidecar.is_file()
+            and not sidecar.is_symlink()
+            and sidecar.stat().st_size <= MAX_SIDECAR
+            else {}
+        )
     except (OSError, ValueError):  # includes UnicodeDecodeError
         data = {}
     if isinstance(data, dict):
         v = data.get("PowerLineFrequency")
-        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 < v < 1000:
+        if (
+            isinstance(v, (int, float))
+            and not isinstance(v, bool)
+            and math.isfinite(v)
+            and 0 < v < 1000
+        ):
             meta["PowerLineFrequency"] = v
         ref = data.get("EEGReference")
         if isinstance(ref, str) and EEGREF_RE.fullmatch(ref):
@@ -162,9 +287,16 @@ class _Scan:
     def __init__(self) -> None:
         self.recordings: list[Recording] = []
         self.roots: list[str] = []
-        self.headshape_taken: set[str] = set()  # head-shape files already linked (in a folder named for a recording)
+        self.headshape_taken: set[str] = (
+            set()
+        )  # head-shape files already linked (in a folder named for a recording)
 
-    def add(self, rec: Recording, extra_roots: list[str] | None = None, claim_roots: bool = True) -> None:
+    def add(
+        self,
+        rec: Recording,
+        extra_roots: list[str] | None = None,
+        claim_roots: bool = True,
+    ) -> None:
         rec.empty_room = is_empty_room(rec.rel) and rec.family != "headshape"
         self.recordings.append(rec)
         if claim_roots:
@@ -208,15 +340,29 @@ def _run_folder(files: dict[str, os.DirEntry], rel: str) -> Recording | None:
     """A BTi or NIRx run folder, judged from its own entries."""
     low = sorted(files)
     if "config" in files and any(n.startswith(("c,rf", "e,rf")) for n in low):
-        comp = [_join(rel, files[n].name) for n in low if n == "config" or n.startswith(("c,rf", "e,rf"))]
+        comp = [
+            _join(rel, files[n].name)
+            for n in low
+            if n == "config" or n.startswith(("c,rf", "e,rf"))
+        ]
         shape = [_join(rel, files[n].name) for n in low if n == "hs_file"]
         # the folder is the root; its files are listed for the planner
         return Recording(rel, "bti", companions=comp, headshape=shape)
     hdrs = [n for n in low if n.endswith(".hdr")]
     if hdrs and any(n.endswith((".wl1", ".wl2")) for n in low):
-        return Recording(rel, "nirx", companions=[_join(rel, files[n].name) for n in low if n != ".."])
-    if any(n.endswith("_config.json") for n in low) and any(n.endswith(".snirf") for n in low):
-        return Recording(rel, "nirx", companions=[_join(rel, files[n].name) for n in low if n != ".."])
+        return Recording(
+            rel,
+            "nirx",
+            companions=[_join(rel, files[n].name) for n in low if n != ".."],
+        )
+    if any(n.endswith("_config.json") for n in low) and any(
+        n.endswith(".snirf") for n in low
+    ):
+        return Recording(
+            rel,
+            "nirx",
+            companions=[_join(rel, files[n].name) for n in low if n != ".."],
+        )
     return None
 
 
@@ -226,9 +372,20 @@ def _fif_continuations(low: str, names_: list[str]) -> list[str] | None:
     present = set(names_)
     bids = BIDS_SPLIT.search(low)
     if bids:
+
         def part(n: int) -> str:
-            return low[:bids.start()] + f"_split-{n:0{len(bids.group(1))}d}" + low[bids.end():]
-        nums = sorted(int(m.group(1)) for n in names_ if (m := BIDS_SPLIT.search(n)) and BIDS_SPLIT.sub("", n) == BIDS_SPLIT.sub("", low))
+            return (
+                low[: bids.start()]
+                + f"_split-{n:0{len(bids.group(1))}d}"
+                + low[bids.end() :]
+            )
+
+        nums = sorted(
+            int(m.group(1))
+            for n in names_
+            if (m := BIDS_SPLIT.search(n))
+            and BIDS_SPLIT.sub("", n) == BIDS_SPLIT.sub("", low)
+        )
         if int(bids.group(1)) != nums[0]:
             return None
         return [part(n) for n in nums[1:] if part(n) in present]
@@ -236,7 +393,9 @@ def _fif_continuations(low: str, names_: list[str]) -> list[str] | None:
     if m:
         base = m["base"] + m["ext"]
         k = int(m["n"])
-        if base in present and all(f"{m['base']}-{i}{m['ext']}" in present for i in range(1, k + 1)):
+        if base in present and all(
+            f"{m['base']}-{i}{m['ext']}" in present for i in range(1, k + 1)
+        ):
             return None
     out = []
     stem, ext = re.match(r"^(.+?)(\.fif(?:\.gz)?)$", low).groups()
@@ -260,7 +419,9 @@ def _file_recordings(files: dict[str, os.DirEntry], rel_dir: str, scan: _Scan) -
     def dir_files(*exts: str) -> list[str]:
         return [rel(n) for n in low_names if n.endswith(exts)]
 
-    taken: set[str] = set()  # lowercase names already claimed as companions of another recording
+    taken: set[str] = (
+        set()
+    )  # lowercase names already claimed as companions of another recording
     deferred: list[Recording] = []
     for low in low_names:
         e = files[low]
@@ -282,7 +443,9 @@ def _file_recordings(files: dict[str, os.DirEntry], rel_dir: str, scan: _Scan) -
             deferred.append(_brainvision(path, files, rel_dir, rel(low), taken))
         elif low.endswith(".set"):
             if _head(path, 6) == b"MATLAB" or _head(path, 4) == b"\x89HDF":
-                scan.add(Recording(rel(low), "eeglab", companions=same_stem(stem, ".fdt")))
+                scan.add(
+                    Recording(rel(low), "eeglab", companions=same_stem(stem, ".fdt"))
+                )
         elif low.endswith(".cnt"):
             scan.add(Recording(rel(low), "cnt"))
         elif low.endswith(".raw"):
@@ -297,7 +460,13 @@ def _file_recordings(files: dict[str, os.DirEntry], rel_dir: str, scan: _Scan) -
             scan.add(_persyst(path, files, rel_dir, rel(low)))
         elif re.search(r"\.fif(\.gz)?$", low):
             if FIF_DERIVED.search(low):
-                scan.add(Recording(rel(low), "fif", excluded=f"derived FIF ({FIF_DERIVED.search(low).group(1)})"))
+                scan.add(
+                    Recording(
+                        rel(low),
+                        "fif",
+                        excluded=f"derived FIF ({FIF_DERIVED.search(low).group(1)})",
+                    )
+                )
                 continue
             splits = _fif_continuations(low, low_names)
             if splits is None:
@@ -306,7 +475,14 @@ def _file_recordings(files: dict[str, os.DirEntry], rel_dir: str, scan: _Scan) -
             taken.update(Path(x).name.lower() for x in splits)
             scan.add(Recording(rel(low), "fif", companions=splits))
         elif low.endswith((".sqd", ".con")):
-            scan.add(Recording(rel(low), "kit", companions=dir_files(".mrk", ".elp"), headshape=dir_files(".hsp")))
+            scan.add(
+                Recording(
+                    rel(low),
+                    "kit",
+                    companions=dir_files(".mrk", ".elp"),
+                    headshape=dir_files(".hsp"),
+                )
+            )
         elif low.endswith(".snirf"):
             scan.add(Recording(rel(low), "snirf"))
         elif low.endswith(".nwb"):
@@ -329,7 +505,9 @@ def _file_recordings(files: dict[str, os.DirEntry], rel_dir: str, scan: _Scan) -
         scan.add(rec)
 
 
-def _brainvision(path: str, files: dict[str, os.DirEntry], rel_dir: str, rel: str, taken: set[str]) -> Recording:
+def _brainvision(
+    path: str, files: dict[str, os.DirEntry], rel_dir: str, rel: str, taken: set[str]
+) -> Recording:
     stem = Path(path).stem
     data = _ini_value(path, "DataFile", "Common Infos")
     marker = _ini_value(path, "MarkerFile", "Common Infos")
@@ -345,12 +523,17 @@ def _brainvision(path: str, files: dict[str, os.DirEntry], rel_dir: str, rel: st
             rec.companions.append(_join(rel_dir, e.name))
             taken.add(e.name.lower())
     if rec.excluded:  # refused: claim the same-stem siblings so their text and data stay out of ezBIDS
-        rec.companions = [_join(rel_dir, files[stem.lower() + x].name) for x in (".eeg", ".vmrk")
-                          if stem.lower() + x in files]
+        rec.companions = [
+            _join(rel_dir, files[stem.lower() + x].name)
+            for x in (".eeg", ".vmrk")
+            if stem.lower() + x in files
+        ]
     return rec
 
 
-def _persyst(path: str, files: dict[str, os.DirEntry], rel_dir: str, rel: str) -> Recording:
+def _persyst(
+    path: str, files: dict[str, os.DirEntry], rel_dir: str, rel: str
+) -> Recording:
     value = _ini_value(path, "File", "FileInfo")
     rec = Recording(rel, "persyst")
     name = value if value else Path(path).stem + ".dat"
@@ -367,34 +550,55 @@ def _persyst(path: str, files: dict[str, os.DirEntry], rel_dir: str, rel: str) -
 
 
 def _ctf_headshape(files: dict[str, os.DirEntry], rel_dir: str) -> list[str]:
-    return [_join(rel_dir, e.name) for k, e in sorted(files.items()) if k.endswith(".pos")]
+    return [
+        _join(rel_dir, e.name) for k, e in sorted(files.items()) if k.endswith(".pos")
+    ]
 
 
 def _stem_key(name: str) -> str:
     """A recording's or head-shape file's name without its extension and a trailing ``_raw``/``-raw``."""
     low = name.lower()
-    low = low[:-3] if low.endswith(".gz") else low
+    low = low.removesuffix(".gz")
     stem = low.rpartition(".")[0] or low
     return re.sub(r"[_-]raw$", "", stem)
 
 
-def _headshape_files(files: dict[str, os.DirEntry], subdirs: list[os.DirEntry], rel_dir: str, scan: _Scan,
-                     here: list[Recording]) -> None:
+def _headshape_files(
+    files: dict[str, os.DirEntry],
+    subdirs: list[os.DirEntry],
+    rel_dir: str,
+    scan: _Scan,
+    here: list[Recording],
+) -> None:
     """List each .pos/.hsp/.elp of this folder (and of a sub-folder named for a recording here) as a head-shape
     record linked to an EEG/MEG recording of this folder: the one with the same stem, else one already holding it,
     else the first. Without one it is an orphan. A recording's own companions (KIT .elp) are not listed."""
-    recs = sorted((r for r in here if r.family in EEG_MEG_FAMILIES and not r.excluded), key=lambda r: r.rel)
+    recs = sorted(
+        (r for r in here if r.family in EEG_MEG_FAMILIES and not r.excluded),
+        key=lambda r: r.rel,
+    )
     companions = {c for r in here for c in r.companions}
     by_stem: dict[str, Recording] = {}
-    for r in sorted(recs, key=lambda r: (r.family not in ("fif", "ctf", "kit", "bti"), r.rel)):
-        by_stem.setdefault(_stem_key(Path(r.rel).name), r)  # head shape is MEG's first: an MEG recording wins
+    for r in sorted(
+        recs, key=lambda r: (r.family not in ("fif", "ctf", "kit", "bti"), r.rel)
+    ):
+        by_stem.setdefault(
+            _stem_key(Path(r.rel).name), r
+        )  # head shape is MEG's first: an MEG recording wins
     found: list[tuple[str, Recording | None]] = []
     for low, e in sorted(files.items()):
         rel = _join(rel_dir, e.name)
-        if not low.endswith(HEADSHAPE_EXT) or rel in companions or rel in scan.headshape_taken:
+        if (
+            not low.endswith(HEADSHAPE_EXT)
+            or rel in companions
+            or rel in scan.headshape_taken
+        ):
             continue
-        target = next((r for r in recs if rel in r.headshape), None) or by_stem.get(_stem_key(low)) or \
-            (recs[0] if recs else None)
+        target = (
+            next((r for r in recs if rel in r.headshape), None)
+            or by_stem.get(_stem_key(low))
+            or (recs[0] if recs else None)
+        )
         found.append((rel, target))
     for d in subdirs:
         target = by_stem.get(d.name.lower())
@@ -402,8 +606,16 @@ def _headshape_files(files: dict[str, os.DirEntry], subdirs: list[os.DirEntry], 
             continue
         try:
             with os.scandir(d.path) as it:
-                inner = sorted((x for x in it if x.is_file(follow_symlinks=False) and not x.is_symlink()
-                                and x.name.lower().endswith(HEADSHAPE_EXT)), key=lambda x: x.name)
+                inner = sorted(
+                    (
+                        x
+                        for x in it
+                        if x.is_file(follow_symlinks=False)
+                        and not x.is_symlink()
+                        and x.name.lower().endswith(HEADSHAPE_EXT)
+                    ),
+                    key=lambda x: x.name,
+                )
         except OSError:
             continue
         for x in inner:
@@ -411,8 +623,14 @@ def _headshape_files(files: dict[str, os.DirEntry], subdirs: list[os.DirEntry], 
             scan.headshape_taken.add(rel)
             found.append((rel, target))
     for rel, target in found:
-        scan.add(Recording(rel, "headshape", excluded=REASON_HS_OFF if target else REASON_HS_ORPHAN,
-                           headshape_of=target.rel if target else None))
+        scan.add(
+            Recording(
+                rel,
+                "headshape",
+                excluded=REASON_HS_OFF if target else REASON_HS_ORPHAN,
+                headshape_of=target.rel if target else None,
+            )
+        )
 
 
 def _walk(directory: str, rel_dir: str, scan: _Scan) -> None:
@@ -462,14 +680,21 @@ def _walk(directory: str, rel_dir: str, scan: _Scan) -> None:
             _walk(e.path, rel, inner)
             if inner.recordings:
                 for rec in inner.recordings:
-                    rec.meta = _bids_meta(Path(e.path), Path(rec.rel).name) if rec.family not in ("ctf", "bti", "nirx", "egi", "mef3", "headshape") else {}
+                    rec.meta = (
+                        _bids_meta(Path(e.path), Path(rec.rel).name)
+                        if rec.family
+                        not in ("ctf", "bti", "nirx", "egi", "mef3", "headshape")
+                        else {}
+                    )
                     scan.add(rec, claim_roots=False)
                 scan.roots.append(rel)
             continue
         _walk(e.path, rel, scan)
 
 
-def claim(input_dir: Path, remote: list[str] | None = None) -> tuple[Claim, list[Recording]]:
+def claim(
+    input_dir: Path, remote: list[str] | None = None
+) -> tuple[Claim, list[Recording]]:
     """Claim recordings under input_dir. ``remote`` is ignored: remote sources are not supported for ephys."""
     scan = _Scan()
     _walk(str(input_dir), "", scan)

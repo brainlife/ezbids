@@ -1,4 +1,5 @@
 <template>
+    <!-- eslint-disable vue/no-mutating-props -- this editor intentionally mutates the shared reactive object before emitting updates -->
     <div class="editor-panel">
         <el-form class="editor-form">
             <div class="panel-card">
@@ -304,6 +305,7 @@
             </el-collapse-item>
         </el-collapse>
     </div>
+    <!-- eslint-enable vue/no-mutating-props -->
 </template>
 
 <script lang="ts">
@@ -351,10 +353,10 @@ export default defineComponent({
         },
 
         getDefault(o: IObject, entity: string): string {
-            if (entity == 'subject') {
+            if (entity === 'subject') {
                 const subject = this.findSubject(o);
                 return subject.subject;
-            } else if (entity == 'session') {
+            } else if (entity === 'session') {
                 const subject = this.findSubject(o);
                 const session = this.findSession(subject, o);
                 return session.session;
@@ -371,7 +373,7 @@ export default defineComponent({
             let l = '#' + series.series_idx + ' ';
             l += o._type;
             for (const k in o._entities) {
-                if (k == 'subject' || k == 'session') continue;
+                if (k === 'subject' || k === 'session') continue;
                 if (!o._entities[k]) continue;
                 l += ' ' + k + '-' + o._entities[k];
             }

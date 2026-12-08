@@ -1,4 +1,5 @@
 """Find microscopy inputs under an input folder without reading pixels or walking into stores."""
+
 from __future__ import annotations
 
 import gzip
@@ -12,12 +13,38 @@ from ..modality import Claim
 
 log = logging.getLogger(__name__)
 
-FAMILIES = ("ome-zarr", "ome-tiff", "tiff", "svs", "czi", "nd2", "lif", "nifti", "mat", "raw-psoct",
-            "unsupported", "visor-meta", "png", "photo")
+FAMILIES = (
+    "ome-zarr",
+    "ome-tiff",
+    "tiff",
+    "svs",
+    "czi",
+    "nd2",
+    "lif",
+    "nifti",
+    "mat",
+    "raw-psoct",
+    "unsupported",
+    "visor-meta",
+    "png",
+    "photo",
+)
 UNSUPPORTED_EXT = (".vsi", ".oib", ".oif", ".ims", ".lsm", ".scn", ".mrxs")
 VISOR_META = frozenset({"acqinfo_metadata.json", "dbpost.json", "hh.log"})
-HINTS = frozenset({"ps-oct", "psoct", "oct", "enface", "reflectivity", "retardance", "orientation",
-                   "opticaxis", "cross", "micr"})
+HINTS = frozenset(
+    {
+        "ps-oct",
+        "psoct",
+        "oct",
+        "enface",
+        "reflectivity",
+        "retardance",
+        "orientation",
+        "opticaxis",
+        "cross",
+        "micr",
+    }
+)
 BARE_HINTS = frozenset({"oct", "cross"})
 ZARR_MARKERS = ("zarr.json", ".zgroup", ".zattrs")
 _TOKEN = re.compile(r"[^a-z0-9]+")
@@ -33,7 +60,9 @@ class Found:
 def _tokens(text: str) -> set[str]:
     low = text.lower()
     toks = {t for t in _TOKEN.split(low) if t}
-    if low not in BARE_HINTS:  # Oct_2024, cross_sectional: bare oct/cross count only as a whole segment
+    if (
+        low not in BARE_HINTS
+    ):  # Oct_2024, cross_sectional: bare oct/cross count only as a whole segment
         toks -= BARE_HINTS
     return toks | {low}
 
@@ -95,7 +124,9 @@ def _family(name: str, path: Path, rel: str) -> str | None:
     if low.endswith(".dat"):
         return "raw-psoct" if has_hint(rel) else None
     if low.endswith((".png", ".jpg", ".jpeg")):
-        from .names import bids_name  # a BIDS micr image (sub-01_sample-A_SEM.png): reported, never read
+        from .names import (
+            bids_name,
+        )  # a BIDS micr image (sub-01_sample-A_SEM.png): reported, never read
 
         return "png" if bids_name(rel) else None
     return None
@@ -128,7 +159,9 @@ def claim_remote(urls: list[str] | None) -> tuple[list[str], list[Found]]:
     return kept, found
 
 
-def claim(input_dir: Path, remote: list[str] | None = None) -> tuple[Claim, list[Found]]:
+def claim(
+    input_dir: Path, remote: list[str] | None = None
+) -> tuple[Claim, list[Found]]:
     """Claim microscopy inputs under input_dir, and the remote URLs that probe as microscopy."""
     input_dir = Path(input_dir)
     found: list[Found] = []
@@ -152,7 +185,9 @@ def claim(input_dir: Path, remote: list[str] | None = None) -> tuple[Claim, list
             if e.is_dir(follow_symlinks=False):
                 if any(os.path.exists(os.path.join(e.path, m)) for m in ZARR_MARKERS):
                     add_root(rel, "ome-zarr")  # a store: never walked inside
-                elif rel_dir.lower().endswith(".zarr") and re.fullmatch(r"Pos\d+", e.name):
+                elif rel_dir.lower().endswith(".zarr") and re.fullmatch(
+                    r"Pos\d+", e.name
+                ):
                     add_root(rel, "ome-zarr")  # exaSPIM.zarr/Pos*
                 else:
                     walk(Path(e.path), rel)

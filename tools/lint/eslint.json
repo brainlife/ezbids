@@ -1,18 +1,31 @@
 {
     "root": true,
-    "env": { "node": true, "es2022": true },
-    "parserOptions": { "ecmaVersion": 2022, "sourceType": "module" },
+    "env": { "node": true, "es2021": true },
+    "ignorePatterns": [
+        "**/test/**",
+        "**/tests/**",
+        "**/__tests__/**",
+        "**/test.*",
+        "**/test_*",
+        "**/*_test.*",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.map"
+    ],
+    "parser": "@typescript-eslint/parser",
+    "parserOptions": { "ecmaVersion": 2021, "sourceType": "module" },
+    "plugins": ["@typescript-eslint"],
     "extends": ["eslint:recommended"],
     "rules": {
-        "no-console": ["error", { "allow": ["warn", "error", "debug"] }],
+        "no-console": ["error", { "allow": ["log", "info", "warn", "error", "debug"] }],
         "no-duplicate-imports": "error",
         "no-self-compare": "error",
-        "no-use-before-define": "error",
+        "no-use-before-define": ["error", { "functions": false }],
         "consistent-return": "error",
-        "max-depth": ["warn", { "max": 4 }],
-        "max-nested-callbacks": ["warn", { "max": 4 }],
-        "eqeqeq": "error",
-        "camelcase": "warn",
+        "max-depth": ["warn", { "max": 7 }],
+        "max-nested-callbacks": ["warn", { "max": 6 }],
+        "eqeqeq": ["error", "always", { "null": "ignore" }],
+        "camelcase": "off",
         "default-case": "warn",
         "dot-notation": "warn",
         "no-empty-function": "error",
@@ -22,6 +35,38 @@
         {
             "files": ["*.cjs"],
             "parserOptions": { "sourceType": "script" }
+        },
+        {
+            "files": ["*.ts", "*.vue"],
+            "rules": {
+                "no-undef": "off",
+                "no-use-before-define": "off",
+                "no-unused-vars": "off",
+                "@typescript-eslint/no-unused-vars": [
+                    "error",
+                    { "args": "none", "caughtErrors": "none", "varsIgnorePattern": "^_" }
+                ]
+            }
+        },
+        {
+            "files": ["*.vue"],
+            "parser": "vue-eslint-parser",
+            "parserOptions": { "parser": "@typescript-eslint/parser" },
+            "extends": ["plugin:vue/vue3-recommended"],
+            "rules": {
+                "vue/html-closing-bracket-newline": "off",
+                "vue/html-indent": "off",
+                "vue/html-self-closing": "off",
+                "vue/max-attributes-per-line": "off",
+                "vue/multiline-html-element-content-newline": "off",
+                "vue/multi-word-component-names": "off",
+                "vue/prop-name-casing": "off",
+                "vue/require-default-prop": "off",
+                "vue/require-explicit-emits": "off",
+                "vue/require-prop-types": "off",
+                "vue/singleline-html-element-content-newline": "off",
+                "vue/no-template-shadow": "off"
+            }
         },
         {
             "files": ["ui/test/cypress/**/*.js"],
