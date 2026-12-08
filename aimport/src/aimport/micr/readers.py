@@ -259,7 +259,7 @@ def _parse_ome(xml: str) -> Any | None:
     for kwargs in ({}, {"validate": False}):
         try:
             return from_xml(xml, **kwargs)
-        except Exception:  # noqa: BLE001 - fall back to a lenient parse, then to the raw terms
+        except Exception:
             log.debug(
                 "OME metadata parse failed with options %s", kwargs, exc_info=True
             )
@@ -472,7 +472,7 @@ def _tiff_terms(tif: Any, series: list[Any]) -> tuple[set[str], datetime | None]
     for i in indices:
         try:
             page = tif.pages.get(i, cache=False, aspage=True)
-        except Exception:  # noqa: BLE001 - a broken IFD must not stop the import
+        except Exception:
             log.debug(
                 "Could not read TIFF page %s while collecting metadata",
                 i,
@@ -485,7 +485,7 @@ def _tiff_terms(tif: Any, series: list[Any]) -> tuple[set[str], datetime | None]
     for name in _TIFF_METADATA:
         try:
             meta = getattr(tif, f"{name}_metadata", None)
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.debug("Could not read TIFF metadata field %s", name, exc_info=True)
         else:
             if meta:
@@ -503,7 +503,7 @@ def _tiff_pixel_size(tif: Any, page: Any) -> dict[str, float]:
             meta = svs_description_metadata(page.description)
             if isinstance(meta.get("MPP"), (int, float)) and meta["MPP"] > 0:
                 return {"x": float(meta["MPP"]), "y": float(meta["MPP"])}
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.debug("Could not parse SVS pixel-size metadata", exc_info=True)
     xres, yres = page.tags.get(282), page.tags.get(283)
     unit = page.tags.get(296)
@@ -542,7 +542,8 @@ def _svs_extra(page: Any) -> tuple[float | None, date | None]:
 
     try:
         meta = svs_description_metadata(page.description)
-    except Exception:  # noqa: BLE001
+    except Exception:
+        log.debug("Could not parse SVS extra metadata", exc_info=True)
         return None, None
     mag = meta.get("AppMag")
     when = None
@@ -817,7 +818,8 @@ def _open_bioio(location: str | Path, family: str) -> _Source:
     fields: dict[str, Any] = {}
     try:
         ome = img.ome_metadata
-    except Exception:  # noqa: BLE001 - not every plugin converts to OME
+    except Exception:
+        log.debug("Bio-Image plugin did not provide OME metadata", exc_info=True)
         ome = None
     if ome is not None:
         fields, terms = ome_allowlist(ome)
@@ -832,7 +834,8 @@ def _open_bioio(location: str | Path, family: str) -> _Source:
         fields["pixel_unit"] = "um"
     try:
         raw = img.metadata  # the vendor's own metadata (CZI/LIF XML, ND2 objects)
-    except Exception:  # noqa: BLE001
+    except Exception:
+        log.debug("Bio-Image plugin metadata could not be read", exc_info=True)
         raw = None
     if raw is not None:
         terms |= deep_terms(raw)
@@ -844,7 +847,8 @@ def _open_bioio(location: str | Path, family: str) -> _Source:
     channels = fields.pop("channels", None) or _default_channels(amap.axes, out_shape)
     try:
         n_levels = max(1, len(img.resolution_levels))
-    except Exception:  # noqa: BLE001
+    except Exception:
+        log.debug("Bio-Image plugin resolution levels could not be read", exc_info=True)
         n_levels = 1
     info = ImageInfo(
         family=family,
@@ -932,7 +936,7 @@ def _open_nifti(location: Any) -> _Source:
     for ext in getattr(hdr, "extensions", []) or []:
         try:
             content = ext.get_content()
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.debug("Could not read NIfTI extension metadata", exc_info=True)
         else:
             if isinstance(content, (bytes, str)) and len(content) <= 65536:
