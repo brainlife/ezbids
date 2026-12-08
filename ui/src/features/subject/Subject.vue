@@ -182,13 +182,13 @@ export default defineComponent({
             //Vue.set(s, 'validationErrors', []);
             s.validationErrors = [];
 
-            if (s.subject.length == 0) {
+            if (s.subject.length === 0) {
                 //this.$store.commit("addValidationError", {s, error:"subject is a required field"});
                 s.validationErrors.push('subject is a required field');
             }
 
             let cleansub = s.subject.replace(/[^0-9a-zA-Z]/g, '');
-            if (s.subject != cleansub) {
+            if (s.subject !== cleansub) {
                 //this.$store.commit("addValidationError", {s, error: "subject contains non alphanumeric characters"});
                 s.validationErrors.push('subject contains non alphanumeric characters');
             }

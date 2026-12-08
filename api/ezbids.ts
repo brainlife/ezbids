@@ -42,7 +42,7 @@ app.use('/', require('./controllers'));
 app.use(function (err, req, res, next) {
     if (typeof err === 'string') err = { message: err };
 
-    if (!err.name || err.name != 'UnauthorizedError') {
+    if (!err.name || err.name !== 'UnauthorizedError') {
         console.error(err);
     }
 

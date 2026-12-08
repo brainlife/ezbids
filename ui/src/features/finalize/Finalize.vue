@@ -312,7 +312,7 @@ export default defineComponent({
         },
 
         isValid(cb: (err?: string) => void) {
-            if (this.session.status != 'finished') return cb('Please finalize the page first');
+            if (this.session.status !== 'finished') return cb('Please finalize the page first');
             cb();
         },
     },

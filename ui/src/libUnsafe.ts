@@ -167,7 +167,7 @@ export function funcQA($root: IEZBIDS) {
                     (e) =>
                         e._type === 'func/sbref' &&
                         deepEqual(e._entities, boldEntities) &&
-                        e.items[0].sidecar.PhaseEncodingDirection != boldPED
+                        e.items[0].sidecar.PhaseEncodingDirection !== boldPED
                 )
                 .map((e) => e.idx);
             badSBRef.forEach((bad) => {
@@ -195,7 +195,7 @@ export function fmapQA($root: IEZBIDS) {
             // Loop through sections
             sectionIDs.forEach((s: number) => {
                 let section = sesGroup.objects.filter(
-                    (o) => o.analysisResults.section_id === s && !o._exclude && o._type != 'exclude'
+                    (o) => o.analysisResults.section_id === s && !o._exclude && o._type !== 'exclude'
                 );
 
                 // https://bids-specification.readthedocs.io/en/stable/04-modality-specific-files/01-magnetic-resonance-imaging-data.html#types-of-fieldmaps
@@ -299,7 +299,7 @@ export function fmapQA($root: IEZBIDS) {
 
                 if (fmapMagPhasediffObjs.length) {
                     // for case #1, there can be a pair (magnitude1, phasediff) or a triplet (magnitude1, magnitude2, phasediff)
-                    if (fmapMagPhasediffObjs.length == 1) {
+                    if (fmapMagPhasediffObjs.length === 1) {
                         fmapMagPhasediffObjs.forEach((o: IObject) => {
                             o.analysisResults.warnings.push(
                                 "There doesn't appear to be a full field map pair (magnitude1, phasediff) or triplet (magnitude1, magnitude2, phasediff). It is highly recommended that this acquisition be excluded from BIDS conversion, as it doesn't form a complete pair/triplet."
@@ -864,7 +864,7 @@ export function dwiQA($root: IEZBIDS) {
                 }
 
                 dwiInfo.forEach((d) => {
-                    let corrProtocolObj = protocolObjects.filter((e) => e.idx == d.idx)[0]; //will always be an index of 1, so just grab the first (i.e. only) index
+                    let corrProtocolObj = protocolObjects.filter((e) => e.idx === d.idx)[0]; //will always be an index of 1, so just grab the first (i.e. only) index
                     if (!d.fmap && !d.oppDWI) {
                         corrProtocolObj.analysisResults.warnings = [
                             "This dwi/dwi acquisition doesn't appear to have a corresponding dwi/dwi or fmap sequence with a 180 degree flipped phase encoding direction. You may wish to exclude this from BIDS conversion, unless there is a reason for keeping it.",
@@ -1134,7 +1134,7 @@ function parseExcelEvents(fileData: any) {
             let value = worksheet[z].v;
 
             //store header names
-            if (row == 1) {
+            if (row === 1) {
                 headers[col] = value.toLowerCase();
                 continue;
             }
@@ -1159,12 +1159,12 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
     const eventObjects: any = []; //new event objects to add
 
     // Identify some terms for decoding purposes
-    const subjects = Array.from(new Set(ezbids.subjects.filter((e) => e.exclude == false).map((e) => e.subject)));
+    const subjects = Array.from(new Set(ezbids.subjects.filter((e) => e.exclude === false).map((e) => e.subject)));
     const sessionsArray = Array.from(
         new Set(
             ezbids.subjects
                 .map((e) => e.sessions)[0]
-                .filter((e) => e.exclude == false)
+                .filter((e) => e.exclude === false)
                 .map((e) => e.session)
         )
     );
@@ -1176,7 +1176,11 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             ezbids.objects
                 .map((e) => e._entities)
                 .filter(
-                    (e) => (e.part == '' || e.part == 'mag') && e.task != '' && e.task != 'rest' && e.task !== undefined
+                    (e) =>
+                        (e.part === '' || e.part === 'mag') &&
+                        e.task !== '' &&
+                        e.task !== 'rest' &&
+                        e.task !== undefined
                 )
                 .map((e) => e.task)
         )
@@ -1184,7 +1188,7 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
     const runs = Array.from(
         new Set(
             ezbids.objects
-                .filter((e) => e._entities.task != '' && e._entities.task != undefined)
+                .filter((e) => e._entities.task !== '' && e._entities.task !== undefined)
                 .map((e) => e._entities.run)
         )
     );
@@ -1589,7 +1593,7 @@ map them to bids events.tsv column names. If an ezBIDS configuration (finalized.
 imaging data, those mappings are auto generated when user uploads new events timing files.
 */
 export function mapEventColumns(ezbids_events: any, events: any) {
-    if (ezbids_events.columns.onset != '') {
+    if (ezbids_events.columns.onset !== '') {
         // configuration file specified previous events mapping
         let expectedColumns: IBIDSEvent = ezbids_events.columns;
         let eventsColumns = events[0];
@@ -1854,7 +1858,7 @@ export function metadataAlerts(
     // First, get the current metadata from the sequence sidecars
     let sidecarMetadata: any = {};
     $root.objects.forEach((obj: IObject) => {
-        if (obj.series_idx == idx) {
+        if (obj.series_idx === idx) {
             //find the item in items with .json
             obj.items.forEach((item: any) => {
                 if (item.name.includes('json') && item.sidecar_json) {

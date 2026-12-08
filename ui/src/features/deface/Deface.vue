@@ -294,11 +294,11 @@ export default defineComponent({
             if (!this.session.deface_begin_date) {
                 return cb('Please run deface');
             }
-            if (this.session.deface_begin_date && this.session.status == 'failed') {
+            if (this.session.deface_begin_date && this.session.status === 'failed') {
                 //let's assume it's the defacing that failed
                 let err = undefined;
                 this.anatObjects.forEach((o: IObject) => {
-                    if (o.defaceSelection == 'defaced' && !o.defaced)
+                    if (o.defaceSelection === 'defaced' && !o.defaced)
                         err = 'Please set to use original image for deface-failed images';
                 });
                 return cb(err);

@@ -386,7 +386,7 @@ export default defineComponent({
 
         back() {
             const idx = this.pages.findIndex((p) => p.key === this.page);
-            if (idx == 0) {
+            if (idx === 0) {
                 if (confirm('Do you really want to start over?')) {
                     this.$router.push('/dashboard');
                 }
@@ -436,7 +436,7 @@ export default defineComponent({
             }
 
             o._exclude = o.exclude;
-            if (o._type == 'exclude') o._exclude = true;
+            if (o._type === 'exclude') o._exclude = true;
 
             const subject = this.findSubject(o);
             if (subject.exclude) o._exclude = true;
