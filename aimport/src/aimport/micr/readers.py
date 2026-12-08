@@ -260,7 +260,9 @@ def _parse_ome(xml: str) -> Any | None:
         try:
             return from_xml(xml, **kwargs)
         except Exception:  # noqa: BLE001 - fall back to a lenient parse, then to the raw terms
-            continue
+            log.debug(
+                "OME metadata parse failed with options %s", kwargs, exc_info=True
+            )
     return None
 
 
@@ -471,17 +473,23 @@ def _tiff_terms(tif: Any, series: list[Any]) -> tuple[set[str], datetime | None]
         try:
             page = tif.pages.get(i, cache=False, aspage=True)
         except Exception:  # noqa: BLE001 - a broken IFD must not stop the import
-            continue
-        t, w = _page_terms(page, tif.is_ome)
-        terms |= t
-        when = when or w
+            log.debug(
+                "Could not read TIFF page %s while collecting metadata",
+                i,
+                exc_info=True,
+            )
+        else:
+            t, w = _page_terms(page, tif.is_ome)
+            terms |= t
+            when = when or w
     for name in _TIFF_METADATA:
         try:
             meta = getattr(tif, f"{name}_metadata", None)
         except Exception:  # noqa: BLE001
-            continue
-        if meta:
-            terms |= deep_terms(meta)
+            log.debug("Could not read TIFF metadata field %s", name, exc_info=True)
+        else:
+            if meta:
+                terms |= deep_terms(meta)
     return terms, when
 
 
@@ -496,7 +504,7 @@ def _tiff_pixel_size(tif: Any, page: Any) -> dict[str, float]:
             if isinstance(meta.get("MPP"), (int, float)) and meta["MPP"] > 0:
                 return {"x": float(meta["MPP"]), "y": float(meta["MPP"])}
         except Exception:  # noqa: BLE001
-            pass
+            log.debug("Could not parse SVS pixel-size metadata", exc_info=True)
     xres, yres = page.tags.get(282), page.tags.get(283)
     unit = page.tags.get(296)
     unit = int(unit.value) if unit is not None else 2
@@ -925,9 +933,10 @@ def _open_nifti(location: Any) -> _Source:
         try:
             content = ext.get_content()
         except Exception:  # noqa: BLE001
-            continue
-        if isinstance(content, (bytes, str)) and len(content) <= 65536:
-            terms |= collect_terms(content)
+            log.debug("Could not read NIfTI extension metadata", exc_info=True)
+        else:
+            if isinstance(content, (bytes, str)) and len(content) <= 65536:
+                terms |= collect_terms(content)
     # scaled data (scl_slope/inter) comes back as float: take the dtype a read returns
     dtype = np.asarray(proxy[(slice(0, 1),) * len(shape)]).dtype
     out_shape = amap.shape(shape)
