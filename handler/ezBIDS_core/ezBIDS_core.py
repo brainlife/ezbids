@@ -1236,7 +1236,7 @@ def generate_dataset_list(uploaded_files_list):
         if "AcquisitionTime" in json_data:
             acquisition_time = json_data["AcquisitionTime"]
         else:
-            acquisition_time = acquisition_time = "00:00:00.000000"
+            acquisition_time = "00:00:00.000000"
 
         # Find TimeZero
         if "TimeZero" in json_data and json_data.get("ScanStart", None) == 0:
