@@ -25,9 +25,10 @@ import json
 import os
 import re
 import shutil
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 
 from ..scrub import redact, scrub_sidecar
 from . import OUTPUT_FORMATS, headers
@@ -79,7 +80,7 @@ def daysback(dates: list[datetime], offset_days: int) -> int:
 
 def rebuild_sidecar(
     path: Path,
-    schema: "Schema",
+    schema: Schema,
     datatype: str,
     suffix: str,
     terms: set[str],
@@ -139,7 +140,7 @@ def _session_dir(bp) -> str:
     return f"sub-{bp.subject}" + (f"/ses-{bp.session}" if bp.session else "")
 
 
-def _bids_path(entry: "PlanEntry", datatype: str, root: Path):
+def _bids_path(entry: PlanEntry, datatype: str, root: Path):
     import mne_bids
 
     ents = entry.entities or {}
@@ -176,12 +177,12 @@ def _taken_lazily(raw) -> bool:
 
 
 def write_recording(
-    entry: "PlanEntry",
+    entry: PlanEntry,
     rec: dict,
     raw,
     scratch: Path,
     dest: Callable[[str], Path],
-    schema: "Schema",
+    schema: Schema,
     terms: set[str],
     er_path=None,
     *,
@@ -251,11 +252,11 @@ def write_recording(
 
 
 def write_nirs(
-    entry: "PlanEntry",
+    entry: PlanEntry,
     raw,
     scratch: Path,
     dest: Callable[[str], Path],
-    schema: "Schema",
+    schema: Schema,
     terms: set[str],
     *,
     labels: set[str],
@@ -307,11 +308,11 @@ def write_nirs(
 
 
 def write_nwb(
-    entry: "PlanEntry",
+    entry: PlanEntry,
     src: Path,
     scratch: Path,
     dest: Callable[[str], Path],
-    schema: "Schema",
+    schema: Schema,
     terms: set[str],
     *,
     labels: dict[str, str],
@@ -386,7 +387,7 @@ NWB_COORDS_TEXT = "electrode positions from the NWB electrodes table (micrometre
 
 
 def ieeg_sidecars(
-    info: dict, entry: "PlanEntry", schema: "Schema", *, stem: str, prefix: str
+    info: dict, entry: PlanEntry, schema: Schema, *, stem: str, prefix: str
 ) -> dict:
     """The BIDS sidecars of an NWB recording, generated from ``nwb.write``'s summary (no source text):
     ``<stem>_ieeg.json``, ``<stem>_channels.tsv``, ``<prefix>_electrodes.tsv`` and ``<prefix>_coordsystem.json``
@@ -478,13 +479,13 @@ def _resave_split(parts: list[Path], out_name: str, scratch: Path) -> list[Path]
 
 
 def _finish(
-    entry: "PlanEntry",
+    entry: PlanEntry,
     out_bp,
     bp,
     scratch: Path,
     before: dict,
     dest: Callable[[str], Path],
-    schema: "Schema",
+    schema: Schema,
     terms: set[str],
     ext: str,
     *,
@@ -618,7 +619,7 @@ def _check_optodes(path: Path, terms: set[str]) -> None:
 
 
 def _recording_overrides(
-    entry: "PlanEntry", meta: dict, er_rel: str | None
+    entry: PlanEntry, meta: dict, er_rel: str | None
 ) -> dict[str, Any]:
     """Generated values of the recording sidecar: TaskName, the empty-room path in the output, the line
     frequency and reference from the (redacted) input BIDS sidecar, the EMG placement text."""

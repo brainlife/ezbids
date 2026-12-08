@@ -20,9 +20,9 @@ from pathlib import Path
 
 # GPL-3.0: never in the desktop app (CREDITS.md "Licence notes")
 FORBIDDEN = {"bioio-czi", "aicspylibczi"}
-_STRONG = re.compile(r"\bA?GPL(?:v?\d|-|\b)|GNU (Affero )?General Public|GNU GPL", re.I)
-_WEAK = re.compile(r"\bLGPL|GNU Lesser|GNU Library", re.I)
-_LICENCE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE|AUTHORS)", re.I)
+_STRONG = re.compile(r"\bA?GPL(?:v?\d|-|\b)|GNU (Affero )?General Public|GNU GPL", re.IGNORECASE)
+_WEAK = re.compile(r"\bLGPL|GNU Lesser|GNU Library", re.IGNORECASE)
+_LICENCE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE|AUTHORS)", re.IGNORECASE)
 
 
 def _norm(name: str) -> str:

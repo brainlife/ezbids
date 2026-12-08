@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from ..micr import names
 from ..scrub import MIN_TERM_LEN, _date_forms, without_bids_words
@@ -24,7 +25,7 @@ from .events import is_safe
 
 _ACQ_TEXT_KEY = re.compile(
     r"^_(run_|seq_|operator|subject|patient|comment|descr|site|institut|user|study|procedure)",
-    re.I,
+    re.IGNORECASE,
 )
 REASON_CTF_HEADER = "CTF header unreadable"
 MAX_TEXT = 4 << 20  # bytes read from any text header or log
@@ -174,17 +175,17 @@ _MONTHS = (
     "NOV",
     "DEC",
 )
-_DMY = re.compile(r"(?<!\d)(\d{1,2})-(" + "|".join(_MONTHS) + r")-(\d{4})(?!\d)", re.I)
+_DMY = re.compile(r"(?<!\d)(\d{1,2})-(" + "|".join(_MONTHS) + r")-(\d{4})(?!\d)", re.IGNORECASE)
 _YMD = re.compile(r"(?<!\d)(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})(?!\d)")
 _US = re.compile(r"(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?!\d)")
 _EDF_ANON = re.compile(
-    r"^(startdate\s+)?(x(\s+|$))+$", re.I
+    r"^(startdate\s+)?(x(\s+|$))+$", re.IGNORECASE
 )  # "X X X X", "Startdate X X X X"
 _DMY_NUM = re.compile(r"(?<!\d)(\d{2})[./](\d{2})[./](\d{4})(?!\d)")
 _BV_BOILERPLATE = re.compile(
     r"pybv|vision recorder|brain ?vision|each entry|fields are|commas in|<|data orientation|sampling interval|"
     r"copyright|resolution in",
-    re.I,
+    re.IGNORECASE,
 )
 # a channel-table row: number, name, physical channel, resolution and unit ("1  Fp1  1  0.1 µV ...")
 _BV_TABLE_ROW = re.compile(r"^\d+\s+\S+\s+\d+\s+[\d.]+\s*\S*V\b")
@@ -452,7 +453,7 @@ def _raw_terms(t: _Terms, raw) -> None:
         secs = ident.get("secs") if isinstance(ident, dict) else None
         if secs:
             try:
-                t.date(datetime.fromtimestamp(int(secs), timezone.utc))
+                t.date(datetime.fromtimestamp(int(secs), UTC))
             except (ValueError, OverflowError, OSError):
                 pass
     ann = raw.annotations
@@ -478,7 +479,7 @@ class EdfHeader:
 def read_edf_header(path: Path) -> EdfHeader:
     with open(path, "rb") as fh:
         head = fh.read(256)
-    s = lambda a, b: head[a:b].decode("latin-1").strip()  # noqa: E731
+    s = lambda a, b: head[a:b].decode("latin-1").strip()
     return EdfHeader(
         patient=s(8, 88),
         recording=s(88, 168),
@@ -653,7 +654,7 @@ def _vmrk(t: _Terms, path: Path) -> None:
         if (
             section == "marker infos"
             and sep
-            and re.fullmatch(r"Mk\d+", k.strip(), re.I)
+            and re.fullmatch(r"Mk\d+", k.strip(), re.IGNORECASE)
         ):
             fields = [f.replace(r"\1", ",") for f in v.split(",")]
             mtype = fields[0].strip() if fields else ""
@@ -816,7 +817,7 @@ def _eeglab(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
 def _cnt(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
     with open(path, "rb") as fh:
         head = fh.read(260)
-    s = lambda a, n: head[a : a + n].split(b"\x00")[0].decode("latin-1").strip()  # noqa: E731
+    s = lambda a, n: head[a : a + n].split(b"\x00")[0].decode("latin-1").strip()
     t.ident(s(21, 20))
     for off in (41, 61, 81, 121):  # operator, doctor, referral, patient
         t.name(s(off, 20))
@@ -838,7 +839,7 @@ def _nihon(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
     if pnt is not None and pnt.is_file():
         with open(pnt, "rb") as fh:
             head = fh.read(0x700)
-        s = lambda a, n: head[a : a + n].split(b"\x00")[0].decode("latin-1").strip()  # noqa: E731
+        s = lambda a, n: head[a : a + n].split(b"\x00")[0].decode("latin-1").strip()
         t.date(_ymd(s(0x40, 14)[:8]))  # measurement date (MNE's offset)
         t.ident(s(0x604, 12))  # patient ID
         t.name(s(0x62E, 22))  # patient name
@@ -884,9 +885,9 @@ def _egi(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
                 continue
             fname = next((c.text or "" for c in field_ if _local(c.tag) == "name"), "")
             data = next((c.text or "" for c in field_ if _local(c.tag) == "data"), "")
-            if re.search(r"name|technician|physician", fname, re.I):
+            if re.search(r"name|technician|physician", fname, re.IGNORECASE):
                 t.name(data)
-            elif re.search(r"\bid\b", fname, re.I):
+            elif re.search(r"\bid\b", fname, re.IGNORECASE):
                 t.ident(data)
             else:
                 t.text(data)
@@ -969,7 +970,7 @@ def _ctf(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
     try:
         with use_log_level("error"):
             res4 = _read_res4(str(path))
-    except Exception as e:  # noqa: BLE001 - never plan a recording whose header text was not read
+    except Exception as e:
         raise Unsupported(REASON_CTF_HEADER) from e
     for key in (
         "nf_run_name",
@@ -1036,7 +1037,7 @@ def _kit(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
             t.text(text.splitlines())
         created = int(np.fromfile(fid, np.int32, 1)[0])
     if created > 0:
-        t.date(datetime.fromtimestamp(created, timezone.utc))
+        t.date(datetime.fromtimestamp(created, UTC))
     for rel in [*rec.companions, *rec.headshape]:
         if rel.lower().endswith((".elp", ".hsp", ".txt")):
             for line in _read_text(input_dir / rel).splitlines():
@@ -1147,9 +1148,7 @@ def _nirx(t: _Terms, path: Path, rec: Recording, input_dir: Path) -> None:
                     "date",
                     "time",
                     "subject",
-                ):
-                    t.text(value.strip('"'))
-                elif section.lower() in ("experimentnotes", "paradigm") and key:
+                ) or section.lower() in ("experimentnotes", "paradigm") and key:
                     t.text(value.strip('"'))
         elif low.endswith(".inf"):
             for _, key, value in _ini(_read_text(f)):
@@ -1184,7 +1183,7 @@ _SNIRF_DATA_LABELS = frozenset(
     {"onset", "duration", "amplitude", "value", "trial_type"}
 )
 _PROBE_CODE = re.compile(
-    r"[A-Za-z]{1,3}\d{0,4}[a-z]?|[SD]\d+[_-]?[SD]?\d*|nasion|inion|lpa|rpa", re.I
+    r"[A-Za-z]{1,3}\d{0,4}[a-z]?|[SD]\d+[_-]?[SD]?\d*|nasion|inion|lpa|rpa", re.IGNORECASE
 )
 
 
@@ -1371,13 +1370,13 @@ _VHDR_KEYS = {
     ),
     "binary infos": frozenset({"binaryformat", "usebigendianorder"}),
 }
-_CH_KEY = re.compile(r"^Ch\d+$", re.I)
-_MK_KEY = re.compile(r"^Mk\d+$", re.I)
+_CH_KEY = re.compile(r"^Ch\d+$", re.IGNORECASE)
+_MK_KEY = re.compile(r"^Mk\d+$", re.IGNORECASE)
 # pybv's own comment lines in the kept sections (the channel table notes); any other comment is dropped
 _PYBV_COMMENT = re.compile(
     r"^;\s*(written using pybv|exported using pybv|data orientation|sampling interval|each entry|"
     r"<resolution|fields are delimited|commas in|<channel|<date|\s*<size in data points)",
-    re.I,
+    re.IGNORECASE,
 )
 
 

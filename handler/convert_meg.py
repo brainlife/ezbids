@@ -14,10 +14,11 @@ Given the difficulty in determining the various ways imaging data may match with
 sub-emptyroom folder. This will makes things simpler for now.
 """
 
-import sys
 import json
-from mne.io import read_raw
+import sys
 from datetime import datetime
+
+from mne.io import read_raw
 from mne_bids import BIDSPath, write_raw_bids
 
 # Begin:
@@ -180,4 +181,4 @@ for obj in objects:
                 write_raw_bids(raw_data, bids_path=bids_path_data, overwrite=True)
 
 print("Finished MEG BIDS conversion (with MNE-BIDS)")
-print("")
+print()

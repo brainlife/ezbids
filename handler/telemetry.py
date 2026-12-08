@@ -8,9 +8,9 @@ final product (with user modifications) can be made.
 @author: dlevitas
 """
 
+import json
 import os
 import sys
-import json
 from pathlib import Path
 
 # Begin

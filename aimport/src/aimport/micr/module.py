@@ -15,10 +15,11 @@ import math
 import re
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from ..modality import Claim, ModuleOutput, ModulePlan
@@ -173,7 +174,7 @@ def _facts_dict(f: names.NameFacts) -> dict:
     return d
 
 
-def info_dict(info: "ImageInfo") -> dict:
+def info_dict(info: ImageInfo) -> dict:
     """ImageInfo as JSON for the local records (acquired as an ISO date). Never for the plan or an API."""
     d = asdict(info)
     d["shape"] = list(info.shape)
@@ -294,7 +295,7 @@ def _where(rec: dict) -> str:
     return rec["rel"]
 
 
-_PATH_STYLE_S3 = re.compile(r"s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com", re.I)
+_PATH_STYLE_S3 = re.compile(r"s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com", re.IGNORECASE)
 
 
 def remote_key(url: str) -> str:
@@ -524,7 +525,7 @@ def _suffix(rec: dict, hints: set[str]) -> tuple[str | None, str]:
     if rec["family"] == "visor" or hints & SPIM_HINTS:
         return "SPIM", "light-sheet (VISoR, exaSPIM) name"
     mode = info.get("acquisition_mode")
-    if mode in ACQUISITION_MODES and ACQUISITION_MODES[mode]:
+    if ACQUISITION_MODES.get(mode):
         return ACQUISITION_MODES[mode], "OME acquisition mode"
     return None, NO_SUFFIX_REASON
 
@@ -534,7 +535,7 @@ OME_IMMERSION = frozenset(
 )
 
 
-def micr_view(records: list[dict]) -> list["ScrubbedSeries"]:
+def micr_view(records: list[dict]) -> list[ScrubbedSeries]:
     """The agent's view of each readable record: image facts and generic layout words only.
 
     Never a path, a name, a date, an OME string or the acquisition date (``acquired``). Hints are
@@ -586,8 +587,8 @@ def micr_view(records: list[dict]) -> list["ScrubbedSeries"]:
 def _apply_agent(
     mp: ModulePlan,
     records: list[dict],
-    client: "LLMClient | None",
-    schema: "Schema",
+    client: LLMClient | None,
+    schema: Schema,
     terms: set[str],
 ) -> None:
     """Ask the agent about the readable entries and apply the planner's agreement rules."""
@@ -803,11 +804,11 @@ def _stain(rec: dict) -> str | None:
 
 def plan_entries(
     records: list[dict],
-    key: "PseudonymKey",
+    key: PseudonymKey,
     existing: set[str],
-    schema: "Schema",
+    schema: Schema,
     target: str,
-    client: "LLMClient | None" = None,
+    client: LLMClient | None = None,
 ) -> ModulePlan:
     from ..brainlife_map import to_brainlife
     from ..planner import _check_nameable, _usable, check_pixel_size
@@ -1125,22 +1126,22 @@ class MicrModule:
     def plan(
         self,
         work: Path,
-        key: "PseudonymKey",
+        key: PseudonymKey,
         existing: set[str],
-        client: "LLMClient | None",
-        schema: "Schema",
+        client: LLMClient | None,
+        schema: Schema,
         target: str,
     ) -> ModulePlan:
         return plan_entries(load_records(work), key, existing, schema, target, client)
 
     def write(
         self,
-        plan: "Plan",
+        plan: Plan,
         work: Path,
         input_dir: Path,
         terms: set[str],
-        key: "PseudonymKey",
-        schema: "Schema",
+        key: PseudonymKey,
+        schema: Schema,
         dest: Callable[[str], Path],
         progress: Callable[[str], None] | None = None,
     ) -> ModuleOutput:
@@ -1261,7 +1262,7 @@ def reference_location(rec: dict) -> dict[str, str]:
 
 
 def with_plan_pixel_size_check(e: PlanEntry) -> None:
-    from .metadata import PixelSizeUnknown, _UNIT_M
+    from .metadata import _UNIT_M, PixelSizeUnknown
 
     if (
         e.pixel_size is None
@@ -1271,7 +1272,7 @@ def with_plan_pixel_size_check(e: PlanEntry) -> None:
         raise PixelSizeUnknown("pixel size unknown: set it in the plan")
 
 
-def _names(entries: list[PlanEntry], schema: "Schema") -> dict[str, str]:
+def _names(entries: list[PlanEntry], schema: Schema) -> dict[str, str]:
     """entry id -> output path (relative to the BIDS folder); a run- index for names that would clash."""
 
     def name(e: PlanEntry, entities: dict[str, str]) -> str:
@@ -1296,12 +1297,12 @@ def _names(entries: list[PlanEntry], schema: "Schema") -> dict[str, str]:
 
 
 def write_entries(
-    plan: "Plan",
+    plan: Plan,
     records: list[dict],
     input_dir: Path,
     terms: set[str],
-    key: "PseudonymKey",
-    schema: "Schema",
+    key: PseudonymKey,
+    schema: Schema,
     dest: Callable[[str], Path],
     progress: Callable[[str], None] | None = None,
 ) -> ModuleOutput:

@@ -7,17 +7,19 @@ Deface anatomical image(s)
 @author: dlevitas
 """
 
-import os, sys
-import nibabel as nib
-import numpy as np
+import os
+import sys
 
 import matplotlib
+import nibabel as nib
+import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 plt.style.use("dark_background")
 from math import floor
+
 from PIL import Image
 
 os.environ["MPLCONFIGDIR"] = "/tmp/"

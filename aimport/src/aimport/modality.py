@@ -15,9 +15,10 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Callable, Iterable, Protocol, Sequence
+from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from .agent import LLMClient
@@ -43,7 +44,7 @@ class Claim:
         path.write_text(json.dumps(asdict(self), indent=2))
 
     @classmethod
-    def load(cls, path: Path) -> "Claim":
+    def load(cls, path: Path) -> Claim:
         raw = json.loads(Path(path).read_text())
         return cls(
             roots=[str(r) for r in raw.get("roots", [])],
@@ -53,9 +54,9 @@ class Claim:
 
 @dataclass
 class ModulePlan:
-    entries: list["PlanEntry"] = field(default_factory=list)
+    entries: list[PlanEntry] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    view: list["ScrubbedSeries"] = field(default_factory=list)
+    view: list[ScrubbedSeries] = field(default_factory=list)
     labels: dict[int, str] = field(default_factory=dict)
     images: dict[str, str | None] = field(default_factory=dict)
     event_names: dict[str, str] = field(
@@ -104,21 +105,21 @@ class Module(Protocol):
     def plan(
         self,
         work: Path,
-        key: "PseudonymKey",
+        key: PseudonymKey,
         existing: set[str],
-        client: "LLMClient | None",
-        schema: "Schema",
+        client: LLMClient | None,
+        schema: Schema,
         target: str,
     ) -> ModulePlan: ...
 
     def write(
         self,
-        plan: "Plan",
+        plan: Plan,
         work: Path,
         input_dir: Path,
         terms: set[str],
-        key: "PseudonymKey",
-        schema: "Schema",
+        key: PseudonymKey,
+        schema: Schema,
         dest: Callable[[str], Path],
         progress: Callable[[str], None] | None = None,
     ) -> ModuleOutput:

@@ -34,8 +34,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from aimport.brainlife_map import load_rows, row_covers  # noqa: E402
-from aimport.schema import DEFAULT_SCHEMA, load_schema  # noqa: E402
+from aimport.brainlife_map import load_rows, row_covers
+from aimport.schema import DEFAULT_SCHEMA, load_schema
 
 DATA = Path(__file__).resolve().parents[1] / "src" / "aimport" / "data"
 DEFAULT_YAML = DATA / "bids_brainlife_map.yaml"
@@ -228,7 +228,7 @@ def main(argv=None) -> int:
     block = _yaml_rows(drafts)
     if args.write_yaml:
         text = args.yaml.read_text()
-        pattern = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.S)
+        pattern = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.DOTALL)
         if pattern.search(text):
             text = pattern.sub(lambda _: block, text)
         else:

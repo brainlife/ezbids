@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +33,7 @@ import numpy as np
 from ..scrub import redact
 from . import events
 
-EPOCH = datetime(1900, 1, 1, tzinfo=timezone.utc)
+EPOCH = datetime(1900, 1, 1, tzinfo=UTC)
 EPOCH_TEXT = "1900-01-01T00:00:00+00:00"
 NA = "n/a"
 CHUNK_BYTES = 16 * 2**20
@@ -75,15 +75,7 @@ CHANNEL_TYPES = ("seeg", "ecog", "dbs")
 STANDARD_TABLES = ("trials", "epochs", "invalid_times")
 # words an electrode location may hold to be written (anything else is n/a): brain regions and sides
 ANATOMY_WORDS = frozenset(
-    """
-cortex cortical subcortical gray grey white matter frontal temporal parietal occipital insula insular cingulate
-anterior posterior superior inferior middle medial lateral mesial left right l r lh rh hemisphere lobe gyrus
-sulcus pole hippocampus hippocampal amygdala parahippocampal entorhinal fusiform lingual cuneus precuneus
-precentral postcentral central orbitofrontal orbital prefrontal premotor motor sensory sensorimotor
-supplementary area thalamus thalamic caudate putamen pallidus globus nucleus subthalamic accumbens striatum
-basal ganglia cerebellum cerebellar brainstem pons midbrain ventricle opercular operculum rectus angular
-supramarginal calcarine heschl transverse dorsal ventral rostral caudal anteromedial unknown and of
-""".split()
+    ["cortex", "cortical", "subcortical", "gray", "grey", "white", "matter", "frontal", "temporal", "parietal", "occipital", "insula", "insular", "cingulate", "anterior", "posterior", "superior", "inferior", "middle", "medial", "lateral", "mesial", "left", "right", "l", "r", "lh", "rh", "hemisphere", "lobe", "gyrus", "sulcus", "pole", "hippocampus", "hippocampal", "amygdala", "parahippocampal", "entorhinal", "fusiform", "lingual", "cuneus", "precuneus", "precentral", "postcentral", "central", "orbitofrontal", "orbital", "prefrontal", "premotor", "motor", "sensory", "sensorimotor", "supplementary", "area", "thalamus", "thalamic", "caudate", "putamen", "pallidus", "globus", "nucleus", "subthalamic", "accumbens", "striatum", "basal", "ganglia", "cerebellum", "cerebellar", "brainstem", "pons", "midbrain", "ventricle", "opercular", "operculum", "rectus", "angular", "supramarginal", "calcarine", "heschl", "transverse", "dorsal", "ventral", "rostral", "caudal", "anteromedial", "unknown", "and", "of"]
 )
 PYNWB_DEFAULTS = frozenset({"no description", "no comments"})
 

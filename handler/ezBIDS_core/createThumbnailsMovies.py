@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Thu Jan 20 09:01:55 2022
 
@@ -8,17 +7,18 @@ Create thumbnail for 3D nifti files and movie for 4D nifti files
 @author: dlevitas
 """
 
-import matplotlib
-import matplotlib.pyplot as plt
 import os
-import sys
 import shutil
-import numpy as np
-import pandas as pd
-import nibabel as nib
-from PIL import Image
+import sys
 from math import floor
 from pathlib import Path
+
+import matplotlib
+import matplotlib.pyplot as plt
+import nibabel as nib
+import numpy as np
+import pandas as pd
+from PIL import Image
 
 matplotlib.use("Agg")
 plt.style.use("dark_background")
@@ -175,9 +175,9 @@ MEG_extensions = [
 os.chdir(data_dir)
 
 if img_file.endswith(tuple(MEG_extensions)):
-    print("")
+    print()
     print(f"Creating thumbnails for {img_file}")
-    print("")
+    print()
     create_MEG_thumbnail(img_file)
 else:
     if not img_file.endswith("blood.json"):
@@ -215,16 +215,16 @@ else:
 
                 # Create thumbnail
                 if img_file != "n/a":
-                    print("")
+                    print()
                     print(f"Creating thumbnail for {img_file}")
-                    print("")
+                    print()
                     create_thumbnail(img_file, image)
 
                 # Create thumbnail of each DWI's unique shell
                 if bval_file != "n/a":
-                    print("")
+                    print()
                     print(f"Creating thumbnail(s) for each DWI shell in {img_file}")
-                    print("")
+                    print()
                     create_DWIshell_thumbnails(img_file, image, bval_file)
 
             # Remove the folder containing the PNGs for movie generation; don't need them anymore

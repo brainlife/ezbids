@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Tue Jan 25 13:55:10 2022
 
@@ -8,11 +7,12 @@ update ezBIDS_core.json with pngPaths
 @author: dlevitas
 """
 
+import json
 import os
 import sys
-import json
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
 from natsort import natsorted
 
 

@@ -29,20 +29,20 @@ __all__ = [
     "ALLOWED_FAMILIES",
     "BLOCK_SIZE",
     "DEFAULT_MAX_BYTES",
-    "close_store",
     "FILE_BLOCK_SIZE",
+    "MAX_REDIRECTS",
     "ByteBudgetExceeded",
     "ByteCounter",
     "RemoteRefused",
+    "close_store",
     "normalize_url",
     "open_file",
     "open_remote",
     "open_store",
+    "open_stream",
     "probe",
     "redirect_allowed",
     "sibling_json",
-    "open_stream",
-    "MAX_REDIRECTS",
 ]
 
 log = logging.getLogger(__name__)
@@ -67,13 +67,13 @@ class ByteBudgetExceeded(RuntimeError):
     """More bytes were fetched than the counter's budget allows."""
 
 
-_COUNTERS: "weakref.WeakValueDictionary[int, ByteCounter]" = (
+_COUNTERS: weakref.WeakValueDictionary[int, ByteCounter] = (
     weakref.WeakValueDictionary()
 )
 _COUNTER_IDS = itertools.count()
 
 
-def _counter(key: int, limit: int | None) -> "ByteCounter":
+def _counter(key: int, limit: int | None) -> ByteCounter:
     found = _COUNTERS.get(key)
     return found if found is not None else ByteCounter(limit)
 
@@ -339,14 +339,14 @@ def _close_session(session: Any) -> None:
         HTTPFileSystem.close_session(getattr(session, "_loop", None), session)
 
 
-_FILESYSTEMS: "weakref.WeakValueDictionary[int, _CountingHTTPFileSystem]" = (
+_FILESYSTEMS: weakref.WeakValueDictionary[int, _CountingHTTPFileSystem] = (
     weakref.WeakValueDictionary()
 )
 
 
 def _filesystem_copy(
     key: int, counter: ByteCounter, asynchronous: bool
-) -> "_CountingHTTPFileSystem":
+) -> _CountingHTTPFileSystem:
     found = _FILESYSTEMS.get(key)
     return (
         found if found is not None else _CountingHTTPFileSystem(counter, asynchronous)
@@ -485,7 +485,7 @@ class _RemoteFile:
     def __getattr__(self, name: str) -> Any:
         return getattr(self._fh, name)
 
-    def __enter__(self) -> "_RemoteFile":
+    def __enter__(self) -> _RemoteFile:
         return self
 
     def __exit__(self, *exc: object) -> None:

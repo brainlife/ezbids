@@ -24,9 +24,10 @@ import logging
 import re
 import uuid
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 
 from ..micr import names
 from ..modality import Claim, ModulePlan
@@ -412,7 +413,7 @@ def _hint_tokens(rel: str) -> list[str]:
     )
 
 
-def ephys_view(records: list[dict]) -> list["ScrubbedSeries"]:
+def ephys_view(records: list[dict]) -> list[ScrubbedSeries]:
     """The agent's view of each readable record: recording facts, coded event counts and generic layout
     words only.
 
@@ -467,8 +468,8 @@ def _apply_agent(
     kinds: list[tuple[str | None, str]],
     formats: list[str],
     entities: list[dict[str, str]],
-    client: "LLMClient | None",
-    schema: "Schema",
+    client: LLMClient | None,
+    schema: Schema,
     terms: set[str],
 ) -> dict[int, dict]:
     """Ask the agent about the readable recordings and apply the planner's agreement rules.
@@ -623,13 +624,13 @@ def _identity(rec: dict) -> str | None:
 
 def plan_entries(
     records: list[dict],
-    key: "PseudonymKey",
+    key: PseudonymKey,
     existing: set[str],
-    schema: "Schema",
+    schema: Schema,
     target: str,
     codes: list[str] | None = None,
     mri_subjects: dict[str, dict] | None = None,
-    client: "LLMClient | None" = None,
+    client: LLMClient | None = None,
 ) -> ModulePlan:
     """The ephys plan. mri_subjects: the MRI path's subjects by their input sub- folder label,
     ``{label: {"idx", "id", "sessions": {ses folder label: (session_idx, session)}, "only": (session_idx,
@@ -992,7 +993,7 @@ def headshape_reasons(entries: list[PlanEntry]) -> None:
 
 
 def _bids_name(
-    schema: "Schema",
+    schema: Schema,
     subject: str,
     session: str | None,
     datatype: str,
@@ -1078,10 +1079,10 @@ class EphysModule:
     def plan(
         self,
         work: Path,
-        key: "PseudonymKey",
+        key: PseudonymKey,
         existing: set[str],
-        client: "LLMClient | None",
-        schema: "Schema",
+        client: LLMClient | None,
+        schema: Schema,
         target: str,
         subjects: dict[str, dict] | None = None,
     ) -> ModulePlan:
@@ -1099,12 +1100,12 @@ class EphysModule:
 
     def write(
         self,
-        plan: "Plan",
+        plan: Plan,
         work: Path,
         input_dir: Path,
         terms: set[str],
-        key: "PseudonymKey",
-        schema: "Schema",
+        key: PseudonymKey,
+        schema: Schema,
         dest: Callable[[str], Path],
         progress: Callable[[str], None] | None = None,
     ):
@@ -1244,12 +1245,12 @@ def _open_clean(
 
 
 def write_entries(
-    plan: "Plan",
+    plan: Plan,
     work: Path,
     input_dir: Path,
     terms: set[str],
-    key: "PseudonymKey",
-    schema: "Schema",
+    key: PseudonymKey,
+    schema: Schema,
     dest: Callable[[str], Path],
     progress: Callable[[str], None] | None = None,
 ):

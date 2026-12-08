@@ -13,8 +13,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .schema import EPHYS_DATATYPES, PHASE1_DATATYPES, Schema
 from .micr import MICR_SUFFIXES as _MICR_SUFFIXES
+from .schema import EPHYS_DATATYPES, PHASE1_DATATYPES, Schema
 from .scrub import ScrubbedSeries, redact
 
 DEFAULT_MODEL = "claude-opus-5-5"

@@ -56,7 +56,7 @@ SAFE_WORDS: tuple[str, ...] = (
 
 SAFE_PATTERNS: tuple[re.Pattern, ...] = tuple(
     re.compile(
-        p, re.I | re.A
+        p, re.IGNORECASE | re.ASCII
     )  # ASCII only: no non-ASCII digits, no case folds such as "ſ" or the Kelvin sign
     for p in (
         r"^\d{1,6}$",

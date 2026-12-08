@@ -13,14 +13,15 @@ import inspect
 import re
 import uuid
 from collections import Counter, defaultdict
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Literal, Sequence
+from typing import TYPE_CHECKING, Literal
 
 from .agent import Guess, LLMClient, classify, draft_metadata
 from .ancillary import (
-    bids_root,
     ancillary_warnings,
+    bids_root,
     find_ancillary,
     id_maps,
     plan_ancillary,
@@ -882,7 +883,7 @@ def _mri_subjects(core: CoreResult, entries: list[PlanEntry]) -> dict[str, dict]
     return out
 
 
-def _call_planner(plan_module: Callable, mri_subjects: dict[str, dict]) -> "ModulePlan":
+def _call_planner(plan_module: Callable, mri_subjects: dict[str, dict]) -> ModulePlan:
     """A planner that takes an argument gets the MRI subjects by folder label; one that takes none is called
     as is (phase 2 planners)."""
     try:
@@ -903,9 +904,9 @@ def build_plan(
     staged_dir: Path | None = None,
     existing_sessions: dict[str, list[str]] | None = None,
     exclude: Sequence[str] = (),
-    modules: Sequence["ModulePlan"] = (),
+    modules: Sequence[ModulePlan] = (),
     extra_terms: frozenset[str] = frozenset(),
-    planners: Sequence[Callable[..., "ModulePlan"]] = (),
+    planners: Sequence[Callable[..., ModulePlan]] = (),
 ) -> Plan:
     """The reviewable plan. existing_subjects and existing_sessions (subject id -> session labels) are what
     the brainlife project already holds, so new subject IDs and session labels do not collide with them.

@@ -30,8 +30,9 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
 
 RUNTIME = Path(
     os.environ.get("AIMPORT_DESKTOP_RUNTIME") or Path(__file__).resolve().parent
@@ -44,12 +45,12 @@ DEFACE_METHODS = ("pydeface", "quickshear", "allineate")
 os.environ.setdefault("AIMPORT_NEUROGLANCER_DIR", str(RUNTIME / "neuroglancer-client"))
 os.environ.setdefault("DENO_NO_UPDATE_CHECK", "1")
 
-import aimport.deface as deface_mod  # noqa: E402
-import aimport.server as server_mod  # noqa: E402
-import aimport.validate as validate_mod  # noqa: E402
-from aimport.ezbids_runner import EzbidsError  # noqa: E402
-from aimport.modality import ClaimedPaths  # noqa: E402
-from aimport.schema import load_schema  # noqa: E402
+import aimport.deface as deface_mod
+import aimport.server as server_mod
+import aimport.validate as validate_mod
+from aimport.ezbids_runner import EzbidsError
+from aimport.modality import ClaimedPaths
+from aimport.schema import load_schema
 
 
 def _need(module, name: str):

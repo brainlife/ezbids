@@ -110,9 +110,9 @@ EPHYS_VOCAB = EPHYS_VOCAB + EPHYS_EXTENSIONS
 VOCAB = names.VOCAB + EPHYS_VOCAB
 
 DATATYPES = ("eeg", "meg", "ieeg", "nirs", "emg")
-FIF_DERIVED = re.compile(r"-(ave|cov|epo|fwd|inv|trans|sol|proj)\.fif(\.gz)?$", re.I)
-FIF_SPLIT = re.compile(r"^(?P<base>.+)-(?P<n>\d+)(?P<ext>\.fif(\.gz)?)$", re.I)
-BIDS_SPLIT = re.compile(r"_split-(\d+)(?=_[A-Za-z0-9]+\.fif(\.gz)?$)", re.I)
+FIF_DERIVED = re.compile(r"-(ave|cov|epo|fwd|inv|trans|sol|proj)\.fif(\.gz)?$", re.IGNORECASE)
+FIF_SPLIT = re.compile(r"^(?P<base>.+)-(?P<n>\d+)(?P<ext>\.fif(\.gz)?)$", re.IGNORECASE)
+BIDS_SPLIT = re.compile(r"_split-(\d+)(?=_[A-Za-z0-9]+\.fif(\.gz)?$)", re.IGNORECASE)
 MAX_SIDECAR = 1 << 20
 UNSUPPORTED_EXT = (".oxy3", ".oxy4", ".oxy5", ".oxyproj", ".omm")
 REASON_OPTICAL = "export to SNIRF first"
@@ -251,7 +251,7 @@ def _bids_meta(directory: Path, name: str) -> dict:
         r"\.(edf|bdf|vhdr|set|fif|snirf|nwb|gdf|cnt|sqd|con|lay)(\.gz)?$",
         "",
         name,
-        flags=re.I,
+        flags=re.IGNORECASE,
     )
     sidecar = directory / f"{stem}.json"
     try:
@@ -556,7 +556,7 @@ def _ctf_headshape(files: dict[str, os.DirEntry], rel_dir: str) -> list[str]:
 def _stem_key(name: str) -> str:
     """A recording's or head-shape file's name without its extension and a trailing ``_raw``/``-raw``."""
     low = name.lower()
-    low = low[:-3] if low.endswith(".gz") else low
+    low = low.removesuffix(".gz")
     stem = low.rpartition(".")[0] or low
     return re.sub(r"[_-]raw$", "", stem)
 

@@ -31,10 +31,10 @@ import gzip
 import json
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Sequence
 
 from .ezbids_runner import CoreResult
 from .modality import ClaimedPaths

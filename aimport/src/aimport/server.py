@@ -36,10 +36,11 @@ import tempfile
 import threading
 import time
 import uuid
+from collections.abc import Sequence
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
-from typing import Any, Literal, Sequence
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -55,6 +56,7 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel, ConfigDict
 
+from . import modality
 from .agent import client_from_env
 from .ancillary import (
     Generated,
@@ -65,7 +67,9 @@ from .ancillary import (
     write_ancillary,
 )
 from .deface import deface
-from . import modality
+from .ephys import bad_channels as ephys_bad
+from .ephys import module as ephys_module
+from .ephys import qa as ephys_qa
 from .ezbids_runner import (
     CoreResult,
     EzbidsError,
@@ -74,6 +78,11 @@ from .ezbids_runner import (
     run_ezbids,
     stage_input,
 )
+from .micr import reference as micr_reference
+from .micr.reference import (
+    CHUNK_MAP_NAME,
+    write_chunk_map,
+)  # in <work>/output/, next to bids/
 from .modality import (
     CLAIM_FILE,
     EMPTY_CORE,
@@ -93,18 +102,10 @@ from .planner import (
     build_plan,
     run_terms,
 )
-from .micr import reference as micr_reference
-from .micr.reference import (
-    CHUNK_MAP_NAME,
-    write_chunk_map,
-)  # in <work>/output/, next to bids/
 from .pseudonyms import KeyLockedError, PseudonymKey
 from .schema import load_schema
 from .scrub import REDACTED, redact
 from .validate import validate_bids
-from .ephys import bad_channels as ephys_bad
-from .ephys import module as ephys_module
-from .ephys import qa as ephys_qa
 from .viewer import (
     STATIC_DIR,
     VIEWER_CSP,

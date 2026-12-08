@@ -9,24 +9,23 @@ edits/modifications as they see fit, before finalizing their data into a BIDS-co
 @author: dlevitas
 """
 
-from __future__ import division
+import json
 import os
 import re
 import shutil
 import sys
-import mne
-import json
-import yaml
 import time
+from datetime import date
+from operator import itemgetter
+from pathlib import Path
+from urllib.request import urlopen
+
+import mne
+import nibabel as nib
 import numpy as np
 import pandas as pd
-import nibabel as nib
-from pathlib import Path
-from datetime import date
+import yaml
 from natsort import natsorted
-from operator import itemgetter
-from urllib.request import urlopen
-from urllib.error import URLError
 
 DATA_DIR = sys.argv[1]
 
@@ -122,15 +121,16 @@ def _sidecar_json(
         Defaults to False.
 
     """
-    from mne import Epochs
-    from mne.io import BaseRaw
-    from mne.utils import logger
-    from mne.io.constants import FIFF
-    from mne.chpi import get_chpi_info
     from collections import OrderedDict
+
+    from mne import Epochs
     from mne.channels.channels import _get_meg_system
+    from mne.chpi import get_chpi_info
+    from mne.io import BaseRaw
+    from mne.io.constants import FIFF
+    from mne.utils import logger
     from mne_bids.config import IGNORED_CHANNELS
-    from mne_bids.utils import _write_json, _infer_eeg_placement_scheme
+    from mne_bids.utils import _infer_eeg_placement_scheme, _write_json
 
     sfreq = raw.info["sfreq"]
     try:
@@ -398,8 +398,7 @@ def fix_multiple_dots(uploaded_img_list):
 
             # Save to list file
             with open("list", "w") as f:
-                for line in normalized_uploaded_img_list:
-                    f.write(f"{line}\n")
+                f.writelines(f"{line}\n" for line in normalized_uploaded_img_list)
 
     return normalized_uploaded_img_list
 
@@ -424,9 +423,9 @@ def generate_MEG_json_sidecars(uploaded_img_list):
         """
         Generate the JSON metadata
         """
+        from mne_bids.config import MANUFACTURERS
         from mne_bids.path import _parse_ext
         from mne_bids.sidecar_updates import _update_sidecar
-        from mne_bids.config import MANUFACTURERS
 
         for meg in MEG_img_files:
             if meg.endswith(".ds"):
@@ -796,7 +795,7 @@ def generate_dataset_description(DATA_DIR, bids_compliant):
         dataset_description = json.load(dataset_description, strict=False)
 
         for field in dataset_description:
-            if field in dataset_description_dic.keys() and "GeneratedBy" not in field:
+            if field in dataset_description_dic and "GeneratedBy" not in field:
                 dataset_description_dic[field] = dataset_description[field]
 
     else:
@@ -1087,7 +1086,7 @@ def generate_dataset_list(uploaded_files_list):
         ]
     )
 
-    print("")
+    print()
     print("Determining unique acquisitions in dataset")
     print("------------------------------------------")
     sub_info_list_id = "01"
@@ -2559,7 +2558,7 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
         A modified version of dataset_list, where this list contains only the
         dictionaries of acquisitions with a unique series group ID.
     """
-    print("")
+    print()
     print("Datatype & suffix identification")
     print("------------------------------------")
     """
@@ -2622,19 +2621,9 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                             unique_dic["datatype"] = "fmap"
                         elif bad_suffix == "beh":
                             unique_dic["datatype"] = "beh"
-                        elif bad_suffix == "epi":
+                        elif bad_suffix == "epi" or bad_suffix == "magnitude" or bad_suffix == "magnitude1" or bad_suffix == "magnitude2" or bad_suffix == "phasediff":
                             unique_dic["datatype"] = "fmap"
-                        elif bad_suffix == "magnitude":
-                            unique_dic["datatype"] = "fmap"
-                        elif bad_suffix == "magnitude1":
-                            unique_dic["datatype"] = "fmap"
-                        elif bad_suffix == "magnitude2":
-                            unique_dic["datatype"] = "fmap"
-                        elif bad_suffix == "phasediff":
-                            unique_dic["datatype"] = "fmap"
-                        elif bad_suffix == "PC":
-                            unique_dic["datatype"] = "micr"
-                        elif bad_suffix == "DF":
+                        elif bad_suffix == "PC" or bad_suffix == "DF":
                             unique_dic["datatype"] = "micr"
 
                         unique_dic["suffix"] = bad_suffix
@@ -3046,7 +3035,7 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
         A modified version of dataset_list, where this list contains only the
         dictionaries of acquisitions with a unique series group ID.
     """
-    print("")
+    print()
     print("Entity label identification")
     print("----------------------------")
     entity_ordering = yaml.load(
@@ -3267,7 +3256,6 @@ def entity_labels_identification(dataset_list_unique_series, lookup_dic):
                             even though currently the BIDS validator will fail in this instance.
                             See https://github.com/bids-standard/bids-specification/pull/1570
                             """
-                            pass
                         else:
                             series_entities[exposed_entity] = ""
 
@@ -3632,7 +3620,7 @@ def check_dwi_b0maps(dataset_list_unique_series):
 print("########################################")
 print("Beginning conversion process of uploaded dataset")
 print("########################################")
-print("")
+print()
 
 # Load dataframe containing all uploaded files
 try:
@@ -3758,13 +3746,13 @@ dataset_list_unique_series = entity_labels_identification(
     dataset_list_unique_series, lookup_dic
 )
 
-print("")
+print()
 print("--------------------------")
 print("ezBIDS sequence message")
 print("--------------------------")
 for index, unique_dic in enumerate(dataset_list_unique_series):
     print(unique_dic["message"])
-    print("")
+    print()
 
 dataset_list_unique_series = check_part_entity(dataset_list_unique_series, config)
 
@@ -3790,8 +3778,8 @@ for index, unique_dic in enumerate(dataset_list_unique_series):
         f"was determined to be {unique_dic['type']}, "
         f"with entity labels {[x for x in unique_dic['entities'].items() if x[-1] != '']}"
     )
-    print("")
-    print("")
+    print()
+    print()
 
 # Extract important series information to display in ezBIDS UI
 ui_series_info_list = extract_series_info(dataset_list_unique_series)

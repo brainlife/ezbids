@@ -34,7 +34,7 @@ import re
 import sys
 import unicodedata
 from collections.abc import Iterable
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from ..scrub import _compiled, _fold, without_bids_words
@@ -640,7 +640,7 @@ class _Gate:
                 return False
             if secs <= 0 or secs >= 2**31 - 1:
                 return False
-            value = datetime.fromtimestamp(secs, timezone.utc)
+            value = datetime.fromtimestamp(secs, UTC)
         if isinstance(value, (date, datetime)):
             return bool(forbidden_date_forms([value]) & self.forbidden)
         return False

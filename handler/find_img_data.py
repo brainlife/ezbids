@@ -3,6 +3,7 @@
 import os
 import sys
 from pathlib import Path
+
 from pydicom import dcmread
 
 # if pet2bids is installed we use it wherever the PET data live
@@ -143,14 +144,12 @@ if len(meg_data_list):
 # Save the MRI, PET, MEG, and NIfTI lists (if they exist) to separate files
 file = open(f"{root}/dcm2niix.list", "w")
 if len(mri_dcm_dirs_list):
-    for dcm in mri_dcm_dirs_list:
-        file.write(dcm + "\n")
+    file.writelines(dcm + "\n" for dcm in mri_dcm_dirs_list)
 file.close()
 
 if len(pet_dcm_dirs_list):
     file = open(f"{root}/pet2bids_dcm.list", "w")
-    for dcm in pet_dcm_dirs_list:
-        file.write(dcm + "\n")
+    file.writelines(dcm + "\n" for dcm in pet_dcm_dirs_list)
     file.close()
 
 if len(pet_ecat_files_list):
@@ -161,6 +160,5 @@ if len(pet_ecat_files_list):
 
 if len(meg_data_list):
     file = open(f"{root}/meg.list", "w")
-    for meg in meg_data_list:
-        file.write(meg + "\n")
+    file.writelines(meg + "\n" for meg in meg_data_list)
     file.close()

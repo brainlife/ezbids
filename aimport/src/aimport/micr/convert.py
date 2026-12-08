@@ -21,8 +21,9 @@ import math
 import os
 import shutil
 from collections import OrderedDict
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any
 
 import numpy as np
 
@@ -619,8 +620,9 @@ class _Stack:
     """Tiles of one group (VISoR: consecutive frame stacks of one position) as one image along z."""
 
     def __init__(self, sources: Sequence[Any]):
-        import dask.array as da
         from dataclasses import replace
+
+        import dask.array as da
 
         first = sources[0].info
         base = [
@@ -783,7 +785,7 @@ def check_ome_zarr(
         nz.validate_structural(opened.metadata, version=version)
     except NgffCheckError:
         raise
-    except Exception as exc:  # noqa: BLE001 - any parse or rule failure is a failed check
+    except Exception as exc:
         raise _fail(
             "ngff-zarr cannot open the image or its structure is not valid"
         ) from exc
@@ -826,7 +828,7 @@ def check_ome_zarr(
             raise _fail("a dataset path lies outside the image")
         try:
             arr = zarr.open_array(str(target), mode="r")
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise _fail("a dataset array is missing or cannot be opened") from exc
         if arr.ndim != len(names) or (
             dtype is not None and np.dtype(arr.dtype) != np.dtype(dtype)

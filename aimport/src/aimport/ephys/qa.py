@@ -425,7 +425,7 @@ def _jsonable(row: np.ndarray) -> list:
     return values
 
 
-_CACHE: "OrderedDict[tuple, _Recording]" = OrderedDict()
+_CACHE: OrderedDict[tuple, _Recording] = OrderedDict()
 _LOCK = threading.Lock()
 
 

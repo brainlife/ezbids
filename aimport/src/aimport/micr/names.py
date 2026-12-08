@@ -7,9 +7,10 @@ known vocabulary and (through the pseudonym key) the donor code. Never copy path
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Iterable, Literal
+from typing import Literal
 
 from ..planner import _is_date_like
 from ..scrub import _date_forms, is_bids_word
@@ -83,7 +84,7 @@ _DONOR = re.compile(r"[A-Za-z]{1,4}\d{0,4}")
 _SPLIT = re.compile(r"[_\-.\s]+")
 _EXT = re.compile(
     r"(\.ome)?\.(zarr|tiff?|btf|nii(\.gz)?|dat|mat|json|log|svs|czi|nd2|lif|png|jpe?g)$",
-    re.I,
+    re.IGNORECASE,
 )
 
 
