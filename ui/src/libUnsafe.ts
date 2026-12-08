@@ -1075,11 +1075,13 @@ function parseEprimeEvents(fileData: any) {
             case '*** LogFrame End ***':
                 trials.push(block);
                 break;
-            default:
+            default: {
                 const kv = line.split(': ');
                 const k = kv[0].toLowerCase();
                 const v = kv[1];
                 block[k] = v;
+                break;
+            }
         }
         trials.push(block);
     });
@@ -1230,7 +1232,8 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             case 'xlsx':
                 events = parseExcelEvents(file.data);
                 break;
-            default: // Non-Excel formats
+            default: {
+                // Non-Excel formats
                 const data = file.data;
                 const lines = data
                     .trim()
@@ -1244,6 +1247,8 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
                     const sep = find_separator(file.path, file.data); // Read events file(s) data
                     events = parseEvents(file.data, sep);
                 }
+                break;
+            }
         }
 
         // Array to help map ezBIDS information to events timing files
