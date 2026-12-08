@@ -750,7 +750,7 @@ export default defineComponent({
                         this.fields[i] = removeEntryByFieldValue(this.fields[i], bad_key);
                     }
 
-                    if (this.formData.hasOwnProperty(bad_key)) {
+                    if (Object.prototype.hasOwnProperty.call(this.formData, bad_key)) {
                         delete this.formData[bad_key];
                     }
                 }
@@ -770,7 +770,8 @@ export default defineComponent({
                             //load the json through sidecar_json
                             const json = JSON.parse(item.sidecar_json);
                             for (const [key, value] of Object.entries(json)) {
-                                if (this.formData.hasOwnProperty(key)) this.formData[key] = value;
+                                if (Object.prototype.hasOwnProperty.call(this.formData, key))
+                                    this.formData[key] = value;
                             }
                         }
                     });
@@ -987,7 +988,7 @@ export default defineComponent({
                                     const fieldName = matches[1];
                                     const expectedValue = matches[2];
                                     if (
-                                        this.formData.hasOwnProperty(fieldName) &&
+                                        Object.prototype.hasOwnProperty.call(this.formData, fieldName) &&
                                         this.formData[fieldName] === expectedValue &&
                                         expectedValue &&
                                         (value == null || value === '')
@@ -1003,7 +1004,7 @@ export default defineComponent({
                                     const fieldName = matches[1];
                                     const expectedValue = matches[2];
                                     if (
-                                        this.formData.hasOwnProperty(fieldName) &&
+                                        Object.prototype.hasOwnProperty.call(this.formData, fieldName) &&
                                         String(this.formData[fieldName]) === expectedValue &&
                                         !value
                                     ) {
@@ -1019,7 +1020,7 @@ export default defineComponent({
                                     const fieldName = matches[1];
                                     const expectedValue = matches[2];
                                     if (
-                                        this.formData.hasOwnProperty(fieldName) &&
+                                        Object.prototype.hasOwnProperty.call(this.formData, fieldName) &&
                                         String(this.formData[fieldName]) === expectedValue &&
                                         !value
                                     ) {
@@ -1038,7 +1039,7 @@ export default defineComponent({
                                     const fieldName = matches[2];
                                     const expectedValue = matches[3];
                                     if (
-                                        this.formData.hasOwnProperty(fieldName) &&
+                                        Object.prototype.hasOwnProperty.call(this.formData, fieldName) &&
                                         String(this.formData[fieldName]) === expectedValue &&
                                         !value
                                     ) {
@@ -1055,7 +1056,7 @@ export default defineComponent({
                                     const expectedValue2 = matches[3];
 
                                     if (
-                                        this.formData.hasOwnProperty(fieldName) &&
+                                        Object.prototype.hasOwnProperty.call(this.formData, fieldName) &&
                                         (String(this.formData[fieldName]) === expectedValue1 ||
                                             String(this.formData[fieldName]) === expectedValue2) &&
                                         !value
@@ -1087,7 +1088,7 @@ export default defineComponent({
                                         expectedValues[index] = item.replace(/`/g, '');
                                     });
                                     if (
-                                        this.formData.hasOwnProperty(fieldName) &&
+                                        Object.prototype.hasOwnProperty.call(this.formData, fieldName) &&
                                         expectedValues.includes(String(this.formData[fieldName])) &&
                                         !value
                                     ) {

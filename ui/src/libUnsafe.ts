@@ -245,9 +245,9 @@ export function fmapQA($root: IEZBIDS) {
                 fmapPepolar.forEach((fmap) => {
                     let sidecar_idx = fmap.items.findIndex((obj) => obj.path.endsWith('json'));
                     let sidecar = JSON.parse(fmap.items[sidecar_idx].sidecar_json);
-                    if (!sidecar.hasOwnProperty('PhaseEncodingDirection')) {
+                    if (!Object.prototype.hasOwnProperty.call(sidecar, 'PhaseEncodingDirection')) {
                         let axis = '';
-                        if (sidecar.hasOwnProperty('PhaseEncodingAxis')) {
+                        if (Object.prototype.hasOwnProperty.call(sidecar, 'PhaseEncodingAxis')) {
                             axis = sidecar.PhaseEncodingAxis;
                         }
 
@@ -597,7 +597,7 @@ export function setIntendedFor($root: IEZBIDS) {
 
     function isNumberInObject(obj: number[], number: number) {
         for (const key in obj) {
-            if (obj.hasOwnProperty(key) && obj[key] === number) {
+            if (Object.prototype.hasOwnProperty.call(obj, key) && obj[key] === number) {
                 return true;
             }
         }
@@ -631,7 +631,7 @@ export function setIntendedFor($root: IEZBIDS) {
                     //add IntendedFor information
                     if (obj._type.startsWith('fmap/') || obj._type === 'perf/m0scan') {
                         // if user changes datatype/suffix to fmap of some kind
-                        if (!obj.hasOwnProperty('IntendedFor')) {
+                        if (!Object.prototype.hasOwnProperty.call(obj, 'IntendedFor')) {
                             Object.assign(obj, { IntendedFor: [] });
                         } else {
                             if (obj.IntendedFor === null) {
@@ -1905,23 +1905,26 @@ export function metadataAlerts(
         }
         if (proceed === 'yes') {
             for (let fieldName in fields) {
-                if (fields.hasOwnProperty(fieldName) && !['IntendedFor', 'TaskName'].includes(fieldName)) {
+                if (
+                    Object.prototype.hasOwnProperty.call(fields, fieldName) &&
+                    !['IntendedFor', 'TaskName'].includes(fieldName)
+                ) {
                     let field = fields[fieldName];
                     let severity: any = '';
-                    if (field.hasOwnProperty('level')) {
+                    if (Object.prototype.hasOwnProperty.call(field, 'level')) {
                         severity = field.level;
                     } else {
                         severity = field;
                     }
 
                     if (severity === 'required') {
-                        if (!sidecarMetadata.hasOwnProperty(fieldName)) {
+                        if (!Object.prototype.hasOwnProperty.call(sidecarMetadata, fieldName)) {
                             // Required based on datatype/suffix pairing, no conditionals
                             // BIDS metadata field not in sequence sidecar
                             requiredFields.push(fieldName);
                         }
                     }
-                    if (field.hasOwnProperty('level_addendum')) {
+                    if (Object.prototype.hasOwnProperty.call(field, 'level_addendum')) {
                         let levelAddendum = field.level_addendum;
                         if (levelAddendum.includes('required if')) {
                             let bidsMetadataKey = levelAddendum.split('required if')[1].split('`')[1];
@@ -1951,7 +1954,7 @@ export function metadataAlerts(
                                     requiredFields.push(fieldName);
                                 }
                             } else {
-                                if (sidecarMetadata.hasOwnProperty(bidsMetadataKey)) {
+                                if (Object.prototype.hasOwnProperty.call(sidecarMetadata, bidsMetadataKey)) {
                                     let sidecarMetadataKey = bidsMetadataKey;
                                     let sidecarMetadataValue = sidecarMetadata[sidecarMetadataKey];
                                     if (context === 'is' && sidecarMetadataValue === bidsMetadataValue) {
@@ -1977,9 +1980,9 @@ export function metadataAlerts(
 
     for (let sidecarMetadataKey in sidecarMetadata) {
         let sidecarMetadataValue = sidecarMetadata[sidecarMetadataKey];
-        if (bidsMetadataInfo.hasOwnProperty(sidecarMetadataKey)) {
+        if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo, sidecarMetadataKey)) {
             // Should mostly always be the case, but user could have non-BIDS specified metadata fields I suppose
-            if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('anyOf')) {
+            if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'anyOf')) {
                 /* TODO - Passing for now, anyOf checking is complicated and already handled when clicking on the 
                 Edit Metadata page. Downside is that user won't be alerted unless they click there, but the validator 
                 will detect it. Not ideal, will return this this later.
@@ -2004,14 +2007,14 @@ export function metadataAlerts(
                 } else {
                     // Deal with BIDS metadata value type conditionals (other than anyOf)
                     // format
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('format')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'format')) {
                         let format = bidsMetadataInfo[sidecarMetadataKey].format;
                         if (format === 'time' && /^\d{2}:\d{2}:\d{2}$/.test(sidecarMetadataValue) === false) {
                             typoFields.push(sidecarMetadataKey);
                         }
                     }
                     //enum
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('enum')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'enum')) {
                         let Enum = bidsMetadataInfo[sidecarMetadataKey].enum;
                         if (typeof Enum[0] === 'object') {
                             let newEnum = [];
@@ -2037,28 +2040,28 @@ export function metadataAlerts(
                         }
                     }
                     //minimum
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('minimum')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'minimum')) {
                         let min = bidsMetadataInfo[sidecarMetadataKey].minimum;
                         if (sidecarMetadataValue < min) {
                             typoFields.push(sidecarMetadataKey);
                         }
                     }
                     //maximum
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('maximum')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'maximum')) {
                         let max = bidsMetadataInfo[sidecarMetadataKey].maximum;
                         if (sidecarMetadataValue > max) {
                             typoFields.push(sidecarMetadataKey);
                         }
                     }
                     //minItems
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('minItems')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'minItems')) {
                         let minItems = bidsMetadataInfo[sidecarMetadataKey].minItems;
                         if (sidecarMetadataValue.length < minItems) {
                             typoFields.push(sidecarMetadataKey);
                         }
                     }
                     //maxItems
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('maxItems')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'maxItems')) {
                         let maxItems = bidsMetadataInfo[sidecarMetadataKey].maxItems;
                         if (sidecarMetadataValue.length > maxItems) {
                             typoFields.push(sidecarMetadataKey);
@@ -2072,7 +2075,7 @@ export function metadataAlerts(
     for (let i = requiredFields.length - 1; i >= 0; i--) {
         let requiredField = requiredFields[i];
 
-        if (sidecarMetadata.hasOwnProperty(requiredField)) {
+        if (Object.prototype.hasOwnProperty.call(sidecarMetadata, requiredField)) {
             requiredFields.splice(i, 1);
         }
     }
