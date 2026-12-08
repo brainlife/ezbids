@@ -66,7 +66,9 @@ def parse_report(stdout: str) -> tuple[list[dict], list[dict]]:
 
 def _run(cmd: list[str]) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S)
+        return subprocess.run(
+            cmd, capture_output=True, text=True, timeout=TIMEOUT_S, check=False
+        )
     except subprocess.TimeoutExpired as e:
         raise ValidationError(f"{VALIDATOR} timed out after {TIMEOUT_S}s") from e
     except OSError as e:

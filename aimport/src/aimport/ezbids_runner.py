@@ -126,7 +126,9 @@ def has_files(staged: Path) -> bool:
 def _kill_group(proc: subprocess.Popen) -> None:
     if os.name == "nt":
         subprocess.run(
-            ["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            capture_output=True,
+            check=False,
         )
         return
     try:

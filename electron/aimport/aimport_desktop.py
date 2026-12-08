@@ -96,7 +96,10 @@ def stage_input(input_dir: Path, work_dir: Path, exclude: Sequence[str] = ()) ->
     if sys.platform == "darwin":
         # clonefile(2): instant, no extra disk, and writes to the clone never reach the original
         proc = subprocess.run(
-            ["cp", "-cR", f"{src}/.", str(staged)], capture_output=True, text=True
+            ["cp", "-cR", f"{src}/.", str(staged)],
+            capture_output=True,
+            text=True,
+            check=False,
         )
         if proc.returncode == 0:
             return staged
