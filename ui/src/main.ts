@@ -65,6 +65,7 @@ declare global {
             API_HOST: string;
             IS_ELECTRON: string;
             BRAINLIFE_AUTHENTICATION: string;
+            BRAINLIFE_IMPORT_URL?: string; // "Send to brainlife" target, see brainlifeImport.ts
         };
     }
 }

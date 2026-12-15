@@ -158,6 +158,7 @@ import axios from '@/axios.instance';
 import { ElNotification } from 'element-plus';
 import { authRequired } from '@/lib';
 import { isElectron, openExternal } from '@/externalPage';
+import { brainlifeImportUrl } from '@/brainlifeImport';
 
 export default defineComponent({
     components: {
@@ -276,13 +277,13 @@ export default defineComponent({
         },
 
         sendBrainlife(pipeline?: 'DWI') {
-            const pipelineString = pipeline ? `&pipeline=${pipeline}` : '';
             // shown in-app (a <webview> on the desktop, an iframe on the web): brainlife.io sends no X-Frame-Options /
             // frame-ancestors and, in production, is the same origin as ezBIDS (brainlife.io/ezbids), so its projects
             // page (which reads #ezbids=<session id>) runs in the dialog with the user's brainlife.io sign-in
-            openExternal(`https://brainlife.io/projects#ezbids=${this.session._id}${pipelineString}`, {
+            // the target page is a deployment setting (BRAINLIFE_IMPORT_URL, default brainlife.io/projects) (#278)
+            openExternal(brainlifeImportUrl(this.session._id, pipeline, window.env.BRAINLIFE_IMPORT_URL), {
                 title: 'Send to brainlife.io',
-                note: 'Pick or create a project to import this dataset into. Close the dialog when the import has started.',
+                note: 'Pick or create a project to import this dataset into. Close the dialog when the import has started. The imported data then also shows in that project on connects.brainlife.io, the new brainlife.io interface.',
             });
         },
 

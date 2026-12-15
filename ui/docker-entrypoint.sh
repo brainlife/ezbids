@@ -12,6 +12,7 @@ cat > "${RUNTIME_ENV_FILE}" <<EOF
         API_HOST: "${API_HOST:-/api/ezbids}" || existing.API_HOST || '/api/ezbids',
         IS_ELECTRON: "${IS_ELECTRON:-false}" || existing.IS_ELECTRON || 'false',
         BRAINLIFE_AUTHENTICATION: "${BRAINLIFE_AUTHENTICATION:-false}" || existing.BRAINLIFE_AUTHENTICATION || 'false',
+        BRAINLIFE_IMPORT_URL: "${BRAINLIFE_IMPORT_URL:-}" || existing.BRAINLIFE_IMPORT_URL || '',
     };
 })();
 EOF
