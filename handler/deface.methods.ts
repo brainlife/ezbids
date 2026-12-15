@@ -68,3 +68,14 @@ export function writeDefaceMethods(workdir: string, env: NodeJS.ProcessEnv = pro
     fs.writeFileSync(path.join(workdir, DEFACE_METHODS_FILE), JSON.stringify({ methods }));
     return methods;
 }
+
+/**
+ * Write deface-methods.json only when it is missing. The handler calls this on every poll, so the file comes back
+ * if the work directory is cleaned or recreated after the handler started; otherwise the UI would say no defacing
+ * tool is available (#275).
+ */
+export function ensureDefaceMethods(workdir: string, env: NodeJS.ProcessEnv = process.env): boolean {
+    if (fs.existsSync(path.join(workdir, DEFACE_METHODS_FILE))) return false;
+    writeDefaceMethods(workdir, env);
+    return true;
+}
