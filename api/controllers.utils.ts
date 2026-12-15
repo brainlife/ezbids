@@ -1,4 +1,6 @@
 import { NextFunction, Response } from 'express';
+import * as fs from 'fs';
+import * as path from 'path';
 import { Request as JwtRequest } from 'express-jwt';
 import * as config from './config';
 import { sessionStore } from './store';
@@ -59,3 +61,17 @@ export const validateUserCanAccessSession = (onlyOwnerCanAccess: boolean) => {
             });
     };
 };
+
+/**
+ * The defacing methods the handler wrote to <workdir>/deface-methods.json when it started (handler/deface.methods.ts).
+ * `reported` is false when the file is missing or unreadable: the handler has not started yet, runs an older image,
+ * or does not share this work directory. The UI then says so instead of "no defacing tool" (#275).
+ */
+export function readDefaceMethods(workdir: string): { methods: string[]; reported: boolean } {
+    try {
+        const methods = JSON.parse(fs.readFileSync(path.join(workdir, 'deface-methods.json'), 'utf8')).methods;
+        return { methods: Array.isArray(methods) ? methods : [], reported: true };
+    } catch (err) {
+        return { methods: [], reported: false };
+    }
+}

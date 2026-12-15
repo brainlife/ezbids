@@ -13,7 +13,15 @@ jest.mock('./store', () => ({
 }));
 
 import { NextFunction, Response } from 'express';
-import { HTTP_STATUS, validateUserCanAccessSession, type EzBIDSAuthRequestObject } from './controllers.utils';
+import {
+    HTTP_STATUS,
+    readDefaceMethods,
+    validateUserCanAccessSession,
+    type EzBIDSAuthRequestObject,
+} from './controllers.utils';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { sessionStore } from './store';
 import type { ISessionReturn } from './store/types';
 
@@ -198,5 +206,29 @@ describe('controllers.utils', () => {
             expect(next).not.toHaveBeenCalled();
             errSpy.mockRestore();
         });
+    });
+});
+
+describe('readDefaceMethods (#275)', () => {
+    let wd: string;
+    beforeEach(() => {
+        wd = fs.mkdtempSync(path.join(os.tmpdir(), 'ezbids-deface-methods-'));
+    });
+    afterEach(() => fs.rmSync(wd, { recursive: true, force: true }));
+
+    it('returns the methods the handler wrote', () => {
+        fs.writeFileSync(path.join(wd, 'deface-methods.json'), JSON.stringify({ methods: ['quickshear', 'pydeface'] }));
+        expect(readDefaceMethods(wd)).toEqual({ methods: ['quickshear', 'pydeface'], reported: true });
+    });
+
+    it('says the handler found no tool when it wrote an empty list', () => {
+        fs.writeFileSync(path.join(wd, 'deface-methods.json'), JSON.stringify({ methods: [] }));
+        expect(readDefaceMethods(wd)).toEqual({ methods: [], reported: true });
+    });
+
+    it('says the handler has not reported when the file is missing or unreadable', () => {
+        expect(readDefaceMethods(wd)).toEqual({ methods: [], reported: false });
+        fs.writeFileSync(path.join(wd, 'deface-methods.json'), 'not json');
+        expect(readDefaceMethods(wd)).toEqual({ methods: [], reported: false });
     });
 });

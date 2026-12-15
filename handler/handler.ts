@@ -6,7 +6,7 @@ import config = require('../api/config');
 import models = require('../api/models');
 import { sessionStore, ezbidsStore } from '../api/store';
 import { nodeArgsForScript, resolveHandlerScript } from './utils';
-import { writeDefaceMethods } from './deface.methods';
+import { ensureDefaceMethods, writeDefaceMethods } from './deface.methods';
 
 console.log('---------------------------------------');
 console.log(' starting ezbids-handler');
@@ -245,6 +245,12 @@ setInterval(() => {
 }, 1000).unref();
 
 function run() {
+    // the work directory can be cleaned or recreated while the handler runs; keep the list for the API (#275)
+    try {
+        if (ensureDefaceMethods(config.workdir)) console.log('deface-methods.json was missing; written again');
+    } catch (err) {
+        console.error('could not write deface-methods.json', err);
+    }
     sessionStore
         .find({
             status: { $in: ['finalized', 'uploaded', 'deface'] },

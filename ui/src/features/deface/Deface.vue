@@ -31,8 +31,15 @@
                         >Method: {{ ezbids.defacingMethod || selectedMethod }}</el-tag
                     >
                     <p class="deface-actions__hint">
-                        <template v-if="methodsLoaded && methods.length === 0">
-                            No defacing tool is available on this server.
+                        <template v-if="methodsLoaded && methods.length === 0 && !methodsReported">
+                            This server has not reported its defacing tools yet; the conversion service may still be
+                            starting. Reload this page in a minute. If this message stays, ask the server's
+                            administrator to check the ezBIDS handler.
+                        </template>
+                        <template v-else-if="methodsLoaded && methods.length === 0">
+                            No defacing tool is available on this server. To protect participants' privacy, deface the
+                            anatomical images before uploading them (for example with pydeface), or ask the server's
+                            administrator to install a defacing tool.
                         </template>
                         <template v-else>Run defacing on all anatomical images in this dataset.</template>
                     </p>
@@ -166,6 +173,7 @@ export default defineComponent({
             methods: [] as string[],
             selectedMethod: '',
             methodsLoaded: false,
+            methodsReported: false,
             methodLabels: {
                 quickshear: 'Quickshear (recommended)',
                 pydeface: 'pyDeface (slower)',
@@ -254,8 +262,11 @@ export default defineComponent({
             try {
                 const res = await axios.get(`${this.config.apihost}/deface-methods`);
                 this.methods = Array.isArray(res.data?.methods) ? res.data.methods : [];
+                // older APIs send no `reported`: treat their list as reported
+                this.methodsReported = res.data?.reported !== false;
             } catch (e) {
                 this.methods = [];
+                this.methodsReported = false;
             }
             this.methodsLoaded = true;
             // keep a method chosen earlier in this session if the handler still offers it

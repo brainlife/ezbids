@@ -2,7 +2,7 @@ import * as express from 'express';
 import { Request } from 'express-jwt';
 import { JwtPayload } from 'jsonwebtoken';
 import { signJWT, validateWithJWTConfig, verifyJWT } from './auth';
-import { EzBIDSAuthRequestObject, HTTP_STATUS, validateUserCanAccessSession } from './controllers.utils';
+import { EzBIDSAuthRequestObject, HTTP_STATUS, readDefaceMethods, validateUserCanAccessSession } from './controllers.utils';
 import { ezbidsStore, sessionStore } from './store';
 import multer = require('multer');
 import path = require('path');
@@ -57,16 +57,10 @@ const router = express.Router();
  *     summary: Defacing methods the handler can run (written by the handler at start from the tools it finds)
  *     responses:
  *       200:
- *         description: { methods: string[] } (empty until the handler has started)
+ *         description: '{ methods: string[], reported: boolean } (reported is false until the handler has written its list)'
  */
 router.get('/deface-methods', (req, res) => {
-    try {
-        const file = path.join(config.workdir, 'deface-methods.json');
-        const methods = JSON.parse(fs.readFileSync(file, 'utf8')).methods;
-        return res.json({ methods: Array.isArray(methods) ? methods : [] });
-    } catch (err) {
-        return res.json({ methods: [] });
-    }
+    return res.json(readDefaceMethods(config.workdir));
 });
 
 router.get('/health', (req, res) => {

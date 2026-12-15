@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { availableDefaceMethods, writeDefaceMethods } from './deface.methods';
+import { availableDefaceMethods, ensureDefaceMethods, writeDefaceMethods } from './deface.methods';
 
 function exe(dir: string, name: string): void {
     fs.writeFileSync(path.join(dir, name), '#!/bin/sh\n', { mode: 0o755 });
@@ -52,5 +52,23 @@ describe('availableDefaceMethods (from the tools the handler finds)', () => {
         const wd = path.join(tmp, 'work');
         expect(writeDefaceMethods(wd, env())).toEqual(['allineate']);
         expect(JSON.parse(fs.readFileSync(path.join(wd, 'deface-methods.json'), 'utf8'))).toEqual({ methods: ['allineate'] });
+    });
+
+    it('writes deface-methods.json again when it has gone missing from the work directory (#275)', () => {
+        exe(path.join(bin, 'allineate'), 'allineate-linux-amd64');
+        const wd = path.join(tmp, 'work');
+        const file = path.join(wd, 'deface-methods.json');
+        expect(ensureDefaceMethods(wd, env())).toBe(true);
+        expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ methods: ['allineate'] });
+
+        // present: left alone
+        fs.writeFileSync(file, JSON.stringify({ methods: ['pydeface'] }));
+        expect(ensureDefaceMethods(wd, env())).toBe(false);
+        expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ methods: ['pydeface'] });
+
+        // removed (e.g. the work directory was cleaned): written again
+        fs.rmSync(file);
+        expect(ensureDefaceMethods(wd, env())).toBe(true);
+        expect(fs.existsSync(file)).toBe(true);
     });
 });
