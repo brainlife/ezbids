@@ -136,6 +136,8 @@ import niivue from '@/components/niivue.vue';
 import { IObject } from '@/store/store.types';
 import DisplayMode from '@/components/DisplayMode.vue';
 import BrandLockup from '@/components/brand/BrandLockup.vue';
+import { isElectron } from '@/externalPage';
+import { hasUnsavedEdits } from '@/unsavedEdits';
 export default defineComponent({
     components: {
         BrandLockup,
@@ -271,6 +273,7 @@ export default defineComponent({
     },
 
     async created() {
+        window.addEventListener('beforeunload', this.warnBeforeLeaving);
         this.$store.commit('reset');
         const hash = location.hash;
 
@@ -336,6 +339,7 @@ export default defineComponent({
     },
 
     beforeUnmount() {
+        window.removeEventListener('beforeunload', this.warnBeforeLeaving);
         if (this.sessionPollIntervalId != null) {
             clearInterval(this.sessionPollIntervalId);
             this.sessionPollIntervalId = null;
@@ -343,6 +347,13 @@ export default defineComponent({
     },
 
     methods: {
+        // edits are kept only in this tab until Finalize (#277): ask the browser to confirm closing or reloading it
+        warnBeforeLeaving(e: BeforeUnloadEvent) {
+            if (!hasUnsavedEdits(this.page, this.session, isElectron())) return;
+            e.preventDefault();
+            e.returnValue = ''; // older browsers show the prompt only when returnValue is set
+        },
+
         pageIndex(page: string): number {
             return this.pages.indexOf(page);
         },
