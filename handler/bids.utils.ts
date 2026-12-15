@@ -77,3 +77,27 @@ export function telemetryUrl(env: NodeJS.ProcessEnv = process.env): string | und
     const url = (env.EZBIDS_TELEMETRY_URL ?? '').trim();
     return url || undefined;
 }
+
+export type ValidatorRunner = (outputAsJson: boolean, pathToValidate: string, outFilePath: string) => Promise<unknown>;
+
+/**
+ * Validate the finished BIDS dataset (<root>/bids/<name>) and write the results next to it in the session
+ * folder, never inside it (#276):
+ * - <root>/validator.log: the validator's text report, shown on the Finalize page. It replaces the report
+ *   preprocess wrote for the raw upload, which is not a BIDS dataset and so fails with QUICK_VALIDATION_FAILED.
+ * - <root>/validator.json: the JSON report, only when it is needed (telemetry).
+ * A file written inside the dataset would be zipped with it and flagged by the validator as not BIDS.
+ */
+export async function validateFinalDataset(
+    root: string,
+    datasetDir: string,
+    runValidator: ValidatorRunner,
+    withJson: boolean
+): Promise<{ logPath: string; jsonPath?: string }> {
+    const logPath = path.join(root, 'validator.log');
+    await runValidator(false, datasetDir, logPath);
+    if (!withJson) return { logPath };
+    const jsonPath = path.join(root, 'validator.json');
+    await runValidator(true, datasetDir, jsonPath);
+    return { logPath, jsonPath };
+}
