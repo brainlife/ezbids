@@ -7,7 +7,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { getDatasetName, telemetryUrl, tree } from './bids.utils';
+import { getDatasetName, telemetryUrl, tree, validateFinalDataset } from './bids.utils';
 import { log, resolveHandlerScript, runBidsValidator, runNodeScript, runPython } from './utils';
 
 const rootArg = process.argv[2];
@@ -85,11 +85,12 @@ async function main(): Promise<void> {
     const treeLog = path.join(root, 'tree.log');
     fs.writeFileSync(treeLog, tree(rootDir));
 
-    // Run BIDS validator
+    // Run BIDS validator on the finished dataset; reports go to the session folder, not into the dataset (#276)
     log('running bids validator');
-    const validatorJson = path.join(rootDir, 'validator.json');
+    const url = telemetryUrl();
+    let validatorJson: string | undefined;
     try {
-        await runBidsValidator(true, rootDir, validatorJson);
+        validatorJson = (await validateFinalDataset(root, rootDir, runBidsValidator, !!url)).jsonPath;
     } catch (err) {
         console.error('Failed to run bids validator:', err);
         process.exit(1);
@@ -99,7 +100,6 @@ async function main(): Promise<void> {
     log('Copying finalized.json file to ezBIDS_template.json');
     fs.copyFileSync(path.join(root, 'finalized.json'), path.join(root, 'ezBIDS_template.json'));
 
-    const url = telemetryUrl();
     if (url) {
         log('Creating ezBIDS telemetry files');
         if (fs.existsSync(telemetryPy)) {
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
                 reject: false,
             });
         }
-        await postTelemetryFile(url, validatorJson);
+        if (validatorJson) await postTelemetryFile(url, validatorJson);
         await postTelemetryFile(url, path.join(root, 'ezBIDS_core_telemetry.json'));
         await postTelemetryFile(url, path.join(root, 'ezBIDS_finalized_telemetry.json'));
     }
