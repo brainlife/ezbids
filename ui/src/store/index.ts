@@ -1,4 +1,5 @@
 import { ElNotification } from 'element-plus';
+import { sortAndReindexObjects } from './reindexObjects';
 import {
     BIDSDatatypes,
     BIDSDatatypesMetadata,
@@ -343,40 +344,13 @@ const store = createStore({
         organizeObjects(state) {
             //mapObjects() must be called before calling this action (for _entities)
 
-            //sort object by subject / session / series # / json path
-            state.ezbids.objects.sort((a, b) => {
-                const asub_id = a._entities.subject;
-                const bsub_id = b._entities.subject;
-                if (asub_id !== bsub_id) return asub_id.localeCompare(bsub_id);
+            //sort object by subject / session / acquisition time / path, re-index, and keep IntendedFor
+            //pointing at the same objects (#274)
+            sortAndReindexObjects(state.ezbids.objects);
 
-                const ases_id = a._entities.session;
-                const bses_id = b._entities.session;
-                if (ases_id !== bses_id) return ases_id.localeCompare(bses_id);
-
-                // NOTE: Shouldn't use this anymore, use AcquisitionTime instead (more thorough)
-                // const amodseriesnum = a.ModifiedSeriesNumber;
-                // const bmodseriesnum = b.ModifiedSeriesNumber;
-                // if (amodseriesnum && bmodseriesnum && amodseriesnum != bmodseriesnum)
-                //     return amodseriesnum.localeCompare(bmodseriesnum);
-
-                const aAcqTime = a.AcquisitionTime;
-                const bAcqTime = b.AcquisitionTime;
-                if (aAcqTime && bAcqTime) {
-                    return aAcqTime.localeCompare(bAcqTime);
-                }
-
-                const apath = a.items[0].path;
-                const bpath = b.items[0].path;
-                if (apath && bpath && apath !== bpath) return apath.localeCompare(bpath);
-
-                return 0;
-            });
-
-            //re-index and organize
+            //organize
             state.ezbids._organized = [];
-            state.ezbids.objects.forEach((o, idx) => {
-                o.idx = idx; //reindex
-
+            state.ezbids.objects.forEach((o) => {
                 let sub = o._entities.subject;
                 let sess = o._entities.session;
 

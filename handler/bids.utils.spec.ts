@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { getDatasetName, safeDatasetName, telemetryUrl, tree } from './bids.utils';
+import { getDatasetName, safeDatasetName, telemetryUrl, tree, validateFinalDataset } from './bids.utils';
 
 function withTempDir(prefix: string, run: (root: string) => void): void {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), `ezbids-${prefix}-`));
@@ -163,5 +163,52 @@ describe('safeDatasetName (master #160: the dataset name cannot escape <root>/bi
     it('falls back to "dataset"', () => {
         expect(safeDatasetName('')).toBe('dataset');
         expect(safeDatasetName(undefined)).toBe('dataset');
+    });
+
+    describe('validateFinalDataset (#276)', () => {
+        async function run(withJson: boolean) {
+            const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ezbids-validate-'));
+            const datasetDir = path.join(root, 'bids', 'My Dataset');
+            fs.mkdirSync(datasetDir, { recursive: true });
+            fs.writeFileSync(path.join(datasetDir, 'dataset_description.json'), '{}');
+            // what preprocess left: the validator's report on the raw upload
+            fs.writeFileSync(path.join(root, 'validator.log'), 'QUICK_VALIDATION_FAILED');
+            const calls: { asJson: boolean; dir: string; out: string }[] = [];
+            const result = await validateFinalDataset(
+                root,
+                datasetDir,
+                async (asJson, dir, out) => {
+                    calls.push({ asJson, dir, out });
+                    fs.writeFileSync(out, asJson ? '{"issues":{}}' : 'This dataset appears to be BIDS compatible.');
+                },
+                withJson
+            );
+            return { root, datasetDir, calls, result };
+        }
+
+        it('validates the finished dataset and replaces the upload report shown on the Finalize page', async () => {
+            const { root, datasetDir, calls, result } = await run(false);
+            try {
+                expect(calls).toEqual([{ asJson: false, dir: datasetDir, out: path.join(root, 'validator.log') }]);
+                expect(result).toEqual({ logPath: path.join(root, 'validator.log') });
+                expect(fs.readFileSync(path.join(root, 'validator.log'), 'utf8')).toContain('BIDS compatible');
+            } finally {
+                fs.rmSync(root, { recursive: true, force: true });
+            }
+        });
+
+        it('writes nothing inside the dataset folder, also when the JSON report is wanted', async () => {
+            const { root, datasetDir, calls, result } = await run(true);
+            try {
+                expect(calls.map((c) => c.out)).toEqual([
+                    path.join(root, 'validator.log'),
+                    path.join(root, 'validator.json'),
+                ]);
+                expect(result.jsonPath).toBe(path.join(root, 'validator.json'));
+                expect(fs.readdirSync(datasetDir)).toEqual(['dataset_description.json']);
+            } finally {
+                fs.rmSync(root, { recursive: true, force: true });
+            }
+        });
     });
 });
