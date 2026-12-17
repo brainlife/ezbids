@@ -2,7 +2,12 @@ import * as express from 'express';
 import { Request } from 'express-jwt';
 import { JwtPayload } from 'jsonwebtoken';
 import { signJWT, validateWithJWTConfig, verifyJWT } from './auth';
-import { EzBIDSAuthRequestObject, HTTP_STATUS, readDefaceMethods, validateUserCanAccessSession } from './controllers.utils';
+import {
+    EzBIDSAuthRequestObject,
+    HTTP_STATUS,
+    readDefaceMethods,
+    validateUserCanAccessSession,
+} from './controllers.utils';
 import { ezbidsStore, sessionStore } from './store';
 import multer = require('multer');
 import path = require('path');
