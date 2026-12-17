@@ -4,6 +4,7 @@ Nothing in a source's metadata is cleaned field by field: the facts aimport keep
 wavelengths, objective, acquisition date) are read out into a fresh ``ImageInfo``, and every
 other string value is dropped and returned as a *term* so later steps can redact it.
 """
+
 from __future__ import annotations
 
 import math
@@ -20,9 +21,23 @@ SKIPPED_SERIES = ("label", "macro", "thumbnail")
 
 # Length units to metres (OME UnitsLength values and NGFF/UDUNITS axis unit names).
 _LENGTH_M = {
-    "m": 1.0, "meter": 1.0, "dm": 1e-1, "cm": 1e-2, "centimeter": 1e-2, "mm": 1e-3, "millimeter": 1e-3,
-    "µm": 1e-6, "um": 1e-6, "micron": 1e-6, "micrometer": 1e-6, "nm": 1e-9, "nanometer": 1e-9,
-    "Å": 1e-10, "angstrom": 1e-10, "pm": 1e-12, "picometer": 1e-12,
+    "m": 1.0,
+    "meter": 1.0,
+    "dm": 1e-1,
+    "cm": 1e-2,
+    "centimeter": 1e-2,
+    "mm": 1e-3,
+    "millimeter": 1e-3,
+    "µm": 1e-6,
+    "um": 1e-6,
+    "micron": 1e-6,
+    "micrometer": 1e-6,
+    "nm": 1e-9,
+    "nanometer": 1e-9,
+    "Å": 1e-10,
+    "angstrom": 1e-10,
+    "pm": 1e-12,
+    "picometer": 1e-12,
 }
 _UNIT_M = {"mm": 1e-3, "um": 1e-6, "nm": 1e-9}
 
@@ -41,7 +56,9 @@ class ImageInfo:
     shape: tuple[int, ...]
     dtype: str
     pixel_size: dict[str, float] = field(default_factory=dict)  # keys among x, y, z
-    pixel_unit: PixelUnit | None = "um"  # None: the source has no unit (set in the plan, never assumed)
+    pixel_unit: PixelUnit | None = (
+        "um"  # None: the source has no unit (set in the plan, never assumed)
+    )
     channels: list[ChannelInfo] = field(default_factory=list)
     objective_magnification: float | None = None
     objective_na: float | None = None
@@ -50,7 +67,9 @@ class ImageInfo:
     zarr_format: Literal[2, 3] | None = None
     ngff_version: str | None = None
     acquisition_mode: str | None = None  # OME Channel AcquisitionMode enum value only
-    acquired: date | None = field(default=None, repr=False)  # local only: records, never the view
+    acquired: date | None = field(
+        default=None, repr=False
+    )  # local only: records, never the view
     series_skipped: list[str] = field(default_factory=list)
 
 
@@ -85,7 +104,12 @@ def channel_code(excitation_nm: float | None, index: int) -> str:
 def date_terms(value: date | datetime) -> set[str]:
     """The spellings a date can take in a name or a header: 2025-02-15, 20250215, 250215, 2025:02:15."""
     d = value.date() if isinstance(value, datetime) else value
-    terms = {d.isoformat(), d.strftime("%Y%m%d"), d.strftime("%y%m%d"), d.strftime("%Y:%m:%d")}
+    terms = {
+        d.isoformat(),
+        d.strftime("%Y%m%d"),
+        d.strftime("%y%m%d"),
+        d.strftime("%Y:%m:%d"),
+    }
     if isinstance(value, datetime):
         terms.add(value.isoformat())
     return terms
@@ -96,40 +120,276 @@ def date_terms(value: date | datetime) -> set[str]:
 # so they are never terms: a source that says dtype "uint16" must not make every uint16 store's
 # rebuilt metadata look identifying. Compared casefolded with separators squashed (format_vocab).
 _DTYPES = {f"{k}{n}" for k in ("int", "uint") for n in (8, 16, 32, 64)} | {
-    "float16", "float32", "float64", "float128", "complex64", "complex128", "complex256", "bool", "byte",
-    "ubyte", "short", "ushort", "int", "uint", "long", "ulong", "float", "double", "single", "half",
-    "u1", "u2", "u4", "u8", "i1", "i2", "i4", "i8", "f2", "f4", "f8", "c8", "c16", "uint8clamped",
-    "bfloat16", "rgb", "rgba", "bit", "boolean", "string", "str", "bytes", "unsigned", "signed", "integer",
+    "float16",
+    "float32",
+    "float64",
+    "float128",
+    "complex64",
+    "complex128",
+    "complex256",
+    "bool",
+    "byte",
+    "ubyte",
+    "short",
+    "ushort",
+    "int",
+    "uint",
+    "long",
+    "ulong",
+    "float",
+    "double",
+    "single",
+    "half",
+    "u1",
+    "u2",
+    "u4",
+    "u8",
+    "i1",
+    "i2",
+    "i4",
+    "i8",
+    "f2",
+    "f4",
+    "f8",
+    "c8",
+    "c16",
+    "uint8clamped",
+    "bfloat16",
+    "rgb",
+    "rgba",
+    "bit",
+    "boolean",
+    "string",
+    "str",
+    "bytes",
+    "unsigned",
+    "signed",
+    "integer",
 }
-_PREFIXES = ("", "yotta", "zetta", "exa", "peta", "tera", "giga", "mega", "kilo", "hecto", "deca", "deci",
-             "centi", "milli", "micro", "nano", "pico", "femto", "atto", "zepto", "yocto")
-_UNITS = ({p + "meter" for p in _PREFIXES} | {p + "metre" for p in _PREFIXES} | {p + "second" for p in _PREFIXES}
-          | {"angstrom", "foot", "inch", "mile", "yard", "parsec", "micron", "microns", "minute", "hour", "day",
-             "um", "µm", "mm", "nm", "cm", "pm", "km", "ms", "us", "µs", "ns", "sec", "min", "pixel", "pixels",
-             "px", "hz", "khz", "mhz", "degree", "degrees", "radian", "radians", "unit", "units"})
+_PREFIXES = (
+    "",
+    "yotta",
+    "zetta",
+    "exa",
+    "peta",
+    "tera",
+    "giga",
+    "mega",
+    "kilo",
+    "hecto",
+    "deca",
+    "deci",
+    "centi",
+    "milli",
+    "micro",
+    "nano",
+    "pico",
+    "femto",
+    "atto",
+    "zepto",
+    "yocto",
+)
+_UNITS = (
+    {p + "meter" for p in _PREFIXES}
+    | {p + "metre" for p in _PREFIXES}
+    | {p + "second" for p in _PREFIXES}
+    | {
+        "angstrom",
+        "foot",
+        "inch",
+        "mile",
+        "yard",
+        "parsec",
+        "micron",
+        "microns",
+        "minute",
+        "hour",
+        "day",
+        "um",
+        "µm",
+        "mm",
+        "nm",
+        "cm",
+        "pm",
+        "km",
+        "ms",
+        "us",
+        "µs",
+        "ns",
+        "sec",
+        "min",
+        "pixel",
+        "pixels",
+        "px",
+        "hz",
+        "khz",
+        "mhz",
+        "degree",
+        "degrees",
+        "radian",
+        "radians",
+        "unit",
+        "units",
+    }
+)
 _FORMAT_WORDS = {
     # axes
-    "space", "time", "channel", "channels", "axis", "axes", "x", "y", "z", "c", "t",
+    "space",
+    "time",
+    "channel",
+    "channels",
+    "axis",
+    "axes",
+    "x",
+    "y",
+    "z",
+    "c",
+    "t",
     # NGFF / OME-Zarr
-    "ome", "ngff", "multiscales", "multiscale", "datasets", "dataset", "coordinatetransformations",
-    "scale", "translation", "identity", "omero", "rdefs", "window", "start", "end", "min", "max",
-    "color", "active", "inverted", "coefficient", "family", "linear", "label", "labels", "image",
-    "images", "model", "greyscale", "grayscale", "defaultt", "defaultz", "version", "name", "path",
-    "type", "metadata", "method", "mean", "gaussian", "nearest", "local_mean", "localmean", "downscale",
-    "bioformats2raw", "layout", "plate", "well", "wells", "fields", "field", "ngffimage",
+    "ome",
+    "ngff",
+    "multiscales",
+    "multiscale",
+    "datasets",
+    "dataset",
+    "coordinatetransformations",
+    "scale",
+    "translation",
+    "identity",
+    "omero",
+    "rdefs",
+    "window",
+    "start",
+    "end",
+    "min",
+    "max",
+    "color",
+    "active",
+    "inverted",
+    "coefficient",
+    "family",
+    "linear",
+    "label",
+    "labels",
+    "image",
+    "images",
+    "model",
+    "greyscale",
+    "grayscale",
+    "defaultt",
+    "defaultz",
+    "version",
+    "name",
+    "path",
+    "type",
+    "metadata",
+    "method",
+    "mean",
+    "gaussian",
+    "nearest",
+    "local_mean",
+    "localmean",
+    "downscale",
+    "bioformats2raw",
+    "layout",
+    "plate",
+    "well",
+    "wells",
+    "fields",
+    "field",
+    "ngffimage",
     # Zarr v2 / v3 metadata
-    "zarr", "zarray", "zattrs", "zgroup", "zarrjson", "array", "group", "nodetype", "node_type",
-    "zarrformat", "shape", "datatype", "data_type", "dtype", "chunks", "chunk", "chunkgrid", "regular",
-    "rectilinear", "chunkshape", "chunkkeyencoding", "default", "v2", "v3", "separator", "fillvalue",
-    "codecs", "codec", "configuration", "dimensionnames", "dimensionseparator", "storagetransformers",
-    "attributes", "compressor", "filters", "order", "nan", "infinity", "inf", "consolidated",
-    "consolidatedmetadata", "kind", "inline", "id", "level", "levels",
+    "zarr",
+    "zarray",
+    "zattrs",
+    "zgroup",
+    "zarrjson",
+    "array",
+    "group",
+    "nodetype",
+    "node_type",
+    "zarrformat",
+    "shape",
+    "datatype",
+    "data_type",
+    "dtype",
+    "chunks",
+    "chunk",
+    "chunkgrid",
+    "regular",
+    "rectilinear",
+    "chunkshape",
+    "chunkkeyencoding",
+    "default",
+    "v2",
+    "v3",
+    "separator",
+    "fillvalue",
+    "codecs",
+    "codec",
+    "configuration",
+    "dimensionnames",
+    "dimensionseparator",
+    "storagetransformers",
+    "attributes",
+    "compressor",
+    "filters",
+    "order",
+    "nan",
+    "infinity",
+    "inf",
+    "consolidated",
+    "consolidatedmetadata",
+    "kind",
+    "inline",
+    "id",
+    "level",
+    "levels",
     # codecs and their settings
-    "bytes", "endian", "little", "big", "zstd", "blosc", "gzip", "zlib", "lz4", "lz4hc", "lzma", "bz2",
-    "crc32c", "crc32", "adler32", "fletcher32", "shardingindexed", "sharding_indexed", "sharding",
-    "transpose", "vlenutf8", "vlenbytes", "shuffle", "noshuffle", "bitshuffle", "cname", "clevel",
-    "typesize", "blocksize", "checksum", "indexcodecs", "indexlocation", "numcodecs", "delta", "quantize",
-    "fixedscaleoffset", "packbits", "categorize", "astype", "zfpy", "jpeg", "png", "jpeg2k", "imagecodecs",
+    "bytes",
+    "endian",
+    "little",
+    "big",
+    "zstd",
+    "blosc",
+    "gzip",
+    "zlib",
+    "lz4",
+    "lz4hc",
+    "lzma",
+    "bz2",
+    "crc32c",
+    "crc32",
+    "adler32",
+    "fletcher32",
+    "shardingindexed",
+    "sharding_indexed",
+    "sharding",
+    "transpose",
+    "vlenutf8",
+    "vlenbytes",
+    "shuffle",
+    "noshuffle",
+    "bitshuffle",
+    "cname",
+    "clevel",
+    "typesize",
+    "blocksize",
+    "checksum",
+    "indexcodecs",
+    "indexlocation",
+    "numcodecs",
+    "delta",
+    "quantize",
+    "fixedscaleoffset",
+    "packbits",
+    "categorize",
+    "astype",
+    "zfpy",
+    "jpeg",
+    "png",
+    "jpeg2k",
+    "imagecodecs",
 }
 
 
@@ -148,10 +408,14 @@ def format_vocab(text: str) -> bool:
 
 
 def _keep_term(text: str) -> bool:
-    return len(text) >= 2 and any(ch.isalnum() for ch in text) and not format_vocab(text)
+    return (
+        len(text) >= 2 and any(ch.isalnum() for ch in text) and not format_vocab(text)
+    )
 
 
-def collect_terms(obj: Any, terms: set[str] | None = None, _seen: set[int] | None = None) -> set[str]:
+def collect_terms(
+    obj: Any, terms: set[str] | None = None, _seen: set[int] | None = None
+) -> set[str]:
     """Every string (and date) value inside obj: pydantic models, dataclasses, dicts, lists, XML-ish
     objects. Enum members are vocabulary, not free text, and are skipped."""
     terms = set() if terms is None else terms
@@ -188,12 +452,18 @@ def collect_terms(obj: Any, terms: set[str] | None = None, _seen: set[int] | Non
     return terms
 
 
-_ID_RE = re.compile(r"^[A-Za-z]+:\d+(:\d+)*$")  # structural LSIDs such as "Image:0", "Channel:0:1"
+_ID_RE = re.compile(
+    r"^[A-Za-z]+:\d+(:\d+)*$"
+)  # structural LSIDs such as "Image:0", "Channel:0:1"
 
 
 def _objective(ome: Any, image: Any) -> Any:
     instruments = list(getattr(ome, "instruments", []) or [])
-    wanted = image.objective_settings.id if getattr(image, "objective_settings", None) else None
+    wanted = (
+        image.objective_settings.id
+        if getattr(image, "objective_settings", None)
+        else None
+    )
     ref = image.instrument_ref.id if getattr(image, "instrument_ref", None) else None
     candidates = [i for i in instruments if ref is None or i.id == ref] or instruments
     for inst in candidates:
@@ -224,7 +494,9 @@ def ome_allowlist(ome: Any, image: int = 0) -> tuple[dict[str, Any], set[str]]:
     for axis in ("x", "y", "z"):
         value = getattr(px, f"physical_size_{axis}", None)
         if value is not None:
-            converted = convert_length(value, getattr(px, f"physical_size_{axis}_unit", "µm"), unit)
+            converted = convert_length(
+                value, getattr(px, f"physical_size_{axis}_unit", "µm"), unit
+            )
             if converted is not None and converted > 0:
                 pixel_size[axis] = converted
     channels = []
@@ -232,16 +504,27 @@ def ome_allowlist(ome: Any, image: int = 0) -> tuple[dict[str, Any], set[str]]:
         ex = wavelength_nm(ch.excitation_wavelength, ch.excitation_wavelength_unit)
         em = wavelength_nm(ch.emission_wavelength, ch.emission_wavelength_unit)
         channels.append(ChannelInfo(ex, em, channel_code(ex, i)))
-    modes = [ch.acquisition_mode.value for ch in px.channels or [] if isinstance(ch.acquisition_mode, Enum)]
+    modes = [
+        ch.acquisition_mode.value
+        for ch in px.channels or []
+        if isinstance(ch.acquisition_mode, Enum)
+    ]
     obj = _objective(ome, img)
-    immersion = obj.immersion.value if obj is not None and isinstance(obj.immersion, Enum) else None
+    immersion = (
+        obj.immersion.value
+        if obj is not None and isinstance(obj.immersion, Enum)
+        else None
+    )
     fields: dict[str, Any] = {
         "pixel_size": pixel_size,
         "pixel_unit": unit,
         "channels": channels,
         "objective_magnification": float(obj.nominal_magnification)
-        if obj is not None and obj.nominal_magnification is not None else None,
-        "objective_na": float(obj.lens_na) if obj is not None and obj.lens_na is not None else None,
+        if obj is not None and obj.nominal_magnification is not None
+        else None,
+        "objective_na": float(obj.lens_na)
+        if obj is not None and obj.lens_na is not None
+        else None,
         "immersion": immersion,
         "acquisition_mode": modes[0] if modes else None,
         "acquired": img.acquisition_date.date() if img.acquisition_date else None,
@@ -274,8 +557,12 @@ def pixel_sizes(info: ImageInfo) -> dict[str, float]:
     for axis in SPATIAL:
         if axis in info.axes:
             value = info.pixel_size.get(axis)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
-                    or value <= 0:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value <= 0
+            ):
                 raise PixelSizeUnknown("pixel size unknown: set it in the plan")
             out[axis] = float(value)
     return out
@@ -291,7 +578,11 @@ def with_plan_pixel_size(info: ImageInfo, entry: Any) -> ImageInfo:
     units = getattr(entry, "pixel_size_units", None)
     if values is None or units not in _UNIT_M or len(values) != len(spatial):
         raise PixelSizeUnknown("pixel size unknown: set it in the plan")
-    out = replace(info, pixel_size={a: float(v) for a, v in zip(spatial, values)}, pixel_unit=units)
+    out = replace(
+        info,
+        pixel_size={a: float(v) for a, v in zip(spatial, values)},
+        pixel_unit=units,
+    )
     pixel_sizes(out)
     return out
 
@@ -307,7 +598,15 @@ def _color(ch: ChannelInfo | None, index: int, count: int) -> str:
     if ch is not None:
         nm = ch.emission_nm or ((ch.excitation_nm + 30) if ch.excitation_nm else None)
     if nm:
-        return "0000FF" if nm < 480 else "00FF00" if nm < 560 else "FF8000" if nm < 610 else "FF0000"
+        return (
+            "0000FF"
+            if nm < 480
+            else "00FF00"
+            if nm < 560
+            else "FF8000"
+            if nm < 610
+            else "FF0000"
+        )
     return _PALETTE[index % len(_PALETTE)]
 
 
@@ -325,10 +624,21 @@ def omero(info: ImageInfo, windows: Any = None) -> dict:
     for i in range(count):
         ch = info.channels[i] if i < len(info.channels) else None
         label = ch.name_code if ch is not None else f"ch{i}"
-        channels.append({"label": label, "color": _color(ch, i, count), "active": True,
-                         "coefficient": 1.0, "family": "linear", "inverted": False,
-                         "window": _window(windows, i)})
-    return {"channels": channels, "rdefs": {"model": "greyscale" if count == 1 else "color"}}
+        channels.append(
+            {
+                "label": label,
+                "color": _color(ch, i, count),
+                "active": True,
+                "coefficient": 1.0,
+                "family": "linear",
+                "inverted": False,
+                "window": _window(windows, i),
+            }
+        )
+    return {
+        "channels": channels,
+        "rdefs": {"model": "greyscale" if count == 1 else "color"},
+    }
 
 
 def _axis(name: str, unit: str) -> dict:
@@ -337,7 +647,9 @@ def _axis(name: str, unit: str) -> dict:
     return {"name": name, "type": "channel" if name == "c" else "time"}
 
 
-def ngff_attrs(info: ImageInfo, version: str, levels: Any = None, windows: Any = None) -> dict:
+def ngff_attrs(
+    info: ImageInfo, version: str, levels: Any = None, windows: Any = None
+) -> dict:
     """The whole group attributes of an OME-Zarr image, rebuilt from ``info``.
 
     ``levels``: per pyramid level, the absolute downsampling factor of each spatial axis
@@ -355,13 +667,32 @@ def ngff_attrs(info: ImageInfo, version: str, levels: Any = None, windows: Any =
         scale = [size[a] * factors.get(a, 1) if a in size else 1.0 for a in info.axes]
         transforms: list[dict] = [{"type": "scale", "scale": scale}]
         if any(factors.get(a, 1) != 1 for a in size):
-            transforms.append({"type": "translation", "translation": [
-                (factors.get(a, 1) - 1) * size[a] / 2 if a in size else 0.0 for a in info.axes]})
+            transforms.append(
+                {
+                    "type": "translation",
+                    "translation": [
+                        (factors.get(a, 1) - 1) * size[a] / 2 if a in size else 0.0
+                        for a in info.axes
+                    ],
+                }
+            )
         datasets.append({"path": str(i), "coordinateTransformations": transforms})
-    multiscale: dict[str, Any] = {"axes": [_axis(a, info.pixel_unit) for a in info.axes], "datasets": datasets}
+    multiscale: dict[str, Any] = {
+        "axes": [_axis(a, info.pixel_unit) for a in info.axes],
+        "datasets": datasets,
+    }
     if version == "0.4":
-        return {"multiscales": [{"version": "0.4", **multiscale}], "omero": omero(info, windows)}
-    return {"ome": {"version": "0.5", "multiscales": [multiscale], "omero": omero(info, windows)}}
+        return {
+            "multiscales": [{"version": "0.4", **multiscale}],
+            "omero": omero(info, windows),
+        }
+    return {
+        "ome": {
+            "version": "0.5",
+            "multiscales": [multiscale],
+            "omero": omero(info, windows),
+        }
+    }
 
 
 def oct_retardance_kind(contrast: str | None) -> str:

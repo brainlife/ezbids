@@ -3,12 +3,14 @@
 Paths are identifying, so these facts are the only thing that may travel on from them: numbers,
 known vocabulary and (through the pseudonym key) the donor code. Never copy path text into a label.
 """
+
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Iterable, Literal
+from typing import Literal
 
 from ..planner import _is_date_like
 from ..scrub import _date_forms, is_bids_word
@@ -20,24 +22,70 @@ Contrast = Literal["reflectivity", "retardance", "opticaxis", "cross"]
 # schema's words (sub, ses, sample, micr, SEM ...: schema.bids_words) are vocabulary too, whatever vocab is given.
 STRUCTURAL = ("slice", "tile", "pos", "ch")
 VOCAB: tuple[str, ...] = STRUCTURAL + (
-    "visor", "spim", "exaspim", "ps", "hh", "oct", "psoct", "enface", "registration",
-    "reflectivity", "retardance", "orientation", "opticaxis", "cross", "channel", "laser",
-    "raw", "ome", "zarr", "tif", "tiff", "btf", "nii", "gz", "dat", "mat", "json", "log", "svs",
-    "czi", "nd2", "lif", "vsi", "acqinfo", "metadata", "dbpost", "data",
-    "images", "image", "stitched", "stitch", "scan", "dapi",
+    "visor",
+    "spim",
+    "exaspim",
+    "ps",
+    "hh",
+    "oct",
+    "psoct",
+    "enface",
+    "registration",
+    "reflectivity",
+    "retardance",
+    "orientation",
+    "opticaxis",
+    "cross",
+    "channel",
+    "laser",
+    "raw",
+    "ome",
+    "zarr",
+    "tif",
+    "tiff",
+    "btf",
+    "nii",
+    "gz",
+    "dat",
+    "mat",
+    "json",
+    "log",
+    "svs",
+    "czi",
+    "nd2",
+    "lif",
+    "vsi",
+    "acqinfo",
+    "metadata",
+    "dbpost",
+    "data",
+    "images",
+    "image",
+    "stitched",
+    "stitch",
+    "scan",
+    "dapi",
 )
 _VOCAB = frozenset(VOCAB)
 DONOR_STOP = frozenset({"test", "run", "scan", "data", "raw", "new", "old", "final"})
-_SEP_DATE = re.compile(r"(?<!\d)(?:(\d{4})[-_.](\d{2})[-_.](\d{2})|(\d{2})[-_.](\d{2})[-_.](\d{4}))(?!\d)")
+_SEP_DATE = re.compile(
+    r"(?<!\d)(?:(\d{4})[-_.](\d{2})[-_.](\d{2})|(\d{2})[-_.](\d{2})[-_.](\d{4}))(?!\d)"
+)
 _CONTRAST: dict[str, Contrast] = {
-    "reflectivity": "reflectivity", "retardance": "retardance", "orientation": "opticaxis",
-    "opticaxis": "opticaxis", "cross": "cross",
+    "reflectivity": "reflectivity",
+    "retardance": "retardance",
+    "orientation": "opticaxis",
+    "opticaxis": "opticaxis",
+    "cross": "cross",
 }
 VISOR_META_NAMES = frozenset({"acqinfo_metadata.json", "dbpost.json", "hh.log"})
 _CHANNEL_WORDS = frozenset({"visor", "ch", "channel", "laser", "c"})
 _DONOR = re.compile(r"[A-Za-z]{1,4}\d{0,4}")
 _SPLIT = re.compile(r"[_\-.\s]+")
-_EXT = re.compile(r"(\.ome)?\.(zarr|tiff?|btf|nii(\.gz)?|dat|mat|json|log|svs|czi|nd2|lif|png|jpe?g)$", re.I)
+_EXT = re.compile(
+    r"(\.ome)?\.(zarr|tiff?|btf|nii(\.gz)?|dat|mat|json|log|svs|czi|nd2|lif|png|jpe?g)$",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -58,7 +106,13 @@ def _tokens(text: str) -> list[str]:
 def is_vocab(token: str, vocab: Iterable[str] | None = None) -> bool:
     """Exact vocabulary match (VOCAB or vocab, and the BIDS schema's words); only STRUCTURAL words may carry a
     digit suffix (Slice051, Pos3, ch1)."""
-    words = _VOCAB if vocab is None else vocab if isinstance(vocab, frozenset) else frozenset(vocab)
+    words = (
+        _VOCAB
+        if vocab is None
+        else vocab
+        if isinstance(vocab, frozenset)
+        else frozenset(vocab)
+    )
     low = token.lower()
     if low in words or is_bids_word(low):
         return True
@@ -83,7 +137,10 @@ def separator_dates(rel: str) -> list[tuple[str, list[date]]]:
         if g[0]:
             reads = [_valid(int(g[0]), int(g[1]), int(g[2]))]
         else:  # dd-mm-yyyy first, else mm-dd-yyyy
-            reads = [_valid(int(g[5]), int(g[4]), int(g[3])), _valid(int(g[5]), int(g[3]), int(g[4]))]
+            reads = [
+                _valid(int(g[5]), int(g[4]), int(g[3])),
+                _valid(int(g[5]), int(g[3]), int(g[4])),
+            ]
         reads = [r for r in reads if r]
         if reads:
             out.append((m.group(0), reads[:1] if g[0] else reads))
@@ -127,7 +184,9 @@ def facts(rel: str, vocab: Iterable[str] | None = None) -> NameFacts:
     parts = _parts(rel)
     vocab = None if vocab is None else frozenset(vocab)
     out = NameFacts()
-    out.donor = next((p[4:] for p in parts if p.startswith("sub-") and len(p) > 4), None)
+    out.donor = next(
+        (p[4:] for p in parts if p.startswith("sub-") and len(p) > 4), None
+    )
     stems = [_EXT.sub("", p) for p in parts]
     for text, reads in separator_dates(rel):
         for d in reads:
@@ -148,9 +207,15 @@ def facts(rel: str, vocab: Iterable[str] | None = None) -> NameFacts:
                 if d not in out.dates:
                     out.dates.append(d)
                 continue
-            if (out.donor is None and i in donor_from and part not in VISOR_META_NAMES
-                    and not t.isdigit() and not is_vocab(t, vocab) and t.lower() not in DONOR_STOP
-                    and _DONOR.fullmatch(t)):
+            if (
+                out.donor is None
+                and i in donor_from
+                and part not in VISOR_META_NAMES
+                and not t.isdigit()
+                and not is_vocab(t, vocab)
+                and t.lower() not in DONOR_STOP
+                and _DONOR.fullmatch(t)
+            ):
                 out.donor = t
             low = t.lower()
             if low in _CONTRAST:
@@ -202,7 +267,11 @@ def bids_photo(rel: str) -> bool:
     """A BIDS micr photograph (``sub-01_sample-A_photo.jpg``)."""
     parts = _parts(rel)
     m = _BIDS_NAME.match(_EXT.sub("", parts[-1])) if parts else None
-    return bool(m) and m.group(2) == "photo" and parts[-1].lower().endswith((".jpg", ".jpeg", ".png", ".tif", ".tiff"))
+    return (
+        bool(m)
+        and m.group(2) == "photo"
+        and parts[-1].lower().endswith((".jpg", ".jpeg", ".png", ".tif", ".tiff"))
+    )
 
 
 def _bids_words(stem: str) -> set[str]:
@@ -226,7 +295,12 @@ def path_terms(rels: Iterable[str], vocab: Iterable[str] | None = None) -> set[s
             stem = _EXT.sub("", part)
             bids = _bids_words(stem)
             for t in _tokens(stem):
-                if len(t) < 3 or is_vocab(t, vocab) or (t.isdigit() and len(t) < 6) or t in bids:
+                if (
+                    len(t) < 3
+                    or is_vocab(t, vocab)
+                    or (t.isdigit() and len(t) < 6)
+                    or t in bids
+                ):
                     continue
                 terms.add(t)
                 d = _date(t)

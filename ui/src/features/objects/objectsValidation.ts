@@ -63,7 +63,7 @@ export function validateObject(ctx: ObjectsValidationContext, o: IObject | null)
 
     if (o._type.startsWith('func/')) {
         const series = ctx.ezbids.series[o.series_idx];
-        if (entities_requirement['task'] && !o.entities.task && !series?.entities?.task) {
+        if (entities_requirement.task && !o.entities.task && !series?.entities?.task) {
             o.validationErrors.push(
                 'task entity label is required for func/bold but not set on Series Mapping page, nor overridden.'
             );

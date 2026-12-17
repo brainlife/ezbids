@@ -31,7 +31,7 @@ function compareObjects(a: ReindexableObject, b: ReindexableObject): number {
 
     const apath = a.items[0].path;
     const bpath = b.items[0].path;
-    if (apath && bpath && apath != bpath) return apath.localeCompare(bpath);
+    if (apath && bpath && apath !== bpath) return apath.localeCompare(bpath);
 
     return 0;
 }

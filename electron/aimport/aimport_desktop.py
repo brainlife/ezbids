@@ -23,16 +23,20 @@ Environment (set by electron/main.ts):
   AIMPORT_EZBIDS_HANDLER_DIR the ezBIDS handler folder (ezBIDS_core/, templates/)
   AIMPORT_ALLINEATE          the allineate binary
 """
+
 from __future__ import annotations
 
 import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
 
-RUNTIME = Path(os.environ.get("AIMPORT_DESKTOP_RUNTIME") or Path(__file__).resolve().parent)
+RUNTIME = Path(
+    os.environ.get("AIMPORT_DESKTOP_RUNTIME") or Path(__file__).resolve().parent
+)
 EXE = ".exe" if os.name == "nt" else ""
 SCHEMA = RUNTIME / "schema.json"
 VALIDATOR = RUNTIME / f"bids-validator{EXE}"
@@ -41,21 +45,24 @@ DEFACE_METHODS = ("pydeface", "quickshear", "allineate")
 os.environ.setdefault("AIMPORT_NEUROGLANCER_DIR", str(RUNTIME / "neuroglancer-client"))
 os.environ.setdefault("DENO_NO_UPDATE_CHECK", "1")
 
-import aimport.deface as deface_mod  # noqa: E402
-import aimport.server as server_mod  # noqa: E402
-import aimport.validate as validate_mod  # noqa: E402
-from aimport.ezbids_runner import EzbidsError  # noqa: E402
-from aimport.modality import ClaimedPaths  # noqa: E402
-from aimport.schema import load_schema  # noqa: E402
+import aimport.deface as deface_mod
+import aimport.server as server_mod
+import aimport.validate as validate_mod
+from aimport.ezbids_runner import EzbidsError
+from aimport.modality import ClaimedPaths
+from aimport.schema import load_schema
 
 
 def _need(module, name: str):
     if not hasattr(module, name):
-        raise RuntimeError(f"aimport_desktop: {module.__name__}.{name} is gone; update the shim")
+        raise RuntimeError(
+            f"aimport_desktop: {module.__name__}.{name} is gone; update the shim"
+        )
     return getattr(module, name)
 
 
 # --- staging: a copy of the input, never links into it ---
+
 
 def stage_input(input_dir: Path, work_dir: Path, exclude: Sequence[str] = ()) -> Path:
     staged = Path(work_dir) / "ezbids"
@@ -72,7 +79,9 @@ def stage_input(input_dir: Path, work_dir: Path, exclude: Sequence[str] = ()) ->
                 out = staged / here.relative_to(src)
                 out.mkdir(exist_ok=True)
                 links = [d for d in dirs if (here / d).is_symlink()]
-                dirs[:] = sorted(d for d in dirs if d not in links and not claimed.covers(here / d))
+                dirs[:] = sorted(
+                    d for d in dirs if d not in links and not claimed.covers(here / d)
+                )
                 for name in sorted(files + links):
                     path = here / name
                     if claimed.reaches(path) if name in links else claimed.covers(path):
@@ -86,7 +95,12 @@ def stage_input(input_dir: Path, work_dir: Path, exclude: Sequence[str] = ()) ->
         return staged
     if sys.platform == "darwin":
         # clonefile(2): instant, no extra disk, and writes to the clone never reach the original
-        proc = subprocess.run(["cp", "-cR", f"{src}/.", str(staged)], capture_output=True, text=True)
+        proc = subprocess.run(
+            ["cp", "-cR", f"{src}/.", str(staged)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         if proc.returncode == 0:
             return staged
         shutil.rmtree(staged, ignore_errors=True)
@@ -105,7 +119,10 @@ _orig_validate_run = _need(validate_mod, "_run")
 
 def _validate_run(cmd: list[str]) -> subprocess.CompletedProcess:
     # file:// + a Windows path is not a URL; give the validator a real file URI
-    fixed = [Path(a[len("file://"):]).as_uri() if a.startswith("file://") else a for a in cmd]
+    fixed = [
+        Path(a[len("file://") :]).as_uri() if a.startswith("file://") else a
+        for a in cmd
+    ]
     return _orig_validate_run(fixed)
 
 
@@ -118,13 +135,29 @@ def _tool(method: str, src: Path, out: Path, workdir: Path, entry_id: str) -> No
     if method != "allineate":
         return _orig_tool(method, src, out, workdir, entry_id)
     templates = Path(os.environ["AIMPORT_EZBIDS_HANDLER_DIR"]) / "templates"
-    deface_mod._run([os.environ["AIMPORT_ALLINEATE"], str(templates / "mean_reg2mean.nii.gz"), str(src),
-                     "-cost", "ls", "-skullstrip", str(templates / "facemask.nii.gz"), str(out)], entry_id)
+    deface_mod._run(
+        [
+            os.environ["AIMPORT_ALLINEATE"],
+            str(templates / "mean_reg2mean.nii.gz"),
+            str(src),
+            "-cost",
+            "ls",
+            "-skullstrip",
+            str(templates / "facemask.nii.gz"),
+            str(out),
+        ],
+        entry_id,
+    )
 
 
 def install() -> None:
-    for module, name in ((server_mod, "stage_input"), (server_mod, "load_schema"),
-                         (validate_mod, "VALIDATOR"), (validate_mod, "SCHEMA_PATH"), (deface_mod, "METHODS")):
+    for module, name in (
+        (server_mod, "stage_input"),
+        (server_mod, "load_schema"),
+        (validate_mod, "VALIDATOR"),
+        (validate_mod, "SCHEMA_PATH"),
+        (deface_mod, "METHODS"),
+    ):
         _need(module, name)
     server_mod.stage_input = stage_input
     server_mod.load_schema = lambda path=SCHEMA: load_schema(path)

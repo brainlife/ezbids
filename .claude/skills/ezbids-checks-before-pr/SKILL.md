@@ -16,16 +16,16 @@ CI runs only codespell and jest. Run those plus the checks CI does not run, for 
 
 ## Quick reference
 
-| Check | Command | In CI |
-|---|---|---|
-| Spelling (CI's version, tracked files only) | `git ls-files -z ':!:bids-specification' ':!:aimport/bids-specification' \| xargs -0 uvx --from codespell==2.4.1 codespell` | yes |
-| Unit tests (api, handler, ui `*.spec.ts`) | `npm ci` once, then `npm test -- --ci` | yes |
-| Web UI builds | `cd ui && npx vite build` | no |
-| Desktop typecheck | `cd electron && npx tsc --noEmit` | no |
-| aimport, host | `cd aimport && uv run pytest -q -m "not docker and not docker_offline and not docker_slow"` | no |
-| aimport, engine image | build images (below), then `docker run --rm --platform linux/amd64 -v $PWD/aimport:/src -v ~/.cache/aimport-dcm-qa:/tmp/aimport-dcm-qa-cache brainlife/aimport:dev pytest -m "docker or docker_offline" /src/tests` | no |
-| aimport pydeface (minutes) | same `docker run`, `pytest -m docker_slow /src/tests` | no |
-| Desktop pack | `gh workflow run desktop-smoke-test.yml --ref <branch>` (see `ezbids-release-and-deploy`) | by hand |
+| Check                                       | Command                                                                                                                                                                                                             | In CI   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Spelling (CI's version, tracked files only) | `git ls-files -z ':!:bids-specification' ':!:aimport/bids-specification' \| xargs -0 uvx --from codespell==2.4.1 codespell`                                                                                         | yes     |
+| Unit tests (api, handler, ui `*.spec.ts`)   | `npm ci` once, then `npm test -- --ci`                                                                                                                                                                              | yes     |
+| Web UI builds                               | `cd ui && npx vite build`                                                                                                                                                                                           | no      |
+| Desktop typecheck                           | `cd electron && npx tsc --noEmit`                                                                                                                                                                                   | no      |
+| aimport, host                               | `cd aimport && uv run pytest -q -m "not docker and not docker_offline and not docker_slow"`                                                                                                                         | no      |
+| aimport, engine image                       | build images (below), then `docker run --rm --platform linux/amd64 -v $PWD/aimport:/src -v ~/.cache/aimport-dcm-qa:/tmp/aimport-dcm-qa-cache brainlife/aimport:dev pytest -m "docker or docker_offline" /src/tests` | no      |
+| aimport pydeface (minutes)                  | same `docker run`, `pytest -m docker_slow /src/tests`                                                                                                                                                               | no      |
+| Desktop pack                                | `gh workflow run desktop-smoke-test.yml --ref <branch>` (see `ezbids-release-and-deploy`)                                                                                                                           | by hand |
 
 Build the images (needed after any change to `handler/` or `aimport/`):
 

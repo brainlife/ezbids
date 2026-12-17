@@ -21,7 +21,7 @@ ExtTable = dict[tuple[str, str, str], tuple[str, list[str] | None]]
 def _validate_row(i: int, row: object) -> None:
     where = f"mappings[{i}]"
     if not isinstance(row, dict):
-        raise ValueError(f"{where}: row must be a mapping")
+        raise TypeError(f"{where}: row must be a mapping")
     bids, bl = row.get("bids"), row.get("brainlife")
     if not isinstance(bids, dict) or not bids.get("datatype"):
         raise ValueError(f"{where} ({row}): missing bids.datatype")
@@ -35,7 +35,9 @@ def _validate_row(i: int, row: object) -> None:
     if not isinstance(bl, dict) or not bl.get("datatype"):
         raise ValueError(f"{where}: missing brainlife.datatype")
     if ("tags" in bl) == ("tags_from" in bl):
-        raise ValueError(f"{where}: exactly one of brainlife.tags / brainlife.tags_from")
+        raise ValueError(
+            f"{where}: exactly one of brainlife.tags / brainlife.tags_from"
+        )
     if "tags" in bl and not (
         isinstance(bl["tags"], list) and all(isinstance(t, str) for t in bl["tags"])
     ):
@@ -54,7 +56,11 @@ def _load_doc(path: Path | None) -> dict:
     else:
         text = Path(path).read_text()
     doc = yaml.safe_load(text)
-    if not isinstance(doc, dict) or type(doc.get("version")) is not int or doc["version"] != 1:
+    if (
+        not isinstance(doc, dict)
+        or type(doc.get("version")) is not int
+        or doc["version"] != 1
+    ):
         raise ValueError("mapping file: version must be 1")
     for i, row in enumerate(doc.get("mappings") or []):
         _validate_row(i, row)
@@ -104,9 +110,13 @@ def load_ext_table(path: Path | None = None) -> ExtTable:
         bids, bl = row["bids"], row["brainlife"]
         key = (bids["datatype"], bids.get("suffix"), bids["extension"])
         if key[1] is None:
-            raise ValueError(f"mappings[{i}] ({key[0]}{key[2]}): active row needs bids.suffix")
+            raise ValueError(
+                f"mappings[{i}] ({key[0]}{key[2]}): active row needs bids.suffix"
+            )
         if key in table:
-            raise ValueError(f"mappings[{i}] ({key[0]}/{key[1]}{key[2]}): duplicate active key")
+            raise ValueError(
+                f"mappings[{i}] ({key[0]}/{key[1]}{key[2]}): duplicate active key"
+            )
         table[key] = (bl["datatype"], None if "tags_from" in bl else list(bl["tags"]))
     return table
 
@@ -128,11 +138,19 @@ def draft_for(datatype: str, suffix: str) -> str | None:
 def no_datatype_reason(datatype: str | None, suffix: str | None) -> str:
     """The text added to a reason when the datatypes target excludes an entry: names the draft, if any."""
     draft = draft_for(datatype, suffix) if datatype and suffix else None
-    return f"; no brainlife datatype (draft {draft}, not registered yet)" if draft else "; no brainlife datatype"
+    return (
+        f"; no brainlife datatype (draft {draft}, not registered yet)"
+        if draft
+        else "; no brainlife datatype"
+    )
 
 
 def to_brainlife(
-    datatype: str, suffix: str, entities: dict[str, str], sidecar: dict, extension: str | None = None
+    datatype: str,
+    suffix: str,
+    entities: dict[str, str],
+    sidecar: dict,
+    extension: str | None = None,
 ) -> tuple[str | None, list[str]]:
     """Return (brainlife datatype, datatype_tags); (None, []) if unmapped.
 

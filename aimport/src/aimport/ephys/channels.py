@@ -3,6 +3,7 @@
 The rename map (new -> old in ``work/ephys/channels.json``) is local only; standard 10-20 and sensor
 names stay as they are.
 """
+
 from __future__ import annotations
 
 import re

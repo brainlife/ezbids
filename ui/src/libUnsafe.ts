@@ -1,13 +1,14 @@
-import e from 'cors';
 // import * as fs from 'fs';
 
-import { Series, IObject, OrganizedSession, OrganizedSubject, IEZBIDS, IBIDSEvent, MetadataFields } from './store/store.types';
-
-import aslYaml from '../src/assets/schema/rules/sidecars/asl.yaml';
-import petYaml from '../src/assets/schema/rules/sidecars/pet.yaml';
-
-import metadata_types from '../src/assets/schema/rules/sidecars/metadata_types.yaml';
-import { faNewspaper } from '@fortawesome/free-solid-svg-icons';
+import {
+    Series,
+    IObject,
+    OrganizedSession,
+    OrganizedSubject,
+    IEZBIDS,
+    IBIDSEvent,
+    MetadataFields,
+} from './store/store.types';
 
 //deepEqual and isPrimitive functions come from https://stackoverflow.com/a/45683145
 export function deepEqual(obj1: any, obj2: any) {
@@ -166,7 +167,7 @@ export function funcQA($root: IEZBIDS) {
                     (e) =>
                         e._type === 'func/sbref' &&
                         deepEqual(e._entities, boldEntities) &&
-                        e.items[0].sidecar.PhaseEncodingDirection != boldPED
+                        e.items[0].sidecar.PhaseEncodingDirection !== boldPED
                 )
                 .map((e) => e.idx);
             badSBRef.forEach((bad) => {
@@ -194,7 +195,7 @@ export function fmapQA($root: IEZBIDS) {
             // Loop through sections
             sectionIDs.forEach((s: number) => {
                 let section = sesGroup.objects.filter(
-                    (o) => o.analysisResults.section_id === s && !o._exclude && o._type != 'exclude'
+                    (o) => o.analysisResults.section_id === s && !o._exclude && o._type !== 'exclude'
                 );
 
                 // https://bids-specification.readthedocs.io/en/stable/04-modality-specific-files/01-magnetic-resonance-imaging-data.html#types-of-fieldmaps
@@ -235,11 +236,11 @@ export function fmapQA($root: IEZBIDS) {
                 let fmapPepolar = section.filter((o) => o._type === 'fmap/epi');
 
                 fmapPepolar.forEach((fmap) => {
-                    let sidecar_idx = fmap.items.findIndex(obj => obj.path.endsWith('json'));
+                    let sidecar_idx = fmap.items.findIndex((obj) => obj.path.endsWith('json'));
                     let sidecar = JSON.parse(fmap.items[sidecar_idx].sidecar_json);
-                    if (!sidecar.hasOwnProperty('PhaseEncodingDirection')) {
+                    if (!Object.prototype.hasOwnProperty.call(sidecar, 'PhaseEncodingDirection')) {
                         let axis = '';
-                        if (sidecar.hasOwnProperty('PhaseEncodingAxis')) {
+                        if (Object.prototype.hasOwnProperty.call(sidecar, 'PhaseEncodingAxis')) {
                             axis = sidecar.PhaseEncodingAxis;
                         }
 
@@ -266,7 +267,7 @@ export function fmapQA($root: IEZBIDS) {
                             }
 
                             if (ped !== '') {
-                                sidecar['PhaseEncodingDirection'] = ped;
+                                sidecar.PhaseEncodingDirection = ped;
                                 fmap.items[0].sidecar_json = JSON.stringify(sidecar, null, 2);
                             }
                         }
@@ -298,7 +299,7 @@ export function fmapQA($root: IEZBIDS) {
 
                 if (fmapMagPhasediffObjs.length) {
                     // for case #1, there can be a pair (magnitude1, phasediff) or a triplet (magnitude1, magnitude2, phasediff)
-                    if (fmapMagPhasediffObjs.length == 1) {
+                    if (fmapMagPhasediffObjs.length === 1) {
                         fmapMagPhasediffObjs.forEach((o: IObject) => {
                             o.analysisResults.warnings.push(
                                 "There doesn't appear to be a full field map pair (magnitude1, phasediff) or triplet (magnitude1, magnitude2, phasediff). It is highly recommended that this acquisition be excluded from BIDS conversion, as it doesn't form a complete pair/triplet."
@@ -589,7 +590,7 @@ export function setIntendedFor($root: IEZBIDS) {
 
     function isNumberInObject(obj: number[], number: number) {
         for (const key in obj) {
-            if (obj.hasOwnProperty(key) && obj[key] === number) {
+            if (Object.prototype.hasOwnProperty.call(obj, key) && obj[key] === number) {
                 return true;
             }
         }
@@ -623,7 +624,7 @@ export function setIntendedFor($root: IEZBIDS) {
                     //add IntendedFor information
                     if (obj._type.startsWith('fmap/') || obj._type === 'perf/m0scan') {
                         // if user changes datatype/suffix to fmap of some kind
-                        if (!obj.hasOwnProperty('IntendedFor')) {
+                        if (!Object.prototype.hasOwnProperty.call(obj, 'IntendedFor')) {
                             Object.assign(obj, { IntendedFor: [] });
                         } else {
                             if (obj.IntendedFor === null) {
@@ -863,7 +864,7 @@ export function dwiQA($root: IEZBIDS) {
                 }
 
                 dwiInfo.forEach((d) => {
-                    let corrProtocolObj = protocolObjects.filter((e) => e.idx == d.idx)[0]; //will always be an index of 1, so just grab the first (i.e. only) index
+                    let corrProtocolObj = protocolObjects.filter((e) => e.idx === d.idx)[0]; //will always be an index of 1, so just grab the first (i.e. only) index
                     if (!d.fmap && !d.oppDWI) {
                         corrProtocolObj.analysisResults.warnings = [
                             "This dwi/dwi acquisition doesn't appear to have a corresponding dwi/dwi or fmap sequence with a 180 degree flipped phase encoding direction. You may wish to exclude this from BIDS conversion, unless there is a reason for keeping it.",
@@ -1050,7 +1051,6 @@ function parseEprimeEvents(fileData: any) {
 
     //parse each line
     const trials: any[] = [];
-    let headers = null;
     let block: any = {};
     const timing_info = [];
     lines.forEach((line: string) => {
@@ -1059,7 +1059,6 @@ function parseEprimeEvents(fileData: any) {
                 block = {};
                 break;
             case '*** Header End ***':
-                headers = block;
                 break;
             case '*** LogFrame Start ***':
                 block = {};
@@ -1067,11 +1066,13 @@ function parseEprimeEvents(fileData: any) {
             case '*** LogFrame End ***':
                 trials.push(block);
                 break;
-            default:
+            default: {
                 const kv = line.split(': ');
                 const k = kv[0].toLowerCase();
                 const v = kv[1];
                 block[k] = v;
+                break;
+            }
         }
         trials.push(block);
     });
@@ -1133,7 +1134,7 @@ function parseExcelEvents(fileData: any) {
             let value = worksheet[z].v;
 
             //store header names
-            if (row == 1) {
+            if (row === 1) {
                 headers[col] = value.toLowerCase();
                 continue;
             }
@@ -1158,12 +1159,12 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
     const eventObjects: any = []; //new event objects to add
 
     // Identify some terms for decoding purposes
-    const subjects = Array.from(new Set(ezbids.subjects.filter((e) => e.exclude == false).map((e) => e.subject)));
+    const subjects = Array.from(new Set(ezbids.subjects.filter((e) => e.exclude === false).map((e) => e.subject)));
     const sessionsArray = Array.from(
         new Set(
             ezbids.subjects
                 .map((e) => e.sessions)[0]
-                .filter((e) => e.exclude == false)
+                .filter((e) => e.exclude === false)
                 .map((e) => e.session)
         )
     );
@@ -1175,7 +1176,11 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             ezbids.objects
                 .map((e) => e._entities)
                 .filter(
-                    (e) => (e.part == '' || e.part == 'mag') && e.task != '' && e.task != 'rest' && e.task !== undefined
+                    (e) =>
+                        (e.part === '' || e.part === 'mag') &&
+                        e.task !== '' &&
+                        e.task !== 'rest' &&
+                        e.task !== undefined
                 )
                 .map((e) => e.task)
         )
@@ -1183,12 +1188,10 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
     const runs = Array.from(
         new Set(
             ezbids.objects
-                .filter((e) => e._entities.task != '' && e._entities.task != undefined)
+                .filter((e) => e._entities.task !== '' && e._entities.task !== undefined)
                 .map((e) => e._entities.run)
         )
     );
-    const numEventFiles = files.length;
-
     // // Try to determine inheritance level (dataset, subject, session, or individual runs)
     // const occurrences = {
     //     'Dataset': 1,
@@ -1222,7 +1225,8 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             case 'xlsx':
                 events = parseExcelEvents(file.data);
                 break;
-            default: // Non-Excel formats
+            default: {
+                // Non-Excel formats
                 const data = file.data;
                 const lines = data
                     .trim()
@@ -1236,6 +1240,8 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
                     const sep = find_separator(file.path, file.data); // Read events file(s) data
                     events = parseEvents(file.data, sep);
                 }
+                break;
+            }
         }
 
         // Array to help map ezBIDS information to events timing files
@@ -1533,8 +1539,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             );
             if (section_id_object !== undefined) {
                 section_id = section_id_object.analysisResults.section_id;
-            } else {
-                section_id = section_id;
             }
 
             // ModifiedSeriesNumber
@@ -1549,8 +1553,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             );
             if (ModifiedSeriesNumberObj !== undefined) {
                 ModifiedSeriesNumber = ModifiedSeriesNumberObj.ModifiedSeriesNumber;
-            } else {
-                ModifiedSeriesNumber = ModifiedSeriesNumber;
             }
         } else {
             // series_id
@@ -1562,8 +1564,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             );
             if (section_id_obj !== undefined) {
                 section_id = section_id_obj.analysisResults.section_id;
-            } else {
-                section_id = section_id;
             }
 
             // ModifiedSeriesNumber
@@ -1577,8 +1577,6 @@ export function createEventObjects(ezbids: IEZBIDS, files: any) {
             );
             if (ModifiedSeriesNumberObj !== undefined) {
                 ModifiedSeriesNumber = ModifiedSeriesNumberObj.ModifiedSeriesNumber;
-            } else {
-                ModifiedSeriesNumber = ModifiedSeriesNumber;
             }
         }
         object.analysisResults.section_id = section_id;
@@ -1595,7 +1593,7 @@ map them to bids events.tsv column names. If an ezBIDS configuration (finalized.
 imaging data, those mappings are auto generated when user uploads new events timing files.
 */
 export function mapEventColumns(ezbids_events: any, events: any) {
-    if (ezbids_events.columns.onset != '') {
+    if (ezbids_events.columns.onset !== '') {
         // configuration file specified previous events mapping
         let expectedColumns: IBIDSEvent = ezbids_events.columns;
         let eventsColumns = events[0];
@@ -1860,7 +1858,7 @@ export function metadataAlerts(
     // First, get the current metadata from the sequence sidecars
     let sidecarMetadata: any = {};
     $root.objects.forEach((obj: IObject) => {
-        if (obj.series_idx == idx) {
+        if (obj.series_idx === idx) {
             //find the item in items with .json
             obj.items.forEach((item: any) => {
                 if (item.name.includes('json') && item.sidecar_json) {
@@ -1900,23 +1898,26 @@ export function metadataAlerts(
         }
         if (proceed === 'yes') {
             for (let fieldName in fields) {
-                if (fields.hasOwnProperty(fieldName) && !['IntendedFor', 'TaskName'].includes(fieldName)) {
+                if (
+                    Object.prototype.hasOwnProperty.call(fields, fieldName) &&
+                    !['IntendedFor', 'TaskName'].includes(fieldName)
+                ) {
                     let field = fields[fieldName];
                     let severity: any = '';
-                    if (field.hasOwnProperty('level')) {
+                    if (Object.prototype.hasOwnProperty.call(field, 'level')) {
                         severity = field.level;
                     } else {
                         severity = field;
                     }
 
                     if (severity === 'required') {
-                        if (!sidecarMetadata.hasOwnProperty(fieldName)) {
+                        if (!Object.prototype.hasOwnProperty.call(sidecarMetadata, fieldName)) {
                             // Required based on datatype/suffix pairing, no conditionals
                             // BIDS metadata field not in sequence sidecar
                             requiredFields.push(fieldName);
                         }
                     }
-                    if (field.hasOwnProperty('level_addendum')) {
+                    if (Object.prototype.hasOwnProperty.call(field, 'level_addendum')) {
                         let levelAddendum = field.level_addendum;
                         if (levelAddendum.includes('required if')) {
                             let bidsMetadataKey = levelAddendum.split('required if')[1].split('`')[1];
@@ -1946,7 +1947,7 @@ export function metadataAlerts(
                                     requiredFields.push(fieldName);
                                 }
                             } else {
-                                if (sidecarMetadata.hasOwnProperty(bidsMetadataKey)) {
+                                if (Object.prototype.hasOwnProperty.call(sidecarMetadata, bidsMetadataKey)) {
                                     let sidecarMetadataKey = bidsMetadataKey;
                                     let sidecarMetadataValue = sidecarMetadata[sidecarMetadataKey];
                                     if (context === 'is' && sidecarMetadataValue === bidsMetadataValue) {
@@ -1972,9 +1973,9 @@ export function metadataAlerts(
 
     for (let sidecarMetadataKey in sidecarMetadata) {
         let sidecarMetadataValue = sidecarMetadata[sidecarMetadataKey];
-        if (bidsMetadataInfo.hasOwnProperty(sidecarMetadataKey)) {
+        if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo, sidecarMetadataKey)) {
             // Should mostly always be the case, but user could have non-BIDS specified metadata fields I suppose
-            if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('anyOf')) {
+            if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'anyOf')) {
                 /* TODO - Passing for now, anyOf checking is complicated and already handled when clicking on the 
                 Edit Metadata page. Downside is that user won't be alerted unless they click there, but the validator 
                 will detect it. Not ideal, will return this this later.
@@ -1999,19 +2000,19 @@ export function metadataAlerts(
                 } else {
                     // Deal with BIDS metadata value type conditionals (other than anyOf)
                     // format
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('format')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'format')) {
                         let format = bidsMetadataInfo[sidecarMetadataKey].format;
                         if (format === 'time' && /^\d{2}:\d{2}:\d{2}$/.test(sidecarMetadataValue) === false) {
                             typoFields.push(sidecarMetadataKey);
                         }
                     }
                     //enum
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('enum')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'enum')) {
                         let Enum = bidsMetadataInfo[sidecarMetadataKey].enum;
                         if (typeof Enum[0] === 'object') {
                             let newEnum = [];
                             for (let d in Enum) {
-                                let enumValue = Enum[d]['$ref'].split('.')[2];
+                                let enumValue = Enum[d].$ref.split('.')[2];
                                 // e.g. PhaseEncodingDirection
                                 if (enumValue.includes('Minus')) {
                                     enumValue = enumValue.replace('Minus', '-');
@@ -2032,28 +2033,28 @@ export function metadataAlerts(
                         }
                     }
                     //minimum
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('minimum')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'minimum')) {
                         let min = bidsMetadataInfo[sidecarMetadataKey].minimum;
                         if (sidecarMetadataValue < min) {
                             typoFields.push(sidecarMetadataKey);
                         }
                     }
                     //maximum
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('maximum')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'maximum')) {
                         let max = bidsMetadataInfo[sidecarMetadataKey].maximum;
                         if (sidecarMetadataValue > max) {
                             typoFields.push(sidecarMetadataKey);
                         }
                     }
                     //minItems
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('minItems')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'minItems')) {
                         let minItems = bidsMetadataInfo[sidecarMetadataKey].minItems;
                         if (sidecarMetadataValue.length < minItems) {
                             typoFields.push(sidecarMetadataKey);
                         }
                     }
                     //maxItems
-                    if (bidsMetadataInfo[sidecarMetadataKey].hasOwnProperty('maxItems')) {
+                    if (Object.prototype.hasOwnProperty.call(bidsMetadataInfo[sidecarMetadataKey], 'maxItems')) {
                         let maxItems = bidsMetadataInfo[sidecarMetadataKey].maxItems;
                         if (sidecarMetadataValue.length > maxItems) {
                             typoFields.push(sidecarMetadataKey);
@@ -2067,7 +2068,7 @@ export function metadataAlerts(
     for (let i = requiredFields.length - 1; i >= 0; i--) {
         let requiredField = requiredFields[i];
 
-        if (sidecarMetadata.hasOwnProperty(requiredField)) {
+        if (Object.prototype.hasOwnProperty.call(sidecarMetadata, requiredField)) {
             requiredFields.splice(i, 1);
         }
     }
@@ -2080,12 +2081,13 @@ export function metadataAlerts(
 
 export function updateErrorMessages($root: IEZBIDS) {
     $root.objects.forEach((o: IObject) => {
-        const err_str = "Acquisition cannot be resolved. Please determine whether or not this acquisition should be converted to BIDS."
-        if (o._type !== "exclude" && o.analysisResults.errors.includes(err_str)) {
+        const err_str =
+            'Acquisition cannot be resolved. Please determine whether or not this acquisition should be converted to BIDS.';
+        if (o._type !== 'exclude' && o.analysisResults.errors.includes(err_str)) {
             const err_index = o.analysisResults.errors.indexOf(err_str);
             o.analysisResults.errors.splice(err_index, 1);
         }
-    })
+    });
 }
 
 // //TODO: Need to work on this more

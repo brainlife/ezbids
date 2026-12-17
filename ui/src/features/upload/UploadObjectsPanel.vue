@@ -151,13 +151,13 @@ export default defineComponent({
             let str = '';
             items.forEach((item) => {
                 const itemPath = item.path || item.name || '';
-                if (str == '') str = itemPath;
+                if (str === '') str = itemPath;
                 else {
                     const strtokens = str.split('.');
                     const pathtokens = itemPath.split('.');
                     str += ' / ';
                     for (let i = 0; i < pathtokens.length; ++i) {
-                        if (pathtokens[i] == strtokens[i]) continue;
+                        if (pathtokens[i] === strtokens[i]) continue;
                         else str += '.' + pathtokens[i];
                     }
                 }

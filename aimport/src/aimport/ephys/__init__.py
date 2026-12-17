@@ -9,6 +9,7 @@ the pinned MNE 1.13.2 and MNE-BIDS 0.20.0:
 - MNE-BIDS writes ``datatype="emg"`` as EDF and as BDF;
 - MNE-BIDS writes NIRS from a SNIRF read by ``read_raw_snirf`` with ``anonymize=None``.
 """
+
 from __future__ import annotations
 
 # Output formats per BIDS datatype; the first one is the default.

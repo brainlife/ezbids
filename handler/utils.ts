@@ -171,7 +171,7 @@ export function resolveHandlerScript(name: string, handlerDir: string, env: Node
 
 export async function runNodeScript(args: string[], opts?: Options): Promise<{ status: number; stderr: string }> {
     const scriptArgs = nodeArgsForScript(args);
-    
+
     // If tsx is the first arg, use it as the executable instead of node
     let executable = process.execPath;
     if (scriptArgs[0] === 'tsx') {

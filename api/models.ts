@@ -35,6 +35,7 @@ export function connect(cb: CallbackWithoutResult) {
                 return cb(null);
             }
         );
+        return undefined;
     }
 }
 
@@ -67,7 +68,7 @@ export interface ISession {
 
     dicomCount: number;
     dicomDone: number;
-    
+
     status: string;
     status_msg: string;
 }
@@ -147,14 +148,14 @@ const ezbidsSchema = new Schema<IEzBIDS>({
 
 export const IElectronStoreEzBIDSSchema = {
     _session_id: {
-        type: "string",
-        format: "uuid",
+        type: 'string',
+        format: 'uuid',
         default: uuidv4(),
     },
     original: {
-        type: "object",
+        type: 'object',
         default: {},
     },
-}
+};
 
 export const ezBIDS = model('ezBIDS', ezbidsSchema);

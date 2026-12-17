@@ -15,17 +15,33 @@ it does, in order:
 
 MNE-BIDS anonymize (``daysback``) then shifts the measurement date when the recording is written.
 """
+
 from __future__ import annotations
 
 from . import events
 
-CLEARED = ("experimenter", "description", "proj_name", "proj_id", "device_info", "helium_info", "file_id",
-           "meas_id", "utc_offset")
+CLEARED = (
+    "experimenter",
+    "description",
+    "proj_name",
+    "proj_id",
+    "device_info",
+    "helium_info",
+    "file_id",
+    "meas_id",
+    "utc_offset",
+)
 SUBJECT_KEYS = ("sex", "hand")
 
 
-def clean(raw, *, renames: dict[str, str], labels: dict[str, str], event_names: dict[str, str],
-          keep_headshape: bool):
+def clean(
+    raw,
+    *,
+    renames: dict[str, str],
+    labels: dict[str, str],
+    event_names: dict[str, str],
+    keep_headshape: bool,
+):
     """De-identify ``raw`` in place (info and annotations only) and return it.
 
     A description that is not in ``labels`` raises ValueError without its text (it was never coded).
@@ -45,13 +61,25 @@ def clean(raw, *, renames: dict[str, str], labels: dict[str, str], event_names: 
             if k in info:
                 info[k] = None
         if info.get("dig") and not keep_headshape:
-            info["dig"] = [d for d in info["dig"] if d["kind"] != FIFF.FIFFV_POINT_EXTRA]
+            info["dig"] = [
+                d for d in info["dig"] if d["kind"] != FIFF.FIFFV_POINT_EXTRA
+            ]
     ann = raw.annotations
     descriptions = []
     for text in ann.description:
         label = events.label(text, labels)
         descriptions.append(event_names.get(label, label))
-    ch_names = [tuple(present.get(c, renames.get(c, c)) for c in chs) for chs in ann.ch_names]
-    raw.set_annotations(mne.Annotations(onset=ann.onset, duration=ann.duration, description=descriptions,
-                                        orig_time=ann.orig_time, ch_names=ch_names), verbose="error")
+    ch_names = [
+        tuple(present.get(c, renames.get(c, c)) for c in chs) for chs in ann.ch_names
+    ]
+    raw.set_annotations(
+        mne.Annotations(
+            onset=ann.onset,
+            duration=ann.duration,
+            description=descriptions,
+            orig_time=ann.orig_time,
+            ch_names=ch_names,
+        ),
+        verbose="error",
+    )
     return raw

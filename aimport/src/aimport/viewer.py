@@ -6,6 +6,7 @@ The client is a standalone build of the pinned ``neuroglancer`` npm package (``a
 by the image's node build stage into ``/opt/neuroglancer-client``; ``AIMPORT_NEUROGLANCER_DIR`` points elsewhere
 (e.g. a build on the host).
 """
+
 from __future__ import annotations
 
 import html
@@ -15,13 +16,17 @@ from pathlib import Path
 from urllib.parse import quote
 
 NEUROGLANCER_DIR = "/opt/neuroglancer-client"
-STATIC_DIR = Path(__file__).parent / "static"  # the trace viewer's own script and stylesheet (/viewer/assets/)
+STATIC_DIR = (
+    Path(__file__).parent / "static"
+)  # the trace viewer's own script and stylesheet (/viewer/assets/)
 # Content-Security-Policy of the viewer's HTML pages. 'unsafe-eval': the client compiles code with `new Function`
 # (annotation property serializers in neuroglancer's lib/annotation/index.js, msgpackr); without it the slices
 # stay blank, with no console error. Scripts still load only from this origin (no inline scripts); no wasm is
 # bundled, so no 'wasm-unsafe-eval'.
-VIEWER_CSP = ("default-src 'self'; script-src 'self' 'unsafe-eval'; img-src 'self' data: blob:; "
-              "worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+VIEWER_CSP = (
+    "default-src 'self'; script-src 'self' 'unsafe-eval'; img-src 'self' data: blob:; "
+    "worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+)
 
 
 def neuroglancer_client_dir() -> Path:
@@ -41,7 +46,13 @@ PRESETS: dict[str, dict] = {
     "dwi": {"range": [0, 4000], "window": [0, 4000]},
     "default": {},
 }
-KINDS = {"T1w": "t1", "T2w": "t2", "FLAIR": "t2", "bold": "bold", "dwi": "dwi"}  # BIDS suffix -> preset
+KINDS = {
+    "T1w": "t1",
+    "T2w": "t2",
+    "FLAIR": "t2",
+    "bold": "bold",
+    "dwi": "dwi",
+}  # BIDS suffix -> preset
 
 
 def kind_for(entry: dict) -> str:
@@ -59,20 +70,40 @@ def nifti_layer(name: str, url: str, kind: str) -> dict:
     layer: dict = {"type": "image", "source": source, "name": name, "tab": "source"}
     preset = PRESETS.get(kind) or PRESETS["default"]
     if preset:
-        layer["shaderControls"] = {"normalized": {"range": list(preset["range"]), "window": list(preset["window"])}}
+        layer["shaderControls"] = {
+            "normalized": {
+                "range": list(preset["range"]),
+                "window": list(preset["window"]),
+            }
+        }
     return layer
 
 
 # --- microscopy: OME-Zarr images ---------------------------------------------------------------
 
 # NGFF axis units -> Neuroglancer's (factor to the base unit, base unit)
-_NG_UNITS = {"millimeter": (1e-3, "m"), "micrometer": (1e-6, "m"), "nanometer": (1e-9, "m"),
-             "meter": (1.0, "m"), "second": (1.0, "s"), "millisecond": (1e-3, "s")}
+_NG_UNITS = {
+    "millimeter": (1e-3, "m"),
+    "micrometer": (1e-6, "m"),
+    "nanometer": (1e-9, "m"),
+    "meter": (1.0, "m"),
+    "second": (1.0, "s"),
+    "millisecond": (1e-3, "s"),
+}
 _DIMENSION_ORDER = ("x", "y", "z", "t")  # x and y first: the main panel is the xy plane
-OCT_CONTRASTS = ("reflectivity", "retardance", "opticaxis", "cross")  # PS-OCT contrasts: one panel each
-_GRAY_SHADER = "#uicontrol invlerp normalized\nvoid main() {\n  emitGrayscale(normalized());\n}\n"
-_COLOR_SHADER = ("#uicontrol invlerp normalized\n#uicontrol vec3 color color(default=\"white\")\n"
-                 "void main() {\n  emitRGB(color * normalized());\n}\n")
+OCT_CONTRASTS = (
+    "reflectivity",
+    "retardance",
+    "opticaxis",
+    "cross",
+)  # PS-OCT contrasts: one panel each
+_GRAY_SHADER = (
+    "#uicontrol invlerp normalized\nvoid main() {\n  emitGrayscale(normalized());\n}\n"
+)
+_COLOR_SHADER = (
+    '#uicontrol invlerp normalized\n#uicontrol vec3 color color(default="white")\n'
+    "void main() {\n  emitRGB(color * normalized());\n}\n"
+)
 
 
 def ngff_parts(attrs: dict) -> tuple[dict, dict]:
@@ -91,17 +122,27 @@ def _dimensions(multiscale: dict) -> dict:
     axes = [a.get("name") for a in multiscale.get("axes") or []]
     units = {a.get("name"): a.get("unit") for a in multiscale.get("axes") or []}
     datasets = multiscale.get("datasets") or [{}]
-    scale = next((t.get("scale") for t in datasets[0].get("coordinateTransformations") or []
-                  if t.get("type") == "scale"), None) or [1.0] * len(axes)
+    scale = next(
+        (
+            t.get("scale")
+            for t in datasets[0].get("coordinateTransformations") or []
+            if t.get("type") == "scale"
+        ),
+        None,
+    ) or [1.0] * len(axes)
     out = {}
     for name in _DIMENSION_ORDER:
         if name in axes:
-            factor, unit = _NG_UNITS.get(units.get(name) or "", (1.0, "s" if name == "t" else "m"))
+            factor, unit = _NG_UNITS.get(
+                units.get(name) or "", (1.0, "s" if name == "t" else "m")
+            )
             out[name] = [float(scale[axes.index(name)]) * factor, unit]
     return out
 
 
-def zarr_layer(name: str, url: str, info: dict, version: str, blend: bool = True) -> dict:
+def zarr_layer(
+    name: str, url: str, info: dict, version: str, blend: bool = True
+) -> dict:
     """The image layers of the OME-Zarr group at url (info: its NGFF group attributes, as written), as
     ``{"layers": [...], "dimensions": {...}}``. The source is ``url|zarr3:`` (NGFF 0.5) or ``url|zarr2:`` (0.4).
     One layer per channel; several are blended additively, each in its omero colour (blend=False: grayscale and
@@ -116,12 +157,22 @@ def zarr_layer(name: str, url: str, info: dict, version: str, blend: bool = True
     for i in range(count):
         ch = channels[i] if i < len(channels) else {}
         label = ch.get("label") or f"ch{i}"
-        layer: dict = {"type": "image", "source": source, "name": name if count == 1 else f"{name} {label}",
-                       "tab": "rendering", "shader": _GRAY_SHADER}
+        layer: dict = {
+            "type": "image",
+            "source": source,
+            "name": name if count == 1 else f"{name} {label}",
+            "tab": "rendering",
+            "shader": _GRAY_SHADER,
+        }
         controls: dict = {}
         window = ch.get("window") or {}
-        if all(isinstance(window.get(k), (int, float)) for k in ("start", "end")) and window["end"] > window["start"]:
-            controls["normalized"] = {"range": [float(window["start"]), float(window["end"])]}
+        if (
+            all(isinstance(window.get(k), (int, float)) for k in ("start", "end"))
+            and window["end"] > window["start"]
+        ):
+            controls["normalized"] = {
+                "range": [float(window["start"]), float(window["end"])]
+            }
         if count > 1 and blend:
             color = str(ch.get("color") or "").lower()
             layer["shader"] = _COLOR_SHADER
@@ -141,11 +192,18 @@ def zarr_layer(name: str, url: str, info: dict, version: str, blend: bool = True
 def oct_group(entry: dict, entries: list[dict]) -> list[dict]:
     """The PS-OCT contrasts shown with entry: the written OCT entries of its subject, session and sample (and
     chunk and run), one per contrast, in OCT_CONTRASTS order. Any other entry is shown alone."""
+
     def key(e: dict) -> tuple | None:
         ent = e.get("entities") or {}
         if e.get("suffix") != "OCT" or ent.get("acquisition") not in OCT_CONTRASTS:
             return None
-        return (e.get("subject"), e.get("session"), ent.get("sample"), ent.get("chunk"), ent.get("run"))
+        return (
+            e.get("subject"),
+            e.get("session"),
+            ent.get("sample"),
+            ent.get("chunk"),
+            ent.get("run"),
+        )
 
     k = key(entry)
     if k is None:
@@ -159,11 +217,15 @@ def oct_group(entry: dict, entries: list[dict]) -> list[dict]:
 
 def _grid(panels: list[dict]) -> dict:
     """Panels in rows of two."""
-    rows = [{"type": "row", "children": panels[i:i + 2]} for i in range(0, len(panels), 2)]
+    rows = [
+        {"type": "row", "children": panels[i : i + 2]} for i in range(0, len(panels), 2)
+    ]
     return rows[0] if len(rows) == 1 else {"type": "column", "children": rows}
 
 
-def zarr_state(images: list[dict], base: str, selected: str | None = None, oct: bool = False) -> dict:
+def zarr_state(
+    images: list[dict], base: str, selected: str | None = None, oct: bool = False
+) -> dict:
     """The state for written OME-Zarr images, each ``{"id", "index", "file", "attrs"[, "shape_xy"]}`` (its plan
     entry, manifest index, BIDS path, written group attributes and level-0 x, y sizes, used to fit the view). One image: its channels in an xy layout (with the orthogonal
     planes for a 3-D image). Several (the contrasts of one PS-OCT sample): each in its own xy panel, never
@@ -176,12 +238,23 @@ def zarr_state(images: list[dict], base: str, selected: str | None = None, oct: 
     for img in images:
         name = img["file"].rsplit("/", 1)[-1].removesuffix(".ome.zarr")
         url = f"{base}/qa/data/{quote(img['id'], safe='')}/{int(img['index'])}/"
-        got = zarr_layer(name, url, img["attrs"], ngff_version(img["attrs"]), blend=not oct)
+        got = zarr_layer(
+            name, url, img["attrs"], ngff_version(img["attrs"]), blend=not oct
+        )
         layers += got["layers"]
         if oct:
-            panels += [{"type": "viewer", "layers": [layer["name"]], "layout": "xy"} for layer in got["layers"]]
+            panels += [
+                {"type": "viewer", "layers": [layer["name"]], "layout": "xy"}
+                for layer in got["layers"]
+            ]
         else:
-            panels.append({"type": "viewer", "layers": [layer["name"] for layer in got["layers"]], "layout": "xy"})
+            panels.append(
+                {
+                    "type": "viewer",
+                    "layers": [layer["name"] for layer in got["layers"]],
+                    "layout": "xy",
+                }
+            )
         for k, v in got["dimensions"].items():
             dimensions.setdefault(k, v)
         if chosen is None and img["id"] == selected:
@@ -190,24 +263,40 @@ def zarr_state(images: list[dict], base: str, selected: str | None = None, oct: 
         layout: dict | str = _grid(panels)
     else:
         layout = "4panel" if "z" in dimensions else "xy"
-    state = {"dimensions": dimensions, "layout": layout, "layers": layers, "crossSectionBackgroundColor": "#000000",
-             "selectedLayer": {"visible": True, "layer": chosen or layers[0]["name"]}}
+    state = {
+        "dimensions": dimensions,
+        "layout": layout,
+        "layers": layers,
+        "crossSectionBackgroundColor": "#000000",
+        "selectedLayer": {"visible": True, "layer": chosen or layers[0]["name"]},
+    }
     # zoom out to the whole plane (Neuroglancer opens at one voxel per screen pixel): voxels per screen pixel
-    extents = [max(int(n) for n in img["shape_xy"]) for img in images if img.get("shape_xy")]
+    extents = [
+        max(int(n) for n in img["shape_xy"]) for img in images if img.get("shape_xy")
+    ]
     if extents:
         small = len(panels) > 1 or layout == "4panel"
         state["crossSectionScale"] = max(1.0, max(extents) / (400 if small else 800))
     return state
 
 
-def entry_state(entry: dict, files: list[str], originals: list[str] | None, base: str,
-                compare: bool = False, index: int = 0, zarr: list[dict] | None = None) -> dict:
+def entry_state(
+    entry: dict,
+    files: list[str],
+    originals: list[str] | None,
+    base: str,
+    compare: bool = False,
+    index: int = 0,
+    zarr: list[dict] | None = None,
+) -> dict:
     """The Neuroglancer state for image `index` of a written plan entry (files: the entry's manifest), and when
     that image was defaced, its pre-deface original as a second layer, hidden until switched on. compare: the
     two side by side instead, each in its own panel. zarr: for a microscopy entry, the OME-Zarr images to show
     instead (zarr_state; the server passes the entry's PS-OCT contrast group, oct_group)."""
     if zarr:
-        return zarr_state(zarr, base, selected=entry.get("id"), oct=entry.get("suffix") == "OCT")
+        return zarr_state(
+            zarr, base, selected=entry.get("id"), oct=entry.get("suffix") == "OCT"
+        )
     rel = files[index]
     file = rel.rsplit("/", 1)[-1]
     name = file.removesuffix(".gz").removesuffix(".nii")
@@ -217,13 +306,28 @@ def entry_state(entry: dict, files: list[str], originals: list[str] | None, base
     if originals and index < len(originals):
         original = nifti_layer(f"{name} (original)", url + "?which=original", kind)
         if compare:
-            return {"layout": {"type": "row", "children": [
-                {"type": "viewer", "layers": [name], "layout": "xy"},
-                {"type": "viewer", "layers": [original["name"]], "layout": "xy"}]},
-                "layers": [layers[0], original], "selectedLayer": {"visible": True, "layer": name}}
+            return {
+                "layout": {
+                    "type": "row",
+                    "children": [
+                        {"type": "viewer", "layers": [name], "layout": "xy"},
+                        {
+                            "type": "viewer",
+                            "layers": [original["name"]],
+                            "layout": "xy",
+                        },
+                    ],
+                },
+                "layers": [layers[0], original],
+                "selectedLayer": {"visible": True, "layer": name},
+            }
         original["visible"] = False
         layers.append(original)
-    return {"layout": "4panel", "layers": layers, "selectedLayer": {"visible": True, "layer": name}}
+    return {
+        "layout": "4panel",
+        "layers": layers,
+        "selectedLayer": {"visible": True, "layer": name},
+    }
 
 
 def state_url(state: dict) -> str:
@@ -233,26 +337,36 @@ def state_url(state: dict) -> str:
 def index_page(rows: list[dict]) -> str:
     """The QA index: one row per written image, {"id", "index", "path", "nifti", "defaced"} and, for microscopy,
     "zarr" (an OME-Zarr) and "reference" (its chunks are read from the source). BIDS paths only."""
+
     def row(r: dict) -> str:
-        href = f"/viewer/entry/{quote(r['id'], safe='')}" + (f"?index={r['index']}" if r["index"] else "")
+        href = f"/viewer/entry/{quote(r['id'], safe='')}" + (
+            f"?index={r['index']}" if r["index"] else ""
+        )
         links = []
         if r.get("zarr"):
-            links.append(f'<a href="{href}">Neuroglancer (OME-Zarr)</a>'
-                         + (" (read from source)" if r.get("reference") else ""))
+            links.append(
+                f'<a href="{href}">Neuroglancer (OME-Zarr)</a>'
+                + (" (read from source)" if r.get("reference") else "")
+            )
         if r["nifti"]:
             links.append(f'<a href="{href}">Neuroglancer</a>')
             if r["defaced"]:
                 sep = "&amp;" if r["index"] else "?"
                 links.append(f'<a href="{href}{sep}compare=1">defaced vs original</a>')
         if r.get("traces"):
-            links.append(f'<a class="qa-traces" href="/viewer/traces/{quote(r["id"], safe="")}">Traces</a>')
+            links.append(
+                f'<a class="qa-traces" href="/viewer/traces/{quote(r["id"], safe="")}">Traces</a>'
+            )
         out = f"<tr><td><code>{html.escape(r['path'])}</code></td><td>{' · '.join(links)}</td></tr>"
         if r.get("traces") and r.get("pngs"):
             out += ephys_row(r)
         return out
 
-    body = ("".join(row(r) for r in rows) if rows
-            else '<tr><td colspan="2">No images were written.</td></tr>')
+    body = (
+        "".join(row(r) for r in rows)
+        if rows
+        else '<tr><td colspan="2">No images were written.</td></tr>'
+    )
     # brainlife-lite look; no font is fetched (DM Sans when installed, else the system stack) and the logo
     # is the engine's own /viewer/brainlife-mark.svg: the page's CSP stays 'self'
     return f"""<!doctype html>
@@ -301,10 +415,15 @@ header .app { font-weight: 600; font-size: 15px; color: var(--primary); }"""  # 
 
 def brand_header(back: bool = False) -> str:
     """The logo, "brainlife.io", a divider and "aimport QA viewer" (a link back to the index when ``back``)."""
-    app = ('<a class="app" href="/viewer/">aimport QA viewer</a>' if back
-           else '<span class="app">aimport QA viewer</span>')
-    return (f'<header><img class="mark" src="{LOGO}" alt="brainlife.io">\n'
-            f'<span class="brand">brainlife.io</span><span class="sep"></span>{app}</header>')
+    app = (
+        '<a class="app" href="/viewer/">aimport QA viewer</a>'
+        if back
+        else '<span class="app">aimport QA viewer</span>'
+    )
+    return (
+        f'<header><img class="mark" src="{LOGO}" alt="brainlife.io">\n'
+        f'<span class="brand">brainlife.io</span><span class="sep"></span>{app}</header>'
+    )
 
 
 # --- electrophysiology: snapshots in the index and the trace viewer page ---
@@ -322,8 +441,10 @@ a.qa-traces { color: #fff; background: #3d6a92; border-radius: 6px; padding: .1r
 def ephys_row(r: dict) -> str:
     """The snapshot thumbnails of an electrophysiology recording (a row under its data file)."""
     eid = quote(r["id"], safe="")
-    thumbs = "".join(f'<a href="/qa/png/{eid}/{k}.png"><img src="/qa/png/{eid}/{k}.png" alt="{k}"></a>'
-                     for k in r["pngs"])
+    thumbs = "".join(
+        f'<a href="/qa/png/{eid}/{k}.png"><img src="/qa/png/{eid}/{k}.png" alt="{k}"></a>'
+        for k in r["pngs"]
+    )
     return f'<tr class="qa-ephys"><td colspan="2"><div class="qa-thumbs">{thumbs}</div></td></tr>'
 
 

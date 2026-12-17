@@ -16,6 +16,7 @@ source file is copied, so unknown groups, custom ``metaDataTags`` and free-text 
 ``rewrite`` reads an input SNIRF with ``read_raw_snirf`` (``preload=False``) and writes it again through
 ``write``; it never uses ``h5py.copy``.
 """
+
 from __future__ import annotations
 
 import re
@@ -29,7 +30,14 @@ FORMAT_VERSION = "1.1"
 CHUNK_BYTES = 64 * 2**20
 UNKNOWN = "unknown"
 CW_AMPLITUDE = 1
-TAGS = ("SubjectID", "MeasurementDate", "MeasurementTime", "LengthUnit", "TimeUnit", "FrequencyUnit")
+TAGS = (
+    "SubjectID",
+    "MeasurementDate",
+    "MeasurementTime",
+    "LengthUnit",
+    "TimeUnit",
+    "FrequencyUnit",
+)
 DEFAULT_UNITS = {"LengthUnit": "m", "TimeUnit": "s", "FrequencyUnit": "Hz"}
 LENGTH_SCALE = {"m": 1.0, "cm": 100.0, "mm": 1000.0}  # metres (MNE) -> the unit written
 TIME_SCALE = {"s": 1.0, "ms": 1000.0}
@@ -51,7 +59,11 @@ def source_units(path: Path) -> dict[str, str]:
     import h5py
 
     out = dict(DEFAULT_UNITS)
-    allowed = {"LengthUnit": LENGTH_SCALE, "TimeUnit": TIME_SCALE, "FrequencyUnit": FREQUENCY_UNITS}
+    allowed = {
+        "LengthUnit": LENGTH_SCALE,
+        "TimeUnit": TIME_SCALE,
+        "FrequencyUnit": FREQUENCY_UNITS,
+    }
     with h5py.File(path, "r") as f:
         tags = f.get("nirs/metaDataTags")
         if tags is None:
@@ -70,8 +82,13 @@ def _str_ds(group, name: str, value) -> None:
     group.create_dataset(name, data=value, dtype=h5py.string_dtype("utf-8"))
 
 
-def write(raw, dest: Path, subject_label: str, labels: dict[str, str],
-          units: dict[str, str] | None = None) -> None:
+def write(
+    raw,
+    dest: Path,
+    subject_label: str,
+    labels: dict[str, str],
+    units: dict[str, str] | None = None,
+) -> None:
     """Write ``raw`` (continuous-wave amplitude channels ``S<i>_D<j> <wavelength>``) as a new SNIRF file.
 
     ``labels``: annotation description -> the stim name written; a description not in it raises
@@ -82,7 +99,11 @@ def write(raw, dest: Path, subject_label: str, labels: dict[str, str],
     units = {**DEFAULT_UNITS, **(units or {})}
     length = LENGTH_SCALE.get(units["LengthUnit"])
     tscale = TIME_SCALE.get(units["TimeUnit"])
-    if length is None or tscale is None or units["FrequencyUnit"] not in FREQUENCY_UNITS:
+    if (
+        length is None
+        or tscale is None
+        or units["FrequencyUnit"] not in FREQUENCY_UNITS
+    ):
         raise ValueError("unsupported SNIRF unit")
     types = raw.get_channel_types()
     if not types or any(t != "fnirs_cw_amplitude" for t in types):
@@ -108,7 +129,9 @@ def write(raw, dest: Path, subject_label: str, labels: dict[str, str],
     for onset, duration, desc in zip(ann.onset, ann.duration, ann.description):
         if desc not in labels:
             raise ValueError("an annotation description is not in the event map")
-        stims.setdefault(labels[desc], []).append([(float(onset) - base) * tscale, float(duration) * tscale, 1.0])
+        stims.setdefault(labels[desc], []).append(
+            [(float(onset) - base) * tscale, float(duration) * tscale, 1.0]
+        )
 
     n_ch, n_t = len(chans), int(raw.n_times)
     step = max(1, CHUNK_BYTES // (8 * n_ch))
@@ -117,13 +140,22 @@ def write(raw, dest: Path, subject_label: str, labels: dict[str, str],
         _str_ds(f, "formatVersion", FORMAT_VERSION)
         nirs = f.create_group("nirs")
         tags = nirs.create_group("metaDataTags")
-        for k, v in (("SubjectID", subject_label), ("MeasurementDate", UNKNOWN), ("MeasurementTime", UNKNOWN),
-                     ("LengthUnit", units["LengthUnit"]), ("TimeUnit", units["TimeUnit"]),
-                     ("FrequencyUnit", units["FrequencyUnit"])):
+        for k, v in (
+            ("SubjectID", subject_label),
+            ("MeasurementDate", UNKNOWN),
+            ("MeasurementTime", UNKNOWN),
+            ("LengthUnit", units["LengthUnit"]),
+            ("TimeUnit", units["TimeUnit"]),
+            ("FrequencyUnit", units["FrequencyUnit"]),
+        ):
             _str_ds(tags, k, v)
         data = nirs.create_group("data1")
-        series = data.create_dataset("dataTimeSeries", shape=(n_t, n_ch), dtype="f8",
-                                     chunks=(min(n_t, max(1, 2**20 // (8 * n_ch))), n_ch))
+        series = data.create_dataset(
+            "dataTimeSeries",
+            shape=(n_t, n_ch),
+            dtype="f8",
+            chunks=(min(n_t, max(1, 2**20 // (8 * n_ch))), n_ch),
+        )
         time = data.create_dataset("time", shape=(n_t,), dtype="f8")
         sfreq = float(raw.info["sfreq"])
         for start in range(0, n_t, step):
@@ -134,7 +166,9 @@ def write(raw, dest: Path, subject_label: str, labels: dict[str, str],
             ml = data.create_group(f"measurementList{k}")
             ml.create_dataset("sourceIndex", data=np.int32(sources.index(s) + 1))
             ml.create_dataset("detectorIndex", data=np.int32(detectors.index(d) + 1))
-            ml.create_dataset("wavelengthIndex", data=np.int32(wavelengths.index(w) + 1))
+            ml.create_dataset(
+                "wavelengthIndex", data=np.int32(wavelengths.index(w) + 1)
+            )
             ml.create_dataset("dataType", data=np.int32(CW_AMPLITUDE))
             ml.create_dataset("dataTypeIndex", data=np.int32(1))
         probe = nirs.create_group("probe")
@@ -149,8 +183,13 @@ def write(raw, dest: Path, subject_label: str, labels: dict[str, str],
             stim.create_dataset("data", data=np.array(rows, dtype="f8"))
 
 
-def rewrite(src: Path, dest: Path, subject_label: str, labels: dict[str, str],
-            units: dict[str, str] | None = None) -> None:
+def rewrite(
+    src: Path,
+    dest: Path,
+    subject_label: str,
+    labels: dict[str, str],
+    units: dict[str, str] | None = None,
+) -> None:
     """An input SNIRF read with ``read_raw_snirf`` (``preload=False``) and written again through ``write``.
 
     ``labels`` maps the normalised original stim name to the name written (``events.label``)."""
@@ -158,4 +197,10 @@ def rewrite(src: Path, dest: Path, subject_label: str, labels: dict[str, str],
 
     raw = mne.io.read_raw_snirf(src, preload=False, verbose="error")
     names = {d: events.label(d, labels) for d in set(raw.annotations.description)}
-    write(raw, dest, subject_label, names, units if units is not None else source_units(src))
+    write(
+        raw,
+        dest,
+        subject_label,
+        names,
+        units if units is not None else source_units(src),
+    )

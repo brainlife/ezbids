@@ -1,4 +1,5 @@
 <template>
+    <!-- eslint-disable-next-line vue/no-v-html -- ansi-to-html output intentionally contains markup -->
     <pre :style="{ maxHeight, height }" v-html="content" />
 </template>
 

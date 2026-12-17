@@ -12,6 +12,7 @@ is written by ngff-zarr (``to_multiscales`` + ``to_ngff_zarr``, sharded for 0.5)
 the validator treats ``.ome.zarr`` as opaque, so aimport validates its own output. A failure raises
 ``NgffCheckError`` with a generic message (never a path).
 """
+
 from __future__ import annotations
 
 import itertools
@@ -20,25 +21,44 @@ import math
 import os
 import shutil
 from collections import OrderedDict
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any
 
 import numpy as np
 
 from .. import micr
-from .metadata import AXES_ORDER, NGFF_UNITS, SPATIAL, ImageInfo, channel_count, ngff_attrs, pixel_sizes
+from .metadata import (
+    AXES_ORDER,
+    NGFF_UNITS,
+    SPATIAL,
+    ImageInfo,
+    channel_count,
+    ngff_attrs,
+    pixel_sizes,
+)
 
-__all__ = ["NgffCheckError", "check_ome_zarr", "pyramid_levels", "stack_sources", "to_ome_zarr",
-           "write_layout"]
+__all__ = [
+    "NgffCheckError",
+    "check_ome_zarr",
+    "pyramid_levels",
+    "stack_sources",
+    "to_ome_zarr",
+    "write_layout",
+]
 
 CHUNKS_PER_SHARD = 4  # per spatial axis (NGFF 0.5 only; 0.4 / Zarr v2 has no sharding)
 DEFAULT_CHUNK_3D = 128
 DEFAULT_CHUNK_2D = 1024
 PYRAMID_MAX_SIDE = 256  # the coarsest level's largest in-plane (y, x) axis
 PYRAMID_MAX_LEVELS = 8
-WINDOW_SAMPLES = 2**20  # values per channel read from the coarsest level for the display window
+WINDOW_SAMPLES = (
+    2**20
+)  # values per channel read from the coarsest level for the display window
 WINDOW_PERCENTILES = (0.5, 99.5)
-_METADATA_NAMES = frozenset({"zarr.json", ".zgroup", ".zattrs", ".zarray", ".zmetadata"})
+_METADATA_NAMES = frozenset(
+    {"zarr.json", ".zgroup", ".zattrs", ".zarray", ".zmetadata"}
+)
 
 
 class NgffCheckError(RuntimeError):
@@ -48,7 +68,9 @@ class NgffCheckError(RuntimeError):
 # --- layout -------------------------------------------------------------------------------------
 
 
-def write_layout(info: ImageInfo, version: str, limit: int | None = None) -> tuple[dict[str, int], dict[str, int]]:
+def write_layout(
+    info: ImageInfo, version: str, limit: int | None = None
+) -> tuple[dict[str, int], dict[str, int]]:
     """(chunks, chunks per shard) per axis.
 
     Chunks: 1 for c and t; spatial 128 (3D) or 1024 (2D) per axis. Shards (NGFF 0.5 only; Zarr v2
@@ -62,14 +84,20 @@ def write_layout(info: ImageInfo, version: str, limit: int | None = None) -> tup
     spatial = [a for a in info.axes if a in SPATIAL]
     side = DEFAULT_CHUNK_3D if len(spatial) == 3 else DEFAULT_CHUNK_2D
     shape = dict(zip(info.axes, info.shape))
-    chunks = {a: (min(side, max(1, int(shape[a]))) if a in SPATIAL else 1) for a in info.axes}
+    chunks = {
+        a: (min(side, max(1, int(shape[a]))) if a in SPATIAL else 1) for a in info.axes
+    }
     per_shard = {a: (CHUNKS_PER_SHARD if version == "0.5" else 1) for a in spatial}
 
     def nbytes() -> int:
         return itemsize * math.prod(chunks.values()) * math.prod(per_shard.values())
 
     while nbytes() > budget and any(n > 1 for n in per_shard.values()):
-        a = "z" if per_shard.get("z", 1) > 1 else max(per_shard, key=lambda k: per_shard[k])
+        a = (
+            "z"
+            if per_shard.get("z", 1) > 1
+            else max(per_shard, key=lambda k: per_shard[k])
+        )
         per_shard[a] //= 2
     while nbytes() > budget and any(chunks[a] > 1 for a in spatial):
         big = max(spatial, key=lambda a: chunks[a])
@@ -90,8 +118,12 @@ def write_layout(info: ImageInfo, version: str, limit: int | None = None) -> tup
     return chunks, per_shard
 
 
-def level0_slab(info: ImageInfo, grid: tuple[int, ...], budget: int,
-                source: tuple[tuple[int, ...], ...] | None = None) -> tuple[tuple[int, ...], bool]:
+def level0_slab(
+    info: ImageInfo,
+    grid: tuple[int, ...],
+    budget: int,
+    source: tuple[tuple[int, ...], ...] | None = None,
+) -> tuple[tuple[int, ...], bool]:
     """(blocks level 0 is written in, whether they cut through shards).
 
     Preferred: one shard deep along the first spatial axis and the full extent along the others, so
@@ -107,8 +139,9 @@ def level0_slab(info: ImageInfo, grid: tuple[int, ...], budget: int,
     full = list(grid)
     for i in spatial[1:]:
         full[i] = int(info.shape[i])
-    slice_bytes = itemsize * math.prod(min(s, int(n)) for i, (s, n) in enumerate(zip(full, info.shape))
-                                       if i != lead)
+    slice_bytes = itemsize * math.prod(
+        min(s, int(n)) for i, (s, n) in enumerate(zip(full, info.shape)) if i != lead
+    )
     if slice_bytes * min(grid[lead], int(info.shape[lead])) <= budget:
         return tuple(full), False
     if slice_bytes <= budget:
@@ -132,12 +165,14 @@ def pyramid_levels(info: ImageInfo) -> list[dict[str, int]]:
     plane_axes = [a for a in shape if a != "z"] or list(shape)
     factors = {a: 1 for a in shape}
     levels: list[dict[str, int]] = [{}]
-    while len(levels) < PYRAMID_MAX_LEVELS and \
-            max(shape[a] // factors[a] for a in plane_axes) > PYRAMID_MAX_SIDE:
+    while (
+        len(levels) < PYRAMID_MAX_LEVELS
+        and max(shape[a] // factors[a] for a in plane_axes) > PYRAMID_MAX_SIDE
+    ):
         plane = max(size[a] * factors[a] for a in shape if a != "z")
         nxt = dict(factors)
-        for a in shape:
-            if shape[a] // factors[a] < 2:
+        for a, dimension in shape.items():
+            if dimension // factors[a] < 2:
                 continue
             if a == "z" and size[a] * factors[a] > plane:
                 continue
@@ -159,7 +194,12 @@ class _Blocks:
     source block is read once."""
 
     def __init__(self, arr: Any, report: Callable[[], None], cache_bytes: int):
-        self.arr, self.shape, self.dtype, self.ndim = arr, tuple(arr.shape), np.dtype(arr.dtype), arr.ndim
+        self.arr, self.shape, self.dtype, self.ndim = (
+            arr,
+            tuple(arr.shape),
+            np.dtype(arr.dtype),
+            arr.ndim,
+        )
         self.report, self.cache_bytes = report, max(1, cache_bytes)
         self.bounds = [np.cumsum((0,) + tuple(int(c) for c in cs)) for cs in arr.chunks]
         self.cache: OrderedDict[tuple[int, ...], np.ndarray] = OrderedDict()
@@ -168,8 +208,13 @@ class _Blocks:
         if idx in self.cache:
             self.cache.move_to_end(idx)
             return self.cache[idx]
-        need = self.dtype.itemsize * math.prod(int(b[i + 1] - b[i]) for b, i in zip(self.bounds, idx))
-        while self.cache and sum(b.nbytes for b in self.cache.values()) + need > self.cache_bytes:
+        need = self.dtype.itemsize * math.prod(
+            int(b[i + 1] - b[i]) for b, i in zip(self.bounds, idx)
+        )
+        while (
+            self.cache
+            and sum(b.nbytes for b in self.cache.values()) + need > self.cache_bytes
+        ):
             self.cache.popitem(last=False)  # room first: never two large blocks at once
         block = np.asarray(self.arr.blocks[idx].compute(scheduler="synchronous"))
         self.cache[idx] = block
@@ -186,7 +231,9 @@ class _Blocks:
             ranges.append(range(first, max(first, last) + 1))
         needed = list(itertools.product(*ranges))
         for idx in [i for i in self.cache if i not in set(needed)]:
-            del self.cache[idx]  # behind the writer: never needed again (regions go forward)
+            del self.cache[
+                idx
+            ]  # behind the writer: never needed again (regions go forward)
         for idx in needed:
             block = self._block(idx)
             src, dst = [], []
@@ -196,7 +243,10 @@ class _Blocks:
                 dst.append(slice(lo - a, hi - a))
             out[tuple(dst)] = block[tuple(src)]
             # regions go forward (C order): a block that ends inside this region is not read again
-            if all(int(bounds[i + 1]) <= b for (a, b), bounds, i in zip(region, self.bounds, idx)):
+            if all(
+                int(bounds[i + 1]) <= b
+                for (a, b), bounds, i in zip(region, self.bounds, idx)
+            ):
                 self.cache.pop(idx, None)
             del block
         self.report()
@@ -212,8 +262,19 @@ class _Downsample:
     computed from input slabs of at most ``budget`` bytes, so a read never holds more than one slab
     of the finer level besides its own output."""
 
-    def __init__(self, prev: Any, factors: tuple[int, ...], budget: int, report: Callable[[], None]):
-        self.prev, self.factors, self.budget, self.report = prev, factors, max(1, budget), report
+    def __init__(
+        self,
+        prev: Any,
+        factors: tuple[int, ...],
+        budget: int,
+        report: Callable[[], None],
+    ):
+        self.prev, self.factors, self.budget, self.report = (
+            prev,
+            factors,
+            max(1, budget),
+            report,
+        )
         self.shape = tuple(int(n) // f for n, f in zip(prev.shape, factors))
         self.dtype, self.ndim = np.dtype(prev.dtype), len(self.shape)
 
@@ -223,19 +284,36 @@ class _Downsample:
         out = np.empty(tuple(b - a for a, b in region), dtype=self.dtype)
         # slabs along the slowest axis whose output rows read at most `budget` bytes of input
         lead = next((i for i, f in enumerate(self.factors) if out.shape[i] > 1), 0)
-        row_in = self.dtype.itemsize * math.prod(
-            (b - a) * f for i, ((a, b), f) in enumerate(zip(region, self.factors)) if i != lead) * self.factors[lead]
+        row_in = (
+            self.dtype.itemsize
+            * math.prod(
+                (b - a) * f
+                for i, ((a, b), f) in enumerate(zip(region, self.factors))
+                if i != lead
+            )
+            * self.factors[lead]
+        )
         rows = max(1, self.budget // 2 // max(1, row_in))
         start, stop = region[lead]
         for r0 in range(start, stop, rows):
             r1 = min(stop, r0 + rows)
             sub = list(region)
             sub[lead] = (r0, r1)
-            src = np.asarray(self.prev[tuple(slice(a * f, b * f) for (a, b), f in zip(sub, self.factors))])
-            shaped = src.reshape([n for (a, b), f in zip(sub, self.factors) for n in (b - a, f)])
+            src = np.asarray(
+                self.prev[
+                    tuple(slice(a * f, b * f) for (a, b), f in zip(sub, self.factors))
+                ]
+            )
+            shaped = src.reshape(
+                [n for (a, b), f in zip(sub, self.factors) for n in (b - a, f)]
+            )
             mean = box_mean(shaped, tuple(range(1, 2 * self.ndim, 2)), self.dtype)
-            out[tuple(slice(a - start, b - start) if i == lead else slice(None)
-                      for i, (a, b) in enumerate(sub))] = mean
+            out[
+                tuple(
+                    slice(a - start, b - start) if i == lead else slice(None)
+                    for i, (a, b) in enumerate(sub)
+                )
+            ] = mean
             del src, shaped, mean
         self.report()
         return out
@@ -247,7 +325,7 @@ def box_mean(x: np.ndarray, axes: tuple[int, ...], dtype: np.dtype) -> np.ndarra
     which cannot overflow because each x // n is at most max / n. Floats: float64 mean."""
     n = math.prod(x.shape[a] for a in axes)
     if dtype == np.bool_:
-        return (np.count_nonzero(x, axis=axes) * 2 > n)
+        return np.count_nonzero(x, axis=axes) * 2 > n
     if np.issubdtype(dtype, np.integer):
         q = (x // n).sum(axis=axes, dtype=dtype)
         r = (x % n).sum(axis=axes, dtype=np.int64)
@@ -255,7 +333,9 @@ def box_mean(x: np.ndarray, axes: tuple[int, ...], dtype: np.dtype) -> np.ndarra
     return x.mean(axis=axes, dtype=np.float64).astype(dtype, copy=False)
 
 
-def _counter(progress: Callable[[str], None] | None, level: int, n_levels: int, total: int) -> Callable[[], None]:
+def _counter(
+    progress: Callable[[str], None] | None, level: int, n_levels: int, total: int
+) -> Callable[[], None]:
     """Progress per level and per block, at most about once per percent."""
     state = {"done": 0, "pct": -1}
     total = max(1, total)
@@ -265,7 +345,9 @@ def _counter(progress: Callable[[str], None] | None, level: int, n_levels: int, 
         pct = state["done"] * 100 // total
         if progress is not None and (pct != state["pct"] or state["done"] == total):
             state["pct"] = pct
-            progress(f"converting: level {level + 1} of {n_levels}, block {min(state['done'], total)} of {total}")
+            progress(
+                f"converting: level {level + 1} of {n_levels}, block {min(state['done'], total)} of {total}"
+            )
 
     return report
 
@@ -273,8 +355,12 @@ def _counter(progress: Callable[[str], None] | None, level: int, n_levels: int, 
 # --- conversion ---------------------------------------------------------------------------------
 
 
-def to_ome_zarr(src: Any, dest: Path, version: str | None = None,
-                progress: Callable[[str], None] | None = None) -> int:
+def to_ome_zarr(
+    src: Any,
+    dest: Path,
+    version: str | None = None,
+    progress: Callable[[str], None] | None = None,
+) -> int:
     """Convert ``src`` (an ``ImageSource``) to an OME-Zarr image at ``dest``; returns the bytes written.
 
     ``dest`` must not exist. Level 0 is ``src.level(0)`` read block by block; level k is the bin
@@ -292,7 +378,10 @@ def to_ome_zarr(src: Any, dest: Path, version: str | None = None,
         raise FileExistsError("the OME-Zarr destination exists")
     info: ImageInfo = src.info
     arr = src.level(0)
-    if tuple(int(s) for s in arr.shape) != tuple(int(s) for s in info.shape) or len(info.axes) != arr.ndim:
+    if (
+        tuple(int(s) for s in arr.shape) != tuple(int(s) for s in info.shape)
+        or len(info.axes) != arr.ndim
+    ):
         raise ValueError("the image's pixel array does not match its metadata")
     chunks, per_shard = write_layout(info, version)
     grid = tuple(chunks[a] * per_shard.get(a, 1) for a in info.axes)
@@ -305,14 +394,23 @@ def to_ome_zarr(src: Any, dest: Path, version: str | None = None,
             if k == 0:
                 shape = tuple(int(n) for n in info.shape)
             else:
-                rel = tuple(factors.get(a, 1) // levels[k - 1].get(a, 1) for a in info.axes)
+                rel = tuple(
+                    factors.get(a, 1) // levels[k - 1].get(a, 1) for a in info.axes
+                )
                 shape = tuple(int(n) // f for n, f in zip(prev.shape, rel))
-            blocks, partial = level0_slab(info, grid, budget, arr.chunks) if k == 0 else (grid, False)
+            blocks, partial = (
+                level0_slab(info, grid, budget, arr.chunks) if k == 0 else (grid, False)
+            )
             total = math.prod(math.ceil(n / g) for n, g in zip(shape, blocks))
             report = _counter(progress, k, len(levels), total)
-            data = (_Blocks(arr, report, int(micr.MAX_BLOCK_BYTES)) if k == 0
-                    else _Downsample(prev, rel, budget, report))
-            _write_level(dest, k, data, info.axes, chunks, blocks, per_shard, version, partial)
+            data = (
+                _Blocks(arr, report, int(micr.MAX_BLOCK_BYTES))
+                if k == 0
+                else _Downsample(prev, rel, budget, report)
+            )
+            _write_level(
+                dest, k, data, info.axes, chunks, blocks, per_shard, version, partial
+            )
             if k == 0:
                 data.release()
             prev = zarr.open_array(str(dest / str(k)), mode="r")
@@ -324,8 +422,17 @@ def to_ome_zarr(src: Any, dest: Path, version: str | None = None,
     return sum(p.stat().st_size for p in dest.rglob("*") if p.is_file())
 
 
-def _write_level(dest: Path, k: int, data: Any, axes: str, chunks: dict[str, int], blocks: tuple[int, ...],
-                 per_shard: dict[str, int], version: str, partial: bool = False) -> None:
+def _write_level(
+    dest: Path,
+    k: int,
+    data: Any,
+    axes: str,
+    chunks: dict[str, int],
+    blocks: tuple[int, ...],
+    per_shard: dict[str, int],
+    version: str,
+    partial: bool = False,
+) -> None:
     """One level: ngff-zarr creates the array (shape, dtype, chunks, shards and codecs; metadata only)
     in ``dest/.level``, it is moved to ``dest/<k>`` with empty attributes, and the pixels are then
     written region by region (``blocks``, whole shards each) in C order, so reads of the source move
@@ -335,15 +442,29 @@ def _write_level(dest: Path, k: int, data: Any, axes: str, chunks: dict[str, int
     import zarr
 
     shape = tuple(int(n) for n in data.shape)
-    template = da.zeros(shape, chunks=tuple(min(chunks[a], max(1, n)) for a, n in zip(axes, shape)),
-                        dtype=data.dtype)  # never computed: metadata only
+    template = da.zeros(
+        shape,
+        chunks=tuple(min(chunks[a], max(1, n)) for a, n in zip(axes, shape)),
+        dtype=data.dtype,
+    )  # never computed: metadata only
     image = nz.to_ngff_image(template, dims=list(axes))
-    ms = nz.to_multiscales(image, scale_factors=[], chunks={a: chunks[a] for a in axes}, cache=False,
-                           axis_order="preserve")
+    ms = nz.to_multiscales(
+        image,
+        scale_factors=[],
+        chunks={a: chunks[a] for a in axes},
+        cache=False,
+        axis_order="preserve",
+    )
     scratch = dest / ".level"
     shard = {a: n for a, n in per_shard.items() if n > 1} if version == "0.5" else None
-    nz.to_ngff_zarr(scratch, ms, version=version, chunks_per_shard=shard or None, consolidate_metadata=False,
-                    metadata_only=True)
+    nz.to_ngff_zarr(
+        scratch,
+        ms,
+        version=version,
+        chunks_per_shard=shard or None,
+        consolidate_metadata=False,
+        metadata_only=True,
+    )
     paths = _ngff_paths(scratch, version)
     if len(paths) != 1:
         raise _fail("ngff-zarr wrote an unexpected number of levels")
@@ -366,7 +487,9 @@ def _write_level(dest: Path, k: int, data: Any, axes: str, chunks: dict[str, int
     # blocks that cut through shards (or chunks) make zarr read, merge and rewrite them: one at a time
     with zarr.config.set({"async.concurrency": 1} if partial else {}):
         for corner in itertools.product(*starts):
-            region = tuple(slice(c, min(n, c + b)) for c, n, b in zip(corner, shape, blocks))
+            region = tuple(
+                slice(c, min(n, c + b)) for c, n, b in zip(corner, shape, blocks)
+            )
             z[region] = data[region]
 
 
@@ -374,13 +497,17 @@ def _read_json(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise NgffCheckError("OME-Zarr self-check failed: group metadata is missing or not valid JSON") from exc
+        raise NgffCheckError(
+            "OME-Zarr self-check failed: group metadata is missing or not valid JSON"
+        ) from exc
 
 
 def _ngff_paths(dest: Path, version: str) -> list[str]:
     """The dataset paths ngff-zarr wrote, from its own group metadata (discarded right after)."""
     if version == "0.5":
-        attrs = (_read_json(dest / "zarr.json").get("attributes") or {}).get("ome") or {}
+        attrs = (_read_json(dest / "zarr.json").get("attributes") or {}).get(
+            "ome"
+        ) or {}
     else:
         attrs = _read_json(dest / ".zattrs")
     ms = (attrs.get("multiscales") or [{}])[0]
@@ -389,8 +516,11 @@ def _ngff_paths(dest: Path, version: str) -> list[str]:
 
 def _write_group(dest: Path, version: str, attrs: dict) -> None:
     if version == "0.5":
-        (dest / "zarr.json").write_text(json.dumps(
-            {"zarr_format": 3, "node_type": "group", "attributes": attrs}, indent=2))
+        (dest / "zarr.json").write_text(
+            json.dumps(
+                {"zarr_format": 3, "node_type": "group", "attributes": attrs}, indent=2
+            )
+        )
     else:
         (dest / ".zgroup").write_text(json.dumps({"zarr_format": 2}, indent=2))
         (dest / ".zattrs").write_text(json.dumps(attrs, indent=2))
@@ -408,21 +538,27 @@ def _windows(dest: Path, info: ImageInfo, level: int) -> list[dict[str, float]]:
     for c in range(count):
         index: list[Any] = []
         rest = [n for a, n in zip(info.axes, z.shape) if a != "c"]
-        step = max(1, math.ceil((math.prod(rest) / WINDOW_SAMPLES) ** (1 / max(1, len(rest)))))
+        step = max(
+            1, math.ceil((math.prod(rest) / WINDOW_SAMPLES) ** (1 / max(1, len(rest))))
+        )
         for a in info.axes:
             index.append(c if a == "c" else slice(None, None, step))
         out.append(window_of(np.asarray(z[tuple(index)]), dtype, z.fill_value))
     return out
 
 
-BACKGROUND_ZERO_FRACTION = 0.2  # exact zeros are background when at least this share of the sample
+BACKGROUND_ZERO_FRACTION = (
+    0.2  # exact zeros are background when at least this share of the sample
+)
 
 
 def _number(value: Any) -> float | None:
     try:
         v = float(value)
     except (TypeError, ValueError):
-        return None  # "NaN" parses (NaN is already dropped); other strings and None do not
+        return (
+            None  # "NaN" parses (NaN is already dropped); other strings and None do not
+        )
     return v if math.isfinite(v) else None
 
 
@@ -439,7 +575,10 @@ def foreground(sample: np.ndarray, fill_value: Any = None) -> np.ndarray:
     fill = _number(fill_value)
     if fill is not None:
         keep &= sample != fill
-    if sample.size and np.count_nonzero(sample == 0) >= BACKGROUND_ZERO_FRACTION * sample.size:
+    if (
+        sample.size
+        and np.count_nonzero(sample == 0) >= BACKGROUND_ZERO_FRACTION * sample.size
+    ):
         keep &= sample != 0
     rest = sample[keep]
     if rest.size == 0 or rest.min() == rest.max():
@@ -463,7 +602,9 @@ def window_of(values: Any, dtype: Any, fill_value: Any = None) -> dict[str, floa
     return {"min": mn, "max": mx, "start": lo, "end": hi if hi > lo else lo + 1.0}
 
 
-def window_or_none(values: Any, dtype: Any, fill_value: Any = None) -> dict[str, float] | None:
+def window_or_none(
+    values: Any, dtype: Any, fill_value: Any = None
+) -> dict[str, float] | None:
     """window_of when the values hold at least two different finite numbers (NaN and ±inf ignored); None for
     an all-NaN or constant channel (the caller tries another level, or keeps its default)."""
     sample = _finite(values)
@@ -479,12 +620,19 @@ class _Stack:
     """Tiles of one group (VISoR: consecutive frame stacks of one position) as one image along z."""
 
     def __init__(self, sources: Sequence[Any]):
-        import dask.array as da
         from dataclasses import replace
 
+        import dask.array as da
+
         first = sources[0].info
-        base = [(s.info.axes, tuple(s.info.shape[i] for i, a in enumerate(s.info.axes) if a != "z"),
-                 s.info.dtype) for s in sources]
+        base = [
+            (
+                s.info.axes,
+                tuple(s.info.shape[i] for i, a in enumerate(s.info.axes) if a != "z"),
+                s.info.dtype,
+            )
+            for s in sources
+        ]
         if len({b for b in base}) != 1:
             raise ValueError("the tiles of a group differ in shape or type")
         arrays = [s.level(0) for s in sources]
@@ -494,7 +642,9 @@ class _Stack:
         else:
             axes = "".join(sorted(first.axes + "z", key=AXES_ORDER.index))
             data = da.stack(arrays, axis=axes.index("z"))
-        self.info = replace(first, axes=axes, shape=tuple(int(n) for n in data.shape), levels=1)
+        self.info = replace(
+            first, axes=axes, shape=tuple(int(n) for n in data.shape), levels=1
+        )
         self.terms = set().union(*(s.terms for s in sources))
         self._data, self._sources = data, list(sources)
 
@@ -526,9 +676,15 @@ def _close(a: float, b: float) -> bool:
     return math.isclose(float(a), float(b), rel_tol=1e-6, abs_tol=1e-12)
 
 
-def check_ome_zarr(dest: Path, sidecar: dict, version: str, shape: Sequence[int] | None = None,
-                   dtype: str | None = None, reference: bool = False,
-                   level_factors: Sequence[dict[str, int]] | None = None) -> None:
+def check_ome_zarr(
+    dest: Path,
+    sidecar: dict,
+    version: str,
+    shape: Sequence[int] | None = None,
+    dtype: str | None = None,
+    reference: bool = False,
+    level_factors: Sequence[dict[str, int]] | None = None,
+) -> None:
     """Re-open a written OME-Zarr image and check it; raises NgffCheckError on the first failure.
 
     Checks: group metadata valid for ``version`` (Zarr v3 ``zarr.json`` with ``attributes.ome`` for
@@ -548,37 +704,72 @@ def check_ome_zarr(dest: Path, sidecar: dict, version: str, shape: Sequence[int]
     dest = Path(dest)
     if version == "0.5":
         root = _read_json(dest / "zarr.json")
-        if not isinstance(root, dict) or root.get("zarr_format") != 3 or root.get("node_type") != "group":
+        if (
+            not isinstance(root, dict)
+            or root.get("zarr_format") != 3
+            or root.get("node_type") != "group"
+        ):
             raise _fail("the group metadata is not a Zarr v3 group")
         attrs = root.get("attributes") or {}
         ome = attrs.get("ome") if isinstance(attrs, dict) else None
-        if set(attrs) != {"ome"} or not isinstance(ome, dict) or ome.get("version") != "0.5":
+        if (
+            set(attrs) != {"ome"}
+            or not isinstance(ome, dict)
+            or ome.get("version") != "0.5"
+        ):
             raise _fail("the group attributes are not NGFF 0.5")
         multiscales, omero = ome.get("multiscales"), ome.get("omero")
     elif version == "0.4":
         group = _read_json(dest / ".zgroup")
         attrs = _read_json(dest / ".zattrs")
-        if not isinstance(group, dict) or group.get("zarr_format") != 2 or not isinstance(attrs, dict):
+        if (
+            not isinstance(group, dict)
+            or group.get("zarr_format") != 2
+            or not isinstance(attrs, dict)
+        ):
             raise _fail("the group metadata is not a Zarr v2 group")
         multiscales, omero = attrs.get("multiscales"), attrs.get("omero")
-        if not set(attrs) <= {"multiscales", "omero"} or not isinstance(multiscales, list) \
-                or not multiscales or not isinstance(multiscales[0], dict) or multiscales[0].get("version") != "0.4":
+        if (
+            not set(attrs) <= {"multiscales", "omero"}
+            or not isinstance(multiscales, list)
+            or not multiscales
+            or not isinstance(multiscales[0], dict)
+            or multiscales[0].get("version") != "0.4"
+        ):
             raise _fail("the group attributes are not NGFF 0.4")
     else:
         raise _fail("unsupported NGFF version")
-    if not isinstance(multiscales, list) or len(multiscales) != 1 or not isinstance(multiscales[0], dict):
+    if (
+        not isinstance(multiscales, list)
+        or len(multiscales) != 1
+        or not isinstance(multiscales[0], dict)
+    ):
         raise _fail("there is not exactly one multiscales image")
     ms = multiscales[0]
     axes = ms.get("axes")
-    if not isinstance(axes, list) or not axes or not all(isinstance(a, dict) for a in axes):
+    if (
+        not isinstance(axes, list)
+        or not axes
+        or not all(isinstance(a, dict) for a in axes)
+    ):
         raise _fail("the axes are not valid")
     names = "".join(str(a.get("name")) for a in axes)
-    if len(names) != len(axes) or any(n not in AXES_ORDER for n in names) \
-            or list(names) != sorted(names, key=AXES_ORDER.index) or len(set(names)) != len(names):
+    if (
+        len(names) != len(axes)
+        or any(n not in AXES_ORDER for n in names)
+        or list(names) != sorted(names, key=AXES_ORDER.index)
+        or len(set(names)) != len(names)
+    ):
         raise _fail("the axes are not a subset of t, c, z, y, x in that order")
     unit = NGFF_UNITS.get(str(sidecar.get("PixelSizeUnits")))
     for a in axes:
-        kind = "space" if a["name"] in SPATIAL else "channel" if a["name"] == "c" else "time"
+        kind = (
+            "space"
+            if a["name"] in SPATIAL
+            else "channel"
+            if a["name"] == "c"
+            else "time"
+        )
         if a.get("type") != kind or (kind == "space" and a.get("unit") != unit):
             raise _fail("an axis type or unit does not match the sidecar")
     pixel = sidecar.get("PixelSize")
@@ -594,22 +785,42 @@ def check_ome_zarr(dest: Path, sidecar: dict, version: str, shape: Sequence[int]
         nz.validate_structural(opened.metadata, version=version)
     except NgffCheckError:
         raise
-    except Exception as exc:  # noqa: BLE001 - any parse or rule failure is a failed check
-        raise _fail("ngff-zarr cannot open the image or its structure is not valid") from exc
+    except Exception as exc:
+        raise _fail(
+            "ngff-zarr cannot open the image or its structure is not valid"
+        ) from exc
     base_shape: tuple[int, ...] | None = None
     base_scale: list[float] | None = None
     for i, ds in enumerate(datasets):
         path = ds.get("path") if isinstance(ds, dict) else None
-        transforms = ds.get("coordinateTransformations") if isinstance(ds, dict) else None
-        if not isinstance(path, str) or not path or not isinstance(transforms, list) or not transforms:
+        transforms = (
+            ds.get("coordinateTransformations") if isinstance(ds, dict) else None
+        )
+        if (
+            not isinstance(path, str)
+            or not path
+            or not isinstance(transforms, list)
+            or not transforms
+        ):
             raise _fail("a dataset entry is not valid")
         first = transforms[0]
-        scale = first.get("scale") if isinstance(first, dict) and first.get("type") == "scale" else None
-        if not isinstance(scale, list) or len(scale) != len(names) \
-                or not all(isinstance(v, (int, float)) and v > 0 for v in scale):
+        scale = (
+            first.get("scale")
+            if isinstance(first, dict) and first.get("type") == "scale"
+            else None
+        )
+        if (
+            not isinstance(scale, list)
+            or len(scale) != len(names)
+            or not all(isinstance(v, (int, float)) and v > 0 for v in scale)
+        ):
             raise _fail("a dataset has no valid scale transform")
         for t in transforms[1:]:
-            vec = t.get("translation") if isinstance(t, dict) and t.get("type") == "translation" else None
+            vec = (
+                t.get("translation")
+                if isinstance(t, dict) and t.get("type") == "translation"
+                else None
+            )
             if not isinstance(vec, list) or len(vec) != len(names):
                 raise _fail("a dataset has an invalid translation transform")
         target = (dest / path).resolve()
@@ -617,35 +828,60 @@ def check_ome_zarr(dest: Path, sidecar: dict, version: str, shape: Sequence[int]
             raise _fail("a dataset path lies outside the image")
         try:
             arr = zarr.open_array(str(target), mode="r")
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise _fail("a dataset array is missing or cannot be opened") from exc
-        if arr.ndim != len(names) or (dtype is not None and np.dtype(arr.dtype) != np.dtype(dtype)):
-            raise _fail("a dataset array has the wrong number of axes or the wrong type")
+        if arr.ndim != len(names) or (
+            dtype is not None and np.dtype(arr.dtype) != np.dtype(dtype)
+        ):
+            raise _fail(
+                "a dataset array has the wrong number of axes or the wrong type"
+            )
         if i == 0:
-            base_shape, base_scale = tuple(int(n) for n in arr.shape), [float(v) for v in scale]
+            base_shape, base_scale = (
+                tuple(int(n) for n in arr.shape),
+                [float(v) for v in scale],
+            )
             if shape is not None and base_shape != tuple(int(n) for n in shape):
                 raise _fail("the full-resolution array does not have the image's shape")
             for n, v in zip(names, scale):
                 if n in expected and not _close(v, expected[n]):
-                    raise _fail("the pixel size in the sidecar does not match the NGFF scale")
+                    raise _fail(
+                        "the pixel size in the sidecar does not match the NGFF scale"
+                    )
             continue
         assert base_shape is not None and base_scale is not None
-        known = level_factors[i] if level_factors is not None and i < len(level_factors) else {}
+        known = (
+            level_factors[i]
+            if level_factors is not None and i < len(level_factors)
+            else {}
+        )
         for n, v in zip(names, scale):
             if n in known and n in expected and not _close(v, expected[n] * known[n]):
-                raise _fail("a pyramid level's scale does not match the pixel size times its factor")
+                raise _fail(
+                    "a pyramid level's scale does not match the pixel size times its factor"
+                )
         for k, n in enumerate(names):
             ratio = float(scale[k]) / base_scale[k]
             f = round(ratio)
             if f < 1 or not _close(ratio, f) or (n not in SPATIAL and f != 1):
-                raise _fail("a pyramid level's scale is not a whole multiple of the full resolution")
-            if int(arr.shape[k]) != base_shape[k] // f and not (reference and int(arr.shape[k]) == -(-base_shape[k] // f)):
+                raise _fail(
+                    "a pyramid level's scale is not a whole multiple of the full resolution"
+                )
+            if int(arr.shape[k]) != base_shape[k] // f and not (
+                reference and int(arr.shape[k]) == -(-base_shape[k] // f)
+            ):
                 raise _fail("a pyramid level's shape does not match its scale")
     channels = (omero or {}).get("channels") if isinstance(omero, dict) else None
     count = base_shape[names.index("c")] if "c" in names and base_shape else 1
     if not isinstance(channels, list) or len(channels) != count:
         raise _fail("the omero channel count does not match the channel axis")
-    stray = [p for p in dest.rglob("*") if p.is_file() and p.name in _METADATA_NAMES
-             and p.parent != dest and not any(p.parent == dest / str(d.get("path")) for d in datasets)]
+    stray = [
+        p
+        for p in dest.rglob("*")
+        if p.is_file()
+        and p.name in _METADATA_NAMES
+        and p.parent != dest
+        and not any(p.parent == dest / str(d.get("path")) for d in datasets)
+    ]
     if stray:
         raise _fail("the image holds metadata outside its group and arrays")

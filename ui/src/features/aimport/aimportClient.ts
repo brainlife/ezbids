@@ -86,7 +86,10 @@ const bridge = (): AimportBridge => {
 };
 
 export class EngineError extends Error {
-    constructor(public status: number, detail: unknown) {
+    constructor(
+        public status: number,
+        detail: unknown
+    ) {
         super(typeof detail === 'string' ? detail : JSON.stringify(detail));
     }
 }

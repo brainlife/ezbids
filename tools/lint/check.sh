@@ -14,10 +14,25 @@ if [[ $base =~ ^0+$ ]]; then base=HEAD; fi
 base_commit=$(git rev-parse --verify --end-of-options "$base^{commit}")
 base_commit=$(git merge-base "$base_commit" HEAD)
 
+test_paths=(
+    ':(exclude,glob)**/test/**'
+    ':(exclude,glob)**/tests/**'
+    ':(exclude,glob)**/__tests__/**'
+    ':(exclude,glob)**/test.*'
+    ':(exclude,glob)**/test_*'
+    ':(exclude,glob)**/*_test.*'
+    ':(exclude,glob)**/*.test.*'
+    ':(exclude,glob)**/*.spec.*'
+)
+
 javascript_paths=(
-    '*.js' '*.cjs' '*.mjs' '*.jsx'
-    ':!handler/convert.js' ':!handler/handler.js'
-    ':!ui/test/cypress/integration/examples/**' ':!ui/test/events/*.js'
+    '*.js' '*.cjs' '*.mjs' '*.jsx' '*.ts' '*.vue'
+    "${test_paths[@]}"
+)
+
+prettier_paths=(
+    "${javascript_paths[@]}"
+    '*.json' '*.yaml' '*.yml' '*.md' '*.html'
 )
 
 javascript=()
@@ -25,15 +40,20 @@ while IFS= read -r -d '' path; do
     [[ -f $path && ! -L $path ]] && javascript+=("$path")
 done < <(git ls-files -z -- "${javascript_paths[@]}")
 
-changed_javascript=()
+changed_prettier=()
 while IFS= read -r -d '' path; do
-    [[ -f $path && ! -L $path ]] && changed_javascript+=("$path")
-done < <(git diff --name-only -z --diff-filter=ACMRT "$base_commit" -- "${javascript_paths[@]}")
+    [[ -f $path && ! -L $path ]] && changed_prettier+=("$path")
+done < <(git diff --name-only -z --diff-filter=ACMRT "$base_commit" -- "${prettier_paths[@]}")
+
+prettier_files=()
+while IFS= read -r -d '' path; do
+    [[ -f $path && ! -L $path ]] && prettier_files+=("$path")
+done < <(git ls-files -z -- "${prettier_paths[@]}")
 
 python=()
 while IFS= read -r -d '' path; do
     [[ -f $path && ! -L $path ]] && python+=("$path")
-done < <(git ls-files -z -- '*.py' '*.pyi')
+done < <(git ls-files -z -- '*.py' '*.pyi' "${test_paths[@]}")
 
 compose=()
 while IFS= read -r -d '' path; do
@@ -42,26 +62,31 @@ done < <(git ls-files -z -- ':(top,glob)compose*.yml' ':(top,glob)compose*.yaml'
     ':(top,glob)docker-compose*.yml' ':(top,glob)docker-compose*.yaml')
 
 prettier=("$tools/node_modules/.bin/prettier" --config "$tools/prettier.json" \
-    --no-editorconfig --ignore-path /dev/null)
-eslint=("$tools/node_modules/.bin/eslint" --no-eslintrc --no-ignore --config "$tools/eslint.json")
+    --no-editorconfig --ignore-path .prettierignore)
+eslint=("$tools/node_modules/.bin/eslint" --no-eslintrc --max-warnings 0 \
+    --config "$tools/eslint.json")
 ruff=(uvx --from ruff==0.17.6 ruff)
+overall_status=0
 
-report_findings() {
+run_check() {
     local name=$1 status=0
     shift
     "$@" || status=$?
-    case $status in
-        0) ;;
-        1) printf '%s reported advisory findings.\n' "$name" ;;
-        *) return "$status" ;;
-    esac
+    if ((status != 0)); then
+        printf '%s reported findings.\n' "$name" >&2
+        if ((status > overall_status)); then overall_status=$status; fi
+    fi
+    return 0
 }
 
 if [[ $mode == --fix ]] && ((${#javascript[@]})); then
     printf 'Applying ESLint fixes to tracked JavaScript\n'
-    report_findings ESLint "${eslint[@]}" --fix -- "${javascript[@]}"
-    printf 'Formatting tracked JavaScript\n'
-    "${prettier[@]}" --write -- "${javascript[@]}"
+    run_check ESLint "${eslint[@]}" --fix -- "${javascript[@]}"
+fi
+
+if [[ $mode == --fix ]] && ((${#prettier_files[@]})); then
+    printf 'Formatting tracked Prettier files\n'
+    run_check Prettier "${prettier[@]}" --write -- "${prettier_files[@]}"
 fi
 
 if [[ $mode != --check ]] && ((${#python[@]})); then
@@ -72,42 +97,47 @@ if [[ $mode != --check ]] && ((${#python[@]})); then
     else
         printf 'Applying safe Ruff fixes to tracked Python\n'
     fi
-    "${ruff[@]}" check --isolated --no-cache --fix-only "$ruff_safety" -- "${python[@]}"
+    run_check 'Ruff fix' "${ruff[@]}" check --isolated --no-cache --fix-only "$ruff_safety" -- "${python[@]}"
     printf 'Formatting tracked Python\n'
-    "${ruff[@]}" format --isolated --no-cache -- "${python[@]}"
+    run_check 'Ruff format' "${ruff[@]}" format --isolated --no-cache -- "${python[@]}"
 fi
 
-if ((${#changed_javascript[@]})); then
-    printf 'Checking changed JavaScript formatting\n'
-    "${prettier[@]}" --check -- "${changed_javascript[@]}"
+if ((${#changed_prettier[@]})); then
+    printf 'Checking changed Prettier files formatting\n'
+    run_check 'Changed Prettier files' "${prettier[@]}" --check -- "${changed_prettier[@]}"
 fi
 
 printf 'Checking shell syntax\n'
 while IFS= read -r -d '' path; do
     if [[ -f $path && ! -L $path ]]; then
-        bash -n -- "$path"
+        run_check "Shell syntax: $path" bash -n -- "$path"
     fi
-done < <(git ls-files -z -- '*.sh' .husky/pre-commit test/gettestdata test/cleantestdata test/createmixedfolder)
+done < <(git ls-files -z -- '*.sh' .husky/pre-commit "${test_paths[@]}")
 
 if ((${#compose[@]})); then
     printf 'Checking Compose configuration\n'
     env_file=/dev/null
     if [[ -f example.env ]]; then env_file=example.env; fi
     for path in "${compose[@]}"; do
-        docker compose --env-file "$env_file" -f "$path" config --quiet
+        run_check "Compose configuration: $path" docker compose --env-file "$env_file" -f "$path" config --quiet
     done
 fi
 
 if ((${#python[@]})); then
     printf 'Checking Python syntax\n'
-    "${ruff[@]}" check --isolated --no-cache --no-fix --select E9 -- "${python[@]}"
-    report_findings 'Ruff lint' "${ruff[@]}" check --isolated --no-cache --no-fix --output-format concise -- "${python[@]}"
-    report_findings 'Ruff format' "${ruff[@]}" format --isolated --no-cache --check --output-format concise -- "${python[@]}"
+    run_check 'Python syntax' "${ruff[@]}" check --isolated --no-cache --no-fix --select E9 -- "${python[@]}"
+    run_check 'Ruff lint' "${ruff[@]}" check --isolated --no-cache --no-fix --output-format concise -- "${python[@]}"
+    run_check 'Ruff format' "${ruff[@]}" format --isolated --no-cache --check --output-format concise -- "${python[@]}"
+fi
+
+if ((${#prettier_files[@]})); then
+    run_check 'Prettier baseline' "${prettier[@]}" --list-different -- "${prettier_files[@]}"
 fi
 
 if ((${#javascript[@]})); then
-    report_findings 'Prettier baseline' "${prettier[@]}" --list-different -- "${javascript[@]}"
     if [[ $mode != --fix ]]; then
-        report_findings ESLint "${eslint[@]}" -- "${javascript[@]}"
+        run_check ESLint "${eslint[@]}" -- "${javascript[@]}"
     fi
 fi
+
+exit "$overall_status"

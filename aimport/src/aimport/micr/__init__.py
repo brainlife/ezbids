@@ -1,4 +1,5 @@
 """Microscopy (BIDS ``micr``) module: constants shared by discovery, reading and writing."""
+
 from __future__ import annotations
 
 import os
@@ -15,7 +16,9 @@ DEFAULT_NGFF_VERSION: NgffVersion = "0.5"
 def _ngff_version() -> NgffVersion:
     value = os.environ.get("AIMPORT_NGFF_VERSION", DEFAULT_NGFF_VERSION).strip()
     if value not in NGFF_VERSIONS:
-        raise ValueError(f"AIMPORT_NGFF_VERSION must be one of {NGFF_VERSIONS}, got {value!r}")
+        raise ValueError(
+            f"AIMPORT_NGFF_VERSION must be one of {NGFF_VERSIONS}, got {value!r}"
+        )
     return cast(NgffVersion, value)
 
 
@@ -26,5 +29,23 @@ NGFF_VERSION: NgffVersion = _ngff_version()
 MAX_BLOCK_BYTES = 256 * 2**20
 
 # BIDS micr suffixes (schema 1.11.2): vocabulary, never an identifying term of an input name
-MICR_SUFFIXES = ("TEM", "SEM", "uCT", "BF", "DF", "PC", "DIC", "FLUO", "CONF", "PLI", "CARS", "2PE", "MPE",
-                 "SR", "NLO", "OCT", "SPIM", "XPCT")
+MICR_SUFFIXES = (
+    "TEM",
+    "SEM",
+    "uCT",
+    "BF",
+    "DF",
+    "PC",
+    "DIC",
+    "FLUO",
+    "CONF",
+    "PLI",
+    "CARS",
+    "2PE",
+    "MPE",
+    "SR",
+    "NLO",
+    "OCT",
+    "SPIM",
+    "XPCT",
+)

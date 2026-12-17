@@ -320,24 +320,9 @@ import { IObject } from '@/store/store.types';
 
 import { createEventObjects, mapEventColumns } from '@/libUnsafe';
 
-interface Section {
-    [key: string]: IObject[];
-}
-
 interface IPathAndData {
     path: string;
     data: string;
-}
-
-interface TrialType {
-    longName: string;
-    desc: string;
-    levels: [{ [key: string]: string }];
-}
-
-interface Column {
-    key: string;
-    unit: string | null; //sec, millisecond, etc..
 }
 
 export default defineComponent({
@@ -367,18 +352,16 @@ export default defineComponent({
         },
     },
 
-    mounted() {},
-
     methods: {
         isValid(cb: (err?: string) => void) {
             let err = undefined;
             if (this.events.loaded) {
                 if (!this.columns.onset) err = 'Please specify onset column';
-                if (this.columns.onsetLogic != 'eq' && !this.columns.onset2)
+                if (this.columns.onsetLogic !== 'eq' && !this.columns.onset2)
                     err = 'Please specify 2nd operand for onset';
 
                 if (!this.columns.duration) err = 'Please specify duration column';
-                if (this.columns.durationLogic != 'eq' && !this.columns.duration2)
+                if (this.columns.durationLogic !== 'eq' && !this.columns.duration2)
                     err = 'Please specify 2nd operand for duration';
             }
             cb(err);
@@ -386,7 +369,7 @@ export default defineComponent({
 
         reset() {
             //remove existing func/events
-            this.ezbids.objects = this.ezbids.objects.filter((o: IObject) => o._type != 'func/events');
+            this.ezbids.objects = this.ezbids.objects.filter((o: IObject) => o._type !== 'func/events');
             this.events.loaded = false;
         },
 
@@ -399,7 +382,13 @@ export default defineComponent({
             // @ts-ignore
             for await (let file of element.files) {
                 const fileExt = file.webkitRelativePath.split('.').pop();
-                if (fileExt != 'tsv' && fileExt != 'csv' && fileExt != 'txt' && fileExt != 'out' && fileExt != 'xlsx') {
+                if (
+                    fileExt !== 'tsv' &&
+                    fileExt !== 'csv' &&
+                    fileExt !== 'txt' &&
+                    fileExt !== 'out' &&
+                    fileExt !== 'xlsx'
+                ) {
                     filesIgnore.push(file.webkitRelativePath);
                 } else {
                     files.push({
@@ -443,11 +432,15 @@ export default defineComponent({
                 this.$emit('mapObjects');
 
                 //enumerate all possible column headers (from the 1st example)
-                const example = this.ezbids.objects.find((o: IObject) => o._type == 'func/events');
+                const example = this.ezbids.objects.find((o: IObject) => o._type === 'func/events');
                 if (!example) return; //no event file uploaded
                 const tsvItem = eventObjects[0].items.find(
                     (i: any) =>
-                        i.name == 'csv' || i.name == 'out' || i.name == 'txt' || i.name == 'tsv' || i.name == 'xlsx'
+                        i.name === 'csv' ||
+                        i.name === 'out' ||
+                        i.name === 'txt' ||
+                        i.name === 'tsv' ||
+                        i.name === 'xlsx'
                 );
                 if (!tsvItem) return; //should never happen
 

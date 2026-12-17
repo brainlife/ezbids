@@ -380,7 +380,6 @@ import { defineComponent } from 'vue';
 
 import showfile from '@/components/showfile.vue';
 import datatype from '@/components/datatype.vue';
-import ModalityForm from '@/components/modalityForm.vue';
 
 import { prettyBytes } from '@/filters';
 
@@ -450,7 +449,7 @@ export default defineComponent({
 
         getObjectsFromSeries(series: Series): IObject[] {
             const idx = this.ezbids.series.indexOf(series);
-            return (this.ezbids.objects as IObject[]).filter((object) => object.series_idx == idx);
+            return (this.ezbids.objects as IObject[]).filter((object) => object.series_idx === idx);
         },
 
         fileHasDisplayableContents(path: string) {
@@ -542,7 +541,7 @@ export default defineComponent({
             s.validationErrors = [];
             s.validationWarnings = [];
 
-            if (s.type != 'exclude') {
+            if (s.type !== 'exclude') {
                 validateEntities('Series', s);
                 validate_B0FieldIdentifier_B0FieldSource(s);
             }
@@ -609,7 +608,7 @@ export default defineComponent({
 
             let entities_requirement = this.getBIDSEntities(s.type);
             for (let k in this.getSomeEntities(s.type)) {
-                if (entities_requirement[k] == 'required') {
+                if (entities_requirement[k] === 'required') {
                     if (!s.entities[k]) {
                         s.validationErrors.push('entity: ' + k + ' is required.');
                     }
@@ -631,7 +630,7 @@ export default defineComponent({
 
             if (s.type.startsWith('fmap/') || s.type === 'perf/m0scan') {
                 if (!s.IntendedFor) s.IntendedFor = [];
-                if (s.IntendedFor.length == 0) {
+                if (s.IntendedFor.length === 0) {
                     if (s.type.startsWith('fmap/')) {
                         s.validationWarnings.push(
                             'It is recommended that field map (fmap) images have IntendedFor set to at least 1 series ID. This is necessary if you plan on using processing BIDS-apps such as fMRIPrep'

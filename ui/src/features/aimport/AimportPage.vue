@@ -27,8 +27,8 @@
                 <h2>Import a folder with AI help, on this computer</h2>
                 <p class="aimport-sub">
                     Pick a folder of DICOM or NIfTI data. aimport works out each series, converts to BIDS, removes
-                    identifiers and defaces anatomical images. Everything runs on this computer; nothing is
-                    uploaded. No AI model is used unless one is configured, so by default nothing is sent anywhere.
+                    identifiers and defaces anatomical images. Everything runs on this computer; nothing is uploaded. No
+                    AI model is used unless one is configured, so by default nothing is sent anywhere.
                 </p>
                 <div class="aimport-row">
                     <span class="aimport-label">Project ID</span>
@@ -148,10 +148,7 @@
                         </el-table-column>
                         <el-table-column label="Exclude" width="75" align="center">
                             <template #default="{ row }">
-                                <el-checkbox
-                                    v-model="row.exclude"
-                                    @change="edit(row, { exclude: row.exclude })"
-                                />
+                                <el-checkbox v-model="row.exclude" @change="edit(row, { exclude: row.exclude })" />
                             </template>
                         </el-table-column>
                         <el-table-column label="Why" min-width="220">
@@ -179,8 +176,16 @@
                             <span class="aimport-label">Defacing</span>
                             <el-select v-model="defaceMethod" size="small" class="aimport-select">
                                 <el-option label="allineate face mask (ezBIDS desktop)" value="allineate" />
-                                <el-option label="pydeface (needs FSL: not in the desktop app)" value="pydeface" disabled />
-                                <el-option label="quickshear (needs ROBEX: not in the desktop app)" value="quickshear" disabled />
+                                <el-option
+                                    label="pydeface (needs FSL: not in the desktop app)"
+                                    value="pydeface"
+                                    disabled
+                                />
+                                <el-option
+                                    label="quickshear (needs ROBEX: not in the desktop app)"
+                                    value="quickshear"
+                                    disabled
+                                />
                             </el-select>
                         </div>
                         <el-button type="primary" size="large" :loading="approving" @click="approveAndRun">
@@ -190,7 +195,10 @@
                 </section>
 
                 <!-- 5. result -->
-                <section v-if="(stage === 'validated' || stage === 'invalid') && status.validation" class="aimport-card">
+                <section
+                    v-if="(stage === 'validated' || stage === 'invalid') && status.validation"
+                    class="aimport-card"
+                >
                     <el-alert
                         v-if="stage === 'validated'"
                         type="success"
@@ -225,7 +233,9 @@
 
                     <h3>Files written</h3>
                     <ul class="aimport-files">
-                        <li v-for="f in writtenFiles" :key="f"><code>{{ f }}</code></li>
+                        <li v-for="f in writtenFiles" :key="f">
+                            <code>{{ f }}</code>
+                        </li>
                     </ul>
 
                     <el-collapse>

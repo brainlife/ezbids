@@ -25,6 +25,7 @@ terms, the ``LAST, FIRST`` forms of 2-3 word names and the original-date forms; 
 characters with a letter are also found run together inside longer text (``JaneDoe tapping``); a full date from 1925 on (a shifted or real date) is allowed only in
 ``scans.tsv`` ``acq_time``. A file that cannot be read fails closed (``unreadable``).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -33,7 +34,7 @@ import re
 import sys
 import unicodedata
 from collections.abc import Iterable
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from ..scrub import _compiled, _fold, without_bids_words
@@ -41,46 +42,75 @@ from . import events
 from .headers import _DMY, _MONTHS, EDF_ANON_DATE, VHDR_SECTIONS, _all_forms, _strings
 
 ANON_BEFORE_YEAR = 1925  # MNE-BIDS anonymized dates are before 1925-01-01
-TEXT_SUFFIXES = frozenset({".json", ".tsv", ".vhdr", ".vmrk", ".txt", ".csv", ".pos", ".md"})
+TEXT_SUFFIXES = frozenset(
+    {".json", ".tsv", ".vhdr", ".vmrk", ".txt", ".csv", ".pos", ".md"}
+)
 SKIP_SUFFIXES = frozenset({".eeg"})  # BrainVision binary samples
 EDF_SUFFIXES = frozenset({".edf", ".bdf"})
 H5_SUFFIXES = frozenset({".snirf", ".nwb"})
 TEXT_MAX = 4 << 20  # a larger text file is scanned in blocks
 JSON_MAX = 4 << 20  # a larger sidecar is refused unread (sidecars are a few KB)
-SQUASHED_MIN = 5  # terms this long without separators are also matched inside run-together text
+SQUASHED_MIN = (
+    5  # terms this long without separators are also matched inside run-together text
+)
 BLOCK = 1 << 20
 OVERLAP = 4096
 FIELD_MAX = 1 << 16  # longer strings are matched in blocks
 H5_ROWS = 4096
 MAX_LISTED = 20
-EMPTY_ALLOWED = frozenset({"", "mne_anonymize", "Anonymized using a time shift to preserve age at acquisition"})
+EMPTY_ALLOWED = frozenset(
+    {
+        "",
+        "mne_anonymize",
+        "Anonymized using a time shift to preserve age at acquisition",
+    }
+)
 SUBJECT_KEYS = frozenset({"sex", "hand"})
 EDF_ANON_START = "01.01.85"
 # The fixed text of a BrainVision file as aimport (headers.rebuild_vhdr) and pybv write it. These lines are never
 # checked for terms: a run's term can spell part of them (a file-name word "utf8" or "pt1", an EEGLAB reference
 # "common") although they hold nothing of the recording. Any other line is checked as before.
-BV_FIXED_LINES = frozenset({
-    "Brain Vision Data Exchange Header File Version 1.0",
-    "Brain Vision Data Exchange Marker File, Version 1.0",
-    "[Common Infos]", "[Binary Infos]", "[Channel Infos]", "[Coordinates]", "[Marker Infos]",
-    "Codepage=UTF-8", "DataFormat=BINARY", "DataOrientation=MULTIPLEXED",
-    "BinaryFormat=IEEE_FLOAT_32", "BinaryFormat=INT_16", "BinaryFormat=UINT_16",
-    "; Data orientation: MULTIPLEXED=ch1,pt1, ch2,pt1 ...",
-    "; Sampling interval in microseconds",
-    "; Each entry: Ch<Channel number>=<Name>,<Reference channel name>,",
-    '; <Resolution in "Unit">,<Unit>, Future extensions..',
-    "; Fields are delimited by commas, some fields might be omitted (empty).",
-    r'; Commas in channel names are coded as "\1".',
-    "; Each entry: Mk<Marker number>=<Type>,<Description>,<Position in data points>,",
-    ";             <Size in data points>, <Channel number (0 = marker is related to all channels)>",
-    ";             <Date (YYYYMMDDhhmmssuuuuuu)>",
-    r'; Commas in type or description text are coded as "\1".',
-})
+BV_FIXED_LINES = frozenset(
+    {
+        "Brain Vision Data Exchange Header File Version 1.0",
+        "Brain Vision Data Exchange Marker File, Version 1.0",
+        "[Common Infos]",
+        "[Binary Infos]",
+        "[Channel Infos]",
+        "[Coordinates]",
+        "[Marker Infos]",
+        "Codepage=UTF-8",
+        "DataFormat=BINARY",
+        "DataOrientation=MULTIPLEXED",
+        "BinaryFormat=IEEE_FLOAT_32",
+        "BinaryFormat=INT_16",
+        "BinaryFormat=UINT_16",
+        "; Data orientation: MULTIPLEXED=ch1,pt1, ch2,pt1 ...",
+        "; Sampling interval in microseconds",
+        "; Each entry: Ch<Channel number>=<Name>,<Reference channel name>,",
+        '; <Resolution in "Unit">,<Unit>, Future extensions..',
+        "; Fields are delimited by commas, some fields might be omitted (empty).",
+        r'; Commas in channel names are coded as "\1".',
+        "; Each entry: Mk<Marker number>=<Type>,<Description>,<Position in data points>,",
+        ";             <Size in data points>, <Channel number (0 = marker is related to all channels)>",
+        ";             <Date (YYYYMMDDhhmmssuuuuuu)>",
+        r'; Commas in type or description text are coded as "\1".',
+    }
+)
 BV_PYBV_LINE = re.compile(r"; (Written|Exported) using pybv \d+(\.\d+){0,3}")
 # fields of the EDF main header (start, width, kind)
-_EDF_MAIN = ((0, 8, "version field"), (8, 80, "patient field"), (88, 80, "recording field"),
-             (168, 8, "start date"), (176, 8, "start time"), (184, 8, "header size"), (192, 44, "reserved field"),
-             (236, 8, "record count"), (244, 8, "record duration"), (252, 4, "signal count"))
+_EDF_MAIN = (
+    (0, 8, "version field"),
+    (8, 80, "patient field"),
+    (88, 80, "recording field"),
+    (168, 8, "start date"),
+    (176, 8, "start time"),
+    (184, 8, "header size"),
+    (192, 44, "reserved field"),
+    (236, 8, "record count"),
+    (244, 8, "record duration"),
+    (252, 4, "signal count"),
+)
 # per-signal fields: label, transducer, dim, pmin, pmax, dmin, dmax, prefilter, samples per record, reserved
 _EDF_SIGNAL_WIDTHS = (16, 80, 8, 8, 8, 8, 8, 80, 8, 32)
 _ISO = re.compile(r"(?<!\d)(\d{4})[-/.](\d{2})[-/.](\d{2})(?!\d)")
@@ -88,7 +118,9 @@ _DMY_SEP = re.compile(r"(?<!\d)(\d{2})[./](\d{2})[./](\d{4})(?!\d)")
 _COMPACT = re.compile(r"^\d{14,20}$")  # BrainVision "New Segment" YYYYMMDDhhmmss...
 _FIELD_SPLIT = re.compile(r"[\n\r\t:;,=]+")
 _ANNOT_LABELS = frozenset({"edf annotations", "bdf annotations"})
-NWB_WRITE_TIME = frozenset({"file_create_date"})  # the time the file was written, not a measurement
+NWB_WRITE_TIME = frozenset(
+    {"file_create_date"}
+)  # the time the file was written, not a measurement
 
 
 class GateError(RuntimeError):
@@ -98,8 +130,11 @@ class GateError(RuntimeError):
         self.violations = list(violations)
         shown = "; ".join(self.violations[:MAX_LISTED])
         more = len(self.violations) - MAX_LISTED
-        super().__init__(f"the output failed the final check ({shown}"
-                         + (f"; and {more} more" if more > 0 else "") + ")")
+        super().__init__(
+            f"the output failed the final check ({shown}"
+            + (f"; and {more} more" if more > 0 else "")
+            + ")"
+        )
 
 
 def forbidden_date_forms(dates: Iterable[date | datetime | None]) -> set[str]:
@@ -127,7 +162,9 @@ def _fold_fast(text: str) -> str:
     if text.isascii():
         return text.lower()
     if _COMBINING is None:
-        _COMBINING = {c: None for c in range(sys.maxunicode + 1) if unicodedata.combining(chr(c))}
+        _COMBINING = {
+            c: None for c in range(sys.maxunicode + 1) if unicodedata.combining(chr(c))
+        }
     return unicodedata.normalize("NFKD", text).translate(_COMBINING).casefold()
 
 
@@ -163,11 +200,22 @@ def _real_dates(text: str, allow: frozenset[date] = frozenset()) -> bool:
 
 
 class _Gate:
-    def __init__(self, out_root: Path, terms: set[str], forbidden_dates: set[str], sources: list[Path],
-                 extra_points: dict[str, int] | None, allowed_dates: Iterable[date] = ()) -> None:
+    def __init__(
+        self,
+        out_root: Path,
+        terms: set[str],
+        forbidden_dates: set[str],
+        sources: list[Path],
+        extra_points: dict[str, int] | None,
+        allowed_dates: Iterable[date] = (),
+    ) -> None:
         self.out_root = Path(out_root).resolve()
-        self.allowed = frozenset(d.date() if isinstance(d, datetime) else d for d in allowed_dates)
-        terms = without_bids_words(terms)  # BIDS vocabulary (sub, task, eeg) names every output
+        self.allowed = frozenset(
+            d.date() if isinstance(d, datetime) else d for d in allowed_dates
+        )
+        terms = without_bids_words(
+            terms
+        )  # BIDS vocabulary (sub, task, eeg) names every output
         bad = {t for t in (set(terms) | set(forbidden_dates)) if str(t).strip()}
         for t in set(terms):
             bad |= _reversed_names(t)
@@ -175,8 +223,14 @@ class _Gate:
         self.forbidden = frozenset(forbidden_dates)
         squashed = {_SQUASH.sub("", _fold_fast(str(t))) for t in bad}
         # digit-only forms (dates, numbers) are left out: squashed, they would match inside decimal numbers
-        squashed = sorted((q for q in squashed if len(q) >= SQUASHED_MIN and not q.isdigit()), key=len, reverse=True)
-        self.squashed = re.compile("|".join(map(re.escape, squashed))) if squashed else None
+        squashed = sorted(
+            (q for q in squashed if len(q) >= SQUASHED_MIN and not q.isdigit()),
+            key=len,
+            reverse=True,
+        )
+        self.squashed = (
+            re.compile("|".join(map(re.escape, squashed))) if squashed else None
+        )
         self.violations: list[str] = []
         self.rel = ""
         self.extra_points = extra_points
@@ -202,7 +256,9 @@ class _Gate:
     def holds_squashed(self, folded: str) -> bool:
         """A term of ``SQUASHED_MIN``+ characters without separators inside the text without separators
         (``JaneDoe tapping``, ``DOE,JANE``)."""
-        return self.squashed is not None and bool(self.squashed.search(_SQUASH.sub("", folded)))
+        return self.squashed is not None and bool(
+            self.squashed.search(_SQUASH.sub("", folded))
+        )
 
     def holds_block(self, text: str) -> bool:
         """A long block: the term pattern on the folded text, also with separators as spaces, and squashed."""
@@ -210,13 +266,20 @@ class _Gate:
         if pattern is None:
             return False
         folded = _fold_fast(text)
-        return bool(pattern.search(folded) or pattern.search(events.SEPARATORS.sub(" ", folded))
-                    or self.holds_squashed(folded))
+        return bool(
+            pattern.search(folded)
+            or pattern.search(events.SEPARATORS.sub(" ", folded))
+            or self.holds_squashed(folded)
+        )
 
-    def value(self, text, kind: str, dates: bool = True, allow: frozenset[date] = frozenset()) -> None:
+    def value(
+        self, text, kind: str, dates: bool = True, allow: frozenset[date] = frozenset()
+    ) -> None:
         """One string field: the whole, its pieces, and (``dates``) any full date from 1925 on."""
         for s in _strings(text):
-            if self.holds(s) or any(self.holds(p.strip()) for p in _FIELD_SPLIT.split(s) if p.strip() != s):
+            if self.holds(s) or any(
+                self.holds(p.strip()) for p in _FIELD_SPLIT.split(s) if p.strip() != s
+            ):
                 self.flag(kind)
             if dates and _real_dates(s, allow | self.allowed):
                 self.flag(kind)
@@ -236,7 +299,9 @@ class _Gate:
             for s in self._sources:
                 try:
                     if Path(s).is_file():
-                        self._sizes.setdefault(Path(s).stat().st_size, []).append(Path(s))
+                        self._sizes.setdefault(Path(s).stat().st_size, []).append(
+                            Path(s)
+                        )
                 except OSError:
                     continue
         same = self._sizes.get(path.stat().st_size)
@@ -260,7 +325,11 @@ class _Gate:
             self.rel = "(a file outside the output)"
             self.flag("location")
             return
-        if self.holds(self.rel) or _real_dates(self.rel) or any(self.holds(p) for p in re.split(r"[/_.-]", self.rel)):
+        if (
+            self.holds(self.rel)
+            or _real_dates(self.rel)
+            or any(self.holds(p) for p in re.split(r"[/_.-]", self.rel))
+        ):
             self.rel = "(a file name)"
             self.flag("file name")
             # the content is still checked under the withheld name
@@ -279,7 +348,9 @@ class _Gate:
                 self.fif(path)
             elif suffix in H5_SUFFIXES:
                 self.h5(path)
-            elif suffix in TEXT_SUFFIXES and (suffix == ".json" or path.stat().st_size <= TEXT_MAX):
+            elif suffix in TEXT_SUFFIXES and (
+                suffix == ".json" or path.stat().st_size <= TEXT_MAX
+            ):
                 self.text(path, suffix)
             else:
                 self.blocks(path)
@@ -307,9 +378,13 @@ class _Gate:
         elif suffix == ".tsv":
             self.tsv(text, scans=path.name.endswith("scans.tsv"))
         else:
-            kind = {".vhdr": "header line", ".vmrk": "marker line"}.get(suffix, "text line")
+            kind = {".vhdr": "header line", ".vmrk": "marker line"}.get(
+                suffix, "text line"
+            )
             for line in text.splitlines():
-                if suffix in (".vhdr", ".vmrk") and (line in BV_FIXED_LINES or BV_PYBV_LINE.fullmatch(line)):
+                if suffix in (".vhdr", ".vmrk") and (
+                    line in BV_FIXED_LINES or BV_PYBV_LINE.fullmatch(line)
+                ):
                     continue  # aimport's and pybv's own fixed text (exact lines only)
                 self.ini_line(line, kind, marker=suffix == ".vmrk")
             if suffix == ".vhdr":
@@ -327,7 +402,11 @@ class _Gate:
                     self.flag("header section")
                 continue
             key, sep, val = s.partition("=")
-            if sep and section == "Common Infos" and key.strip().lower() in ("datafile", "markerfile"):
+            if (
+                sep
+                and section == "Common Infos"
+                and key.strip().lower() in ("datafile", "markerfile")
+            ):
                 ext = ".eeg" if key.strip().lower() == "datafile" else ".vmrk"
                 if val.strip() != stem + ext:
                     self.flag("data file name")
@@ -390,7 +469,10 @@ class _Gate:
                 if not chunk:
                     break
                 data = tail + chunk
-                if any(self.holds_block(t) or _real_dates(t, self.allowed) for t in self._decodings(data)):
+                if any(
+                    self.holds_block(t) or _real_dates(t, self.allowed)
+                    for t in self._decodings(data)
+                ):
                     self.flag("file bytes")
                     return
                 tail = data[-OVERLAP:]
@@ -402,7 +484,7 @@ class _Gate:
         yield data.decode("latin-1")
         for start in (0, 1):
             part = data[start:]
-            part = part[:len(part) - len(part) % 2]
+            part = part[: len(part) - len(part) % 2]
             yield part.decode("utf-16-le", "replace")
             yield part.decode("utf-16-be", "replace")
 
@@ -415,7 +497,7 @@ class _Gate:
             if len(head) < 256:
                 raise ValueError("short header")
             for start, width, kind in _EDF_MAIN:
-                field = head[start:start + width].decode("latin-1").strip()
+                field = head[start : start + width].decode("latin-1").strip()
                 if kind == "start date" and field == EDF_ANON_START:
                     continue
                 self.value(field, kind, allow=anon)
@@ -428,7 +510,10 @@ class _Gate:
         cols: list[list[str]] = []
         pos = 0
         for width in _EDF_SIGNAL_WIDTHS:
-            col = [sig[pos + i * width:pos + (i + 1) * width].decode("latin-1").strip() for i in range(ns)]
+            col = [
+                sig[pos + i * width : pos + (i + 1) * width].decode("latin-1").strip()
+                for i in range(ns)
+            ]
             for v in col:
                 self.value(v, "signal header", allow=anon)
             cols.append(col)
@@ -438,7 +523,9 @@ class _Gate:
         if annot:
             self.tal(path, head, ns, samples, annot)
 
-    def tal(self, path: Path, head: bytes, ns: int, samples: list[int], annot: list[int]) -> None:
+    def tal(
+        self, path: Path, head: bytes, ns: int, samples: list[int], annot: list[int]
+    ) -> None:
         import numpy as np
 
         bps = 3 if head[0] == 0xFF else 2
@@ -458,9 +545,11 @@ class _Gate:
                 n = len(chunk) // rec_bytes
                 if n == 0:
                     break
-                arr = np.frombuffer(chunk[:n * rec_bytes], dtype=np.uint8).reshape(n, rec_bytes)
+                arr = np.frombuffer(chunk[: n * rec_bytes], dtype=np.uint8).reshape(
+                    n, rec_bytes
+                )
                 for i in annot:
-                    part = arr[:, offsets[i]:offsets[i] + samples[i] * bps]
+                    part = arr[:, offsets[i] : offsets[i] + samples[i] * bps]
                     for row in part:
                         self.tal_record(bytes(row))
                 del arr, chunk
@@ -491,15 +580,21 @@ class _Gate:
             while stack:
                 node = stack.pop()
                 for ent in node.get("directory") or []:
-                    if ent.type == FIFF.FIFFT_STRING and ent.kind != FIFF.FIFF_DATA_BUFFER:
+                    if (
+                        ent.type == FIFF.FIFFT_STRING
+                        and ent.kind != FIFF.FIFF_DATA_BUFFER
+                    ):
                         self.value(read_tag(fid, ent.pos).data, "string tag")
                 stack.extend(node.get("children") or [])
         info = mne.io.read_info(path, verbose="error")
         subject = info.get("subject_info") or {}
         if set(subject) - SUBJECT_KEYS:
             self.flag("subject info")
-        for key, kind in (("experimenter", "experimenter"), ("description", "description"),
-                          ("proj_name", "project name")):
+        for key, kind in (
+            ("experimenter", "experimenter"),
+            ("description", "description"),
+            ("proj_name", "project name"),
+        ):
             v = info.get(key)
             if v is not None and str(v).strip() not in EMPTY_ALLOWED:
                 self.flag(kind)
@@ -518,26 +613,34 @@ class _Gate:
             self.flag("helium info")
         for record in info.get("proc_history") or []:
             block = record.get("block_id") or {}
-            stamps = [record.get("date"), (block.get("secs"),) if isinstance(block, dict) else None]
+            stamps = [
+                record.get("date"),
+                (block.get("secs"),) if isinstance(block, dict) else None,
+            ]
             if any(self.original_date(s) for s in stamps):
                 self.flag("processing history")
             self.value(record.get("experimenter"), "processing history", dates=False)
             self.value(record.get("creator"), "processing history", dates=False)
         if self.extra_points is not None:
-            self.extra_points[self.rel] = sum(1 for d in info.get("dig") or []
-                                              if d.get("kind") == FIFF.FIFFV_POINT_EXTRA)
+            self.extra_points[self.rel] = sum(
+                1
+                for d in info.get("dig") or []
+                if d.get("kind") == FIFF.FIFFV_POINT_EXTRA
+            )
 
     def original_date(self, value) -> bool:
         """True when a date, datetime or FIF stamp ``(secs, ...)`` is an original date (0 is MNE's anonymized
         stamp; DATE_NONE is no date)."""
-        if isinstance(value, (tuple, list)) or (hasattr(value, "shape") and getattr(value, "size", 0) >= 1):
+        if isinstance(value, (tuple, list)) or (
+            hasattr(value, "shape") and getattr(value, "size", 0) >= 1
+        ):
             try:
                 secs = int(value[0])
             except (TypeError, ValueError, IndexError):
                 return False
             if secs <= 0 or secs >= 2**31 - 1:
                 return False
-            value = datetime.fromtimestamp(secs, timezone.utc)
+            value = datetime.fromtimestamp(secs, UTC)
         if isinstance(value, (date, datetime)):
             return bool(forbidden_date_forms([value]) & self.forbidden)
         return False
@@ -550,14 +653,20 @@ class _Gate:
 
         def strings_of(value) -> list[str]:
             if isinstance(value, np.ndarray) and value.dtype.fields:
-                return [s for name in value.dtype.names for s in strings_of(value[name])]
+                return [
+                    s for name in value.dtype.names for s in strings_of(value[name])
+                ]
             return _strings(value)
 
         def kind_of(name: str) -> str:
             parts = name.split("/")
             if "metaDataTags" in parts:
                 return "metaDataTags"
-            if len(parts) >= 2 and re.fullmatch(r"stim\d*", parts[-2]) and parts[-1] == "name":
+            if (
+                len(parts) >= 2
+                and re.fullmatch(r"stim\d*", parts[-2])
+                and parts[-1] == "name"
+            ):
                 return "stim name"
             return "string dataset"
 
@@ -580,17 +689,22 @@ class _Gate:
         def visit(name: str, obj) -> None:
             self.value(name.rsplit("/", 1)[-1], "object name")
             attrs(obj)
-            if not isinstance(obj, h5py.Dataset) or not is_text(obj.dtype) \
-                    or h5py.check_ref_dtype(obj.dtype) is not None:  # (object dtypes compare equal to refs)
+            if (
+                not isinstance(obj, h5py.Dataset)
+                or not is_text(obj.dtype)
+                or h5py.check_ref_dtype(obj.dtype) is not None
+            ):  # (object dtypes compare equal to refs)
                 return
             kind = kind_of(name)
-            dates = name not in NWB_WRITE_TIME  # only the root dataset (h5py names are relative to the root)
+            dates = (
+                name not in NWB_WRITE_TIME
+            )  # only the root dataset (h5py names are relative to the root)
             if obj.shape == () or obj.shape is None:
                 for s in strings_of(obj[()]):
                     self.value(s, kind, dates=dates)
                 return
             for start in range(0, obj.shape[0], H5_ROWS):
-                for s in strings_of(np.asarray(obj[start:start + H5_ROWS])):
+                for s in strings_of(np.asarray(obj[start : start + H5_ROWS])):
                     self.value(s, kind, dates=dates)
 
         with h5py.File(path, "r") as f:
@@ -598,8 +712,15 @@ class _Gate:
             f.visititems(visit)
 
 
-def check(files: list[Path], out_root: Path, terms: set[str], forbidden_dates: set[str], sources: list[Path],
-          extra_points: dict[str, int] | None = None, allowed_dates: Iterable[date] = ()) -> list[str]:
+def check(
+    files: list[Path],
+    out_root: Path,
+    terms: set[str],
+    forbidden_dates: set[str],
+    sources: list[Path],
+    extra_points: dict[str, int] | None = None,
+    allowed_dates: Iterable[date] = (),
+) -> list[str]:
     """The violations of the written ``files`` (``"<BIDS rel path>: <field kind>"``); ``[]`` when clean.
 
     ``forbidden_dates``: every form of the original meas_dates and birthdays (``forbidden_date_forms``).

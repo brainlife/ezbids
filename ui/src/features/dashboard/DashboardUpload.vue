@@ -159,6 +159,8 @@ export default defineComponent({
                     return 'success';
                 case 'failed':
                     return 'exception';
+                default:
+                    break;
             }
             return undefined;
         },
@@ -255,7 +257,7 @@ export default defineComponent({
                 data.append('mtimes', String(file.lastModified));
             }
 
-            if (fileidx.length == 0) {
+            if (fileidx.length === 0) {
                 return;
             }
 
@@ -276,13 +278,13 @@ export default defineComponent({
                     })
                     .then((res) => {
                         const msg = res.data;
-                        if (msg == 'ok') {
+                        if (msg === 'ok') {
                             batch.status = 'done';
                             fileidx.forEach((idx) => {
                                 this.uploaded.push(idx);
                             });
 
-                            if (this.uploaded.length + this.ignoreCount == this.files.length) {
+                            if (this.uploaded.length + this.ignoreCount === this.files.length) {
                                 this.done();
                             } else {
                                 this.processFiles();
@@ -306,7 +308,7 @@ export default defineComponent({
                         });
                     });
 
-                const uploadingBatches = this.batches.filter((b) => b.status == 'uploading');
+                const uploadingBatches = this.batches.filter((b) => b.status === 'uploading');
                 if (uploadingBatches.length < 4) {
                     setTimeout(() => this.processFiles(), 1000 * 3);
                 }

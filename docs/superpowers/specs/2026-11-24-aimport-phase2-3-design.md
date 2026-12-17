@@ -51,26 +51,26 @@ validated BIDS dataset is uploaded. The user asked for good readers and visualiz
 ### QA viewer (shared, built first)
 
 - **Routes** (engine API, loopback only, existing token rules):
-  - `POST /viewer/session` (bearer) → a one-time code (random, 60 s, single use).
-  - `GET /viewer/open?code=…` → sets an `HttpOnly; SameSite=Strict; Path=/` session cookie bound
-    to this server run, redirects to the viewer page. The bearer token never appears in a URL.
-  - `GET /viewer/ng/*` → the Neuroglancer client files from the installed wheel (pinned version,
-    hash-locked in `uv.lock`).
-  - `GET /viewer/traces/<entry id>` → the trace viewer page; `GET /qa/traces/<entry id>?t0&t1&ch`
-    → a downsampled JSON window (≤ 64 channels, ≤ 4,000 points per channel).
-  - `GET /qa/data/<entry id>/<path>` → files of that entry's output (NIfTI, OME-Zarr chunks) with
-    `Range` support; `which=original` serves the pre-deface copy, as `/preview` does today.
-  - Cookie or bearer accepted on `/viewer/*` and `/qa/*` only; all other routes keep bearer-only.
+    - `POST /viewer/session` (bearer) → a one-time code (random, 60 s, single use).
+    - `GET /viewer/open?code=…` → sets an `HttpOnly; SameSite=Strict; Path=/` session cookie bound
+      to this server run, redirects to the viewer page. The bearer token never appears in a URL.
+    - `GET /viewer/ng/*` → the Neuroglancer client files from the installed wheel (pinned version,
+      hash-locked in `uv.lock`).
+    - `GET /viewer/traces/<entry id>` → the trace viewer page; `GET /qa/traces/<entry id>?t0&t1&ch`
+      → a downsampled JSON window (≤ 64 channels, ≤ 4,000 points per channel).
+    - `GET /qa/data/<entry id>/<path>` → files of that entry's output (NIfTI, OME-Zarr chunks) with
+      `Range` support; `which=original` serves the pre-deface copy, as `/preview` does today.
+    - Cookie or bearer accepted on `/viewer/*` and `/qa/*` only; all other routes keep bearer-only.
 - **What is served**: only after `validated`/`invalid` (as `/preview`), only files listed in the
   output manifest, never `staged/`, `sourcedata/` or the key. Paths are checked against the
   manifest, not joined from the URL.
 - **Neuroglancer state** is built by the engine (`aimport/viewer.py`), not the browser:
-  - MRI: NIfTI layer, `|gzip:|nifti:` suffix, 1 mm dims, a 4-panel layout; the anatomical entry
-    gets two layers (defaced and original) so a reviewer can toggle.
-  - Microscopy: OME-Zarr layer (NGFF 0.4 via `zarr://`), one layer per channel with an additive
-    blend and per-channel contrast windows from `omero` metadata (same approach as
-    brainlife-lite's `generateOmeZarrNeuroglancerUrl`).
-  - PS-OCT: reflectivity, retardance and optic-axis layers of the same sample, aligned.
+    - MRI: NIfTI layer, `|gzip:|nifti:` suffix, 1 mm dims, a 4-panel layout; the anatomical entry
+      gets two layers (defaced and original) so a reviewer can toggle.
+    - Microscopy: OME-Zarr layer (NGFF 0.4 via `zarr://`), one layer per channel with an additive
+      blend and per-channel contrast windows from `omero` metadata (same approach as
+      brainlife-lite's `generateOmeZarrNeuroglancerUrl`).
+    - PS-OCT: reflectivity, retardance and optic-axis layers of the same sample, aligned.
 - **Front ends**: `bl aimport` gains `v` at the approval prompt (opens the viewer for the plan
   after execute) and `--qa` (open it after validation, before upload); the brainlife-lite page
   later iframes the same local URLs.
@@ -94,27 +94,27 @@ validated BIDS dataset is uploaded. The user asked for good readers and visualiz
   Small 2D images may stay OME-TIFF. An input that is already OME-Zarr is rewritten (metadata
   rebuilt from the allowlist) without re-encoding chunks where possible.
 - **Large data is never copied locally** (PS-OCT, VISoR, exaSPIM; the user's rule). For these:
-  - no staging copy: the reader opens the input in place (read-only mount), or reads a remote
-    store (`s3://`, `https://`) through fsspec with range requests, without downloading it;
-  - when the input is already OME-Zarr (v2 or v3), the output is a **reference dataset**:
-    aimport writes only the new, de-identified metadata (`zarr.json`/`.zattrs`, sidecars,
-    `samples.tsv`, names) locally, plus a chunk map `{output chunk path: source chunk path or URL}`.
-    The upload streams each chunk from its source to brainlife.io, so chunk data never lands on
-    local disk. The preflight treats the chunk map as the only allowed source list, never
-    symlinks.
-  - When conversion is unavoidable (TIFF tiles to OME-Zarr), it streams block by block. The only
-    local copy is the converted output, and the user is told the size first. A remote
-    destination (the brainlife project's storage) can be the write target, so even that copy is
-    skipped.
-  - The QA viewer reads the same sources through `/qa/data`, which proxies range reads from the
-    chunk map. Neuroglancer never needs the full volume.
+    - no staging copy: the reader opens the input in place (read-only mount), or reads a remote
+      store (`s3://`, `https://`) through fsspec with range requests, without downloading it;
+    - when the input is already OME-Zarr (v2 or v3), the output is a **reference dataset**:
+      aimport writes only the new, de-identified metadata (`zarr.json`/`.zattrs`, sidecars,
+      `samples.tsv`, names) locally, plus a chunk map `{output chunk path: source chunk path or URL}`.
+      The upload streams each chunk from its source to brainlife.io, so chunk data never lands on
+      local disk. The preflight treats the chunk map as the only allowed source list, never
+      symlinks.
+    - When conversion is unavoidable (TIFF tiles to OME-Zarr), it streams block by block. The only
+      local copy is the converted output, and the user is told the size first. A remote
+      destination (the brainlife project's storage) can be the write target, so even that copy is
+      skipped.
+    - The QA viewer reads the same sources through `/qa/data`, which proxies range reads from the
+      chunk map. Neuroglancer never needs the full volume.
 - **Scale**: inputs reach gigabytes per file (VISoR raw TIFF tiles, about 4.3 GB) and terabytes
   per dataset (exaSPIM). Conversion streams with dask (block-wise reads, never a whole volume in
   memory), writes sharded chunks, and reports progress per tile. Planning reads metadata and a
   coarse level only.
 - **Naming**: `sub-<label>[_ses-<label>]_sample-<label>[_acq-…][_stain-…][_run-…][_chunk-…]_<suffix>.ome.zarr`,
   suffix from the BIDS list (`TEM, SEM, uCT, BF, DF, PC, DIC, FLUO, CONF, PLI, CARS, 2PE, MPE, SR,
-  NLO, OCT, SPIM, XPCT`). `samples.tsv` is required and is written from the plan.
+NLO, OCT, SPIM, XPCT`). `samples.tsv` is required and is written from the plan.
   `PixelSize`/`PixelSizeUnits` are required sidecar fields, filled from the reader.
 - **PS-OCT**: one OME-Zarr per reconstructed contrast with `acq-reflectivity`, `acq-retardance`,
   `acq-opticaxis`, suffix `OCT`. The sidecar records units, whether retardance or birefringence
@@ -147,16 +147,16 @@ validated BIDS dataset is uploaded. The user asked for good readers and visualiz
   for EMG), MEG to FIF. SNIRF is written with h5py where MNE-BIDS does not.
 - **De-identification**: MNE-BIDS `anonymize` (daysback to before 1925, `keep_his=False`,
   `keep_source=False`), then aimport's own pass, because the tools miss:
-  - EDF/BDF header patient and recording fields (rewritten as `X X X X` / `Startdate X X X X`).
-  - Annotation, marker and event text (EDF Annotations channel, `.vmrk` descriptions,
-    EEGLAB events): kept only if they match the plan's coded label list, otherwise replaced by
-    a code. The reviewer sees the codes and can name them.
-  - BrainVision header comments and embedded file names.
-  - SNIRF `/nirs/metaDataTags` (SubjectID, MeasurementDate/Time and custom tags).
-  - FIF subject info, experimenter and description (anonymize covers them), and **digitized head
-    points**, which are dropped by default and kept only on opt-in (they describe head shape).
-  - `scans.tsv` `acq_time` shifted with the subject's date offset, as in phase 1.
-  - A final gate re-reads every written header and sidecar for the run's identifying terms.
+    - EDF/BDF header patient and recording fields (rewritten as `X X X X` / `Startdate X X X X`).
+    - Annotation, marker and event text (EDF Annotations channel, `.vmrk` descriptions,
+      EEGLAB events): kept only if they match the plan's coded label list, otherwise replaced by
+      a code. The reviewer sees the codes and can name them.
+    - BrainVision header comments and embedded file names.
+    - SNIRF `/nirs/metaDataTags` (SubjectID, MeasurementDate/Time and custom tags).
+    - FIF subject info, experimenter and description (anonymize covers them), and **digitized head
+      points**, which are dropped by default and kept only on opt-in (they describe head shape).
+    - `scans.tsv` `acq_time` shifted with the subject's date offset, as in phase 1.
+    - A final gate re-reads every written header and sidecar for the run's identifying terms.
 - **Agent summary**: sampling rate, channel-type histogram, channel count, duration, coded event
   counts, recording-system family. No free text, no dates.
 - **brainlife mapping**: eeg/meg rows planned → active; ieeg, nirs, emg drafts stay drafts until
@@ -170,15 +170,16 @@ three phase 2 cases. These datasets are large and **must not be copied locally**
 only metadata and coarse levels over HTTP range requests (network-marked tests), never whole
 files; nothing is committed. The record states no licence.
 
-| Case | Source in `apex-connects` | Format | Maps to |
-|---|---|---|---|
-| PS-OCT, reconstructed | `CMC/Derivatives/Moe/PS-OCT/Enface/Registration/{Reflectivity,Retardance,Orientation,Cross}/Slice_*_*.nii.gz` | NIfTI per slice and contrast (14–60 MB) | `micr`, suffix `OCT`, `acq-reflectivity/retardance/opticaxis/cross`, `sample-<slice>` |
-| PS-OCT, stitched | `CMC/Derivatives/Moe/PS-OCT/Zarr/Moe_Slice_051.ome.zarr` | OME-Zarr NGFF 0.5 (c, y, x; 6 scales) | same, rewritten |
-| PS-OCT, raw | `CMC/Raw/Moe/PS-OCT/<date>/Slice_*_Tile_*.dat` | raw interferometer tiles | out of scope (not reconstructed); excluded with a reason |
-| Tract-tracing | `CMC/Raw/Moe/tract-tracing/MN27_*_visor_488/visor_488_Pos*/visor_488_*.tif` + `acqinfo_metadata.json` | VISoR light-sheet TIFF tiles (about 4.3 GB) | `micr`, suffix `SPIM`, `stain-<tracer or channel>`, `chunk-<tile>`; tracer and injection details in `samples.tsv`/sidecar |
-| Axonal connectomics | `axonal_connectomics/deskewed/<sample>/exaSPIM.zarr/Pos*` and `contrast_adjusted/<sample>/Pos*` | exaSPIM Zarr v3, sharded multiscale | `micr`, suffix `SPIM`, `chunk-<position>` |
+| Case                  | Source in `apex-connects`                                                                                     | Format                                      | Maps to                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| PS-OCT, reconstructed | `CMC/Derivatives/Moe/PS-OCT/Enface/Registration/{Reflectivity,Retardance,Orientation,Cross}/Slice_*_*.nii.gz` | NIfTI per slice and contrast (14–60 MB)     | `micr`, suffix `OCT`, `acq-reflectivity/retardance/opticaxis/cross`, `sample-<slice>`                                     |
+| PS-OCT, stitched      | `CMC/Derivatives/Moe/PS-OCT/Zarr/Moe_Slice_051.ome.zarr`                                                      | OME-Zarr NGFF 0.5 (c, y, x; 6 scales)       | same, rewritten                                                                                                           |
+| PS-OCT, raw           | `CMC/Raw/Moe/PS-OCT/<date>/Slice_*_Tile_*.dat`                                                                | raw interferometer tiles                    | out of scope (not reconstructed); excluded with a reason                                                                  |
+| Tract-tracing         | `CMC/Raw/Moe/tract-tracing/MN27_*_visor_488/visor_488_Pos*/visor_488_*.tif` + `acqinfo_metadata.json`         | VISoR light-sheet TIFF tiles (about 4.3 GB) | `micr`, suffix `SPIM`, `stain-<tracer or channel>`, `chunk-<tile>`; tracer and injection details in `samples.tsv`/sidecar |
+| Axonal connectomics   | `axonal_connectomics/deskewed/<sample>/exaSPIM.zarr/Pos*` and `contrast_adjusted/<sample>/Pos*`               | exaSPIM Zarr v3, sharded multiscale         | `micr`, suffix `SPIM`, `chunk-<position>`                                                                                 |
 
 Notes for de-identification:
+
 - Sample and folder names carry acquisition dates (`250215`, `20250422`) and donor codes (`H17`).
   Dates move to the shifted `scans.tsv`, and donor codes go through the pseudonym key like a
   PatientID.
@@ -193,33 +194,34 @@ Notes for de-identification:
   comments and markers, SNIRF metaDataTags and FIF subject info. None of them may reach the AI
   model, the plan, an API response, a viewer response, or any output file.
 - Viewer tests:
-  - `/qa/*` refuses anything not in the manifest and anything before execute;
-  - the cookie works only on `/viewer` and `/qa`;
-  - the one-time code is single use;
-  - Neuroglancer is served from the engine (no external host in the generated state);
-  - a headless browser loads the viewer and renders a NIfTI and an OME-Zarr layer from the engine.
+    - `/qa/*` refuses anything not in the manifest and anything before execute;
+    - the cookie works only on `/viewer` and `/qa`;
+    - the one-time code is single use;
+    - Neuroglancer is served from the engine (no external host in the generated state);
+    - a headless browser loads the viewer and renders a NIfTI and an OME-Zarr layer from the engine.
 - BIDS validation of each phase's output against v1.11.2.
 
 ## Test datasets (to record in DATASETS.md)
 
 - Microscopy:
-  - `bids-examples` `micr_SPIM` (OME-TIFF), `micr_SEMzarr`, `micr_XPCTzarr`, `micr_SEM` (PNG);
-  - an IDR public OME-Zarr sample;
-  - **CMC, read remotely** (see above): `zarr.json` and the coarsest level of
-    `Moe_Slice_051.ome.zarr` and of one exaSPIM position, the header and one strip of a VISoR TIFF
-    tile, and the header of one en-face NIfTI. Everything is read over HTTP ranges and nothing is
-    downloaded whole;
-  - a synthetic PS-OCT fixture with planted identifiers for the leak test.
+    - `bids-examples` `micr_SPIM` (OME-TIFF), `micr_SEMzarr`, `micr_XPCTzarr`, `micr_SEM` (PNG);
+    - an IDR public OME-Zarr sample;
+    - **CMC, read remotely** (see above): `zarr.json` and the coarsest level of
+      `Moe_Slice_051.ome.zarr` and of one exaSPIM position, the header and one strip of a VISoR TIFF
+      tile, and the header of one en-face NIfTI. Everything is read over HTTP ranges and nothing is
+      downloaded whole;
+    - a synthetic PS-OCT fixture with planted identifiers for the leak test.
 - Electrophysiology:
-  - `mne-testing-data` for reader coverage (EDF, BDF, BrainVision, EEGLAB, EGI, Nihon Kohden,
-    CTF, KIT, BTi, SNIRF, NIRx);
-  - `bids-examples` eeg/ieeg/meg/fnirs/emg sets for layout and validator tests (their data files
-    are empty);
-  - real fNIRS/EMG files from OpenNeuro after checking each licence.
+    - `mne-testing-data` for reader coverage (EDF, BDF, BrainVision, EEGLAB, EGI, Nihon Kohden,
+      CTF, KIT, BTi, SNIRF, NIRx);
+    - `bids-examples` eeg/ieeg/meg/fnirs/emg sets for layout and validator tests (their data files
+      are empty);
+    - real fNIRS/EMG files from OpenNeuro after checking each licence.
 
 ## Delivery
 
 Three plans, each its own PR set:
+
 1. QA viewer.
 2. Phase 2 microscopy.
 3. Phase 3 electrophysiology and optical.
