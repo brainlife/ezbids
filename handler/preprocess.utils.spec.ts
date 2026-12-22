@@ -7,6 +7,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { BIDSIGNORE_ENTRIES } from './preprocess.consts';
 import {
+    continueOnFailure,
     extractErrorBlocks,
     findBidsRoot,
     findFilesUnder,
@@ -201,6 +202,45 @@ describe('preprocess.utils', () => {
                 fs.writeFileSync(path.join(root, 'x.bin'), '');
                 expect(findFilesUnder(root, 3, (n) => n.endsWith('.missing'))).toEqual([]);
             });
+        });
+    });
+
+    describe('continueOnFailure (#143: one folder that cannot be converted does not end the session)', () => {
+        const convert = async (item: string) => {
+            if (item === './bad') {
+                throw Object.assign(new Error('long message'), {
+                    exitCode: 1,
+                    shortMessage: 'Command failed with exit code 1',
+                    stderr: 'Traceback\nKeyError: PatientWeight',
+                });
+            }
+            return { status: 0, stderr: '' };
+        };
+
+        it('converts the other folders and keeps the error for the UI', async () => {
+            await withTempDirAsync('continue', async (root) => {
+                const output = path.join(root, 'pet2bids_output');
+                const converted: string[] = [];
+                await runParallel(
+                    ['./a', './bad', './b'],
+                    continueOnFailure('dcm2niix4pet', async (item) => {
+                        const r = await convert(item);
+                        converted.push(item);
+                        return r;
+                    }),
+                    output
+                );
+                expect(converted.sort()).toEqual(['./a', './b']);
+                const shown = extractErrorBlocks(fs.readFileSync(output, 'utf8'));
+                expect(shown).toContain('Error: dcm2niix4pet could not convert ./bad: Command failed with exit code 1');
+                expect(shown).toContain('KeyError: PatientWeight');
+            });
+        });
+
+        it('returns the exit code of the failed conversion, and passes a success through', async () => {
+            const run = continueOnFailure('dcm2niix4pet', convert);
+            expect((await run('./bad')).status).toBe(1);
+            expect(await run('./a')).toEqual({ status: 0, stderr: '' });
         });
     });
 

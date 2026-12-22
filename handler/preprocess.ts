@@ -10,6 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execa, execaSync } from 'execa';
 import {
+    continueOnFailure,
     extractErrorBlocks,
     findBidsRoot,
     findFilesUnder,
@@ -226,7 +227,7 @@ async function main(): Promise<void> {
             const pet2bidsOutputPath = path.join(resolvedRoot, 'pet2bids_output');
             log('Running dcm2niix4pet');
             try {
-                await runParallel(petDcm, runDcm2niix4Pet, pet2bidsOutputPath);
+                await runParallel(petDcm, continueOnFailure('dcm2niix4pet', runDcm2niix4Pet), pet2bidsOutputPath);
             } catch (err) {
                 console.error('Failed to run dcm2niix4pet:', err);
                 process.exit(1);
@@ -242,7 +243,7 @@ async function main(): Promise<void> {
             const pet2bidsOutputPath = path.join(resolvedRoot, 'pet2bids_output');
             log('Running ecatpet2bids');
             try {
-                await runParallel(petEcat, runEcatPet2Bids, pet2bidsOutputPath);
+                await runParallel(petEcat, continueOnFailure('ecatpet2bids', runEcatPet2Bids), pet2bidsOutputPath);
             } catch (err) {
                 console.error('Failed to run ecatpet2bids:', err);
                 process.exit(1);
@@ -277,13 +278,10 @@ async function main(): Promise<void> {
             fs.writeFileSync(path.join(resolvedRoot, 'dcm2niix_error'), extractErrorBlocks(outContent));
         }
 
-        const pet2bidsRan =
-            fs.existsSync(path.join(resolvedRoot, 'pet2bids.done')) &&
-            fs.readFileSync(path.join(resolvedRoot, 'pet2bids.done'), 'utf8').trim().length > 0;
-        const pet2bidsOutPath = path.join(resolvedRoot, 'pet2bids_output');
-        if (pet2bidsRan && fs.existsSync(pet2bidsOutPath)) {
-            const outContent = fs.readFileSync(pet2bidsOutPath, 'utf8');
-            fs.writeFileSync(path.join(resolvedRoot, 'pet2bids_error'), extractErrorBlocks(outContent));
+        // also when every PET conversion failed (pet2bids.done is empty then), so that the UI can show why
+        const pet2bidsOutput = fs.readFileSync(path.join(resolvedRoot, 'pet2bids_output'), 'utf8');
+        if (pet2bidsOutput || readLines(path.join(resolvedRoot, 'pet2bids.done')).length > 0) {
+            fs.writeFileSync(path.join(resolvedRoot, 'pet2bids_error'), extractErrorBlocks(pet2bidsOutput));
         }
 
         const nii = findFilesUnder(resolvedRoot, 9, (n) => n.endsWith('.nii.gz'));
