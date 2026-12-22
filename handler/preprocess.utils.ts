@@ -91,6 +91,27 @@ export async function runParallel<T>(
     );
 }
 
+/**
+ * Wrap a converter so that one folder or file it cannot convert does not reject (and end the session): the
+ * failure is logged and returned as stderr, with an "Error" line that extractErrorBlocks keeps for the UI.
+ */
+export function continueOnFailure(
+    tool: string,
+    runOne: (itemPath: string) => Promise<{ status: number; stderr: string }>
+): (itemPath: string) => Promise<{ status: number; stderr: string }> {
+    return async (itemPath) => {
+        try {
+            return await runOne(itemPath);
+        } catch (err: unknown) {
+            const e = err as { exitCode?: number; stderr?: unknown; shortMessage?: string; message?: string };
+            const summary = `Error: ${tool} could not convert ${itemPath}: ${e?.shortMessage ?? e?.message ?? err}`;
+            log(summary);
+            const details = typeof e?.stderr === 'string' && e.stderr ? `${e.stderr}\n` : '';
+            return { status: e?.exitCode ?? -1, stderr: `${summary}\n${details}` };
+        }
+    };
+}
+
 export function intersection(a: string[], b: string[]): string[] {
     const setB = new Set(b);
     return a.filter((x) => setB.has(x));
