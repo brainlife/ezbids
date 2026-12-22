@@ -3,8 +3,9 @@
         <div class="dashboard-cta-stack">
             <h2 id="dashboard-cta-title" class="dashboard-cta-title">Start a new conversion</h2>
             <p class="dashboard-cta-sub">
-                Drag and drop a DICOM or dcm2niix folder onto the area below, or use the button to choose a folder. When
-                the upload finishes, you will continue on the converter to track preprocessing progress.
+                Drag and drop a DICOM or dcm2niix folder onto the area below, or use the buttons to choose a folder or
+                single files (for example MEG .fif files). When the upload finishes, you will continue on the converter
+                to track preprocessing progress.
             </p>
 
             <template v-if="!flowStarted">
@@ -18,10 +19,13 @@
                     <div class="dashboard-drop-content">
                         <p class="dashboard-drop-line"><strong>Drag &amp; drop</strong> your dataset folder here</p>
                         <p class="dashboard-drop-or">or</p>
-                        <el-button type="primary" size="large" @click.stop="triggerFolderPicker">
-                            <el-icon class="dashboard-cta-icon"><UploadFilled /></el-icon>
-                            Choose folder…
-                        </el-button>
+                        <div class="dashboard-drop-buttons">
+                            <el-button type="primary" size="large" @click.stop="triggerFolderPicker">
+                                <el-icon class="dashboard-cta-icon"><UploadFilled /></el-icon>
+                                Choose folder…
+                            </el-button>
+                            <el-button size="large" @click.stop="triggerFilePicker">Choose files…</el-button>
+                        </div>
                     </div>
                     <input
                         ref="folderInput"
@@ -35,6 +39,8 @@
                         multiple
                         @change="selectit"
                     />
+                    <!-- a folder input greys out files, so single files (e.g. MEG .fif) need their own input (#148) -->
+                    <input ref="fileInput" type="file" class="dashboard-hidden-input" multiple @change="selectit" />
                 </div>
             </template>
 
@@ -98,6 +104,7 @@ import { formatNumber } from '@/filters';
 import axios from '@/axios.instance';
 import { ElNotification } from 'element-plus';
 import { gatherDroppedFiles } from '@/features/dashboard/utils/gatherDroppedFiles';
+import { uploadPath } from '@/features/dashboard/utils/uploadPath';
 
 type AugmentedFile = File & {
     path?: string;
@@ -153,6 +160,10 @@ export default defineComponent({
             (this.$refs.folderInput as HTMLInputElement | undefined)?.click();
         },
 
+        triggerFilePicker() {
+            (this.$refs.fileInput as HTMLInputElement | undefined)?.click();
+        },
+
         batchStatus(batch: { status: string }) {
             switch (batch.status) {
                 case 'done':
@@ -199,7 +210,7 @@ export default defineComponent({
                 this.flowStarted = true;
                 this.starting = true;
                 for (const file of this.files) {
-                    file.path = file.webkitRelativePath;
+                    file.path = uploadPath(file);
                 }
                 this.upload();
                 target.value = '';
@@ -425,6 +436,17 @@ export default defineComponent({
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--ink-3);
+}
+
+.dashboard-drop-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.dashboard-drop-buttons .el-button + .el-button {
+    margin-left: 0;
 }
 
 .dashboard-upload-progress {
