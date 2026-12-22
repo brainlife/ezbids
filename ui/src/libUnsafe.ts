@@ -1,6 +1,7 @@
 import e from 'cors';
 // import * as fs from 'fs';
 
+import { findPartCounterpart } from './partPairing';
 import { Series, IObject, OrganizedSession, OrganizedSubject, IEZBIDS, IBIDSEvent, MetadataFields } from './store/store.types';
 
 import aslYaml from '../src/assets/schema/rules/sidecars/asl.yaml';
@@ -481,22 +482,16 @@ export function setRun($root: IEZBIDS) {
                                 } else if (['phase', 'imag'].includes(o._entities.part)) {
                                     // part entity is "phase" or "imag"
 
-                                    let corresponding_part = '';
-                                    if (o._entities.part === 'phase') {
-                                        corresponding_part = 'mag';
-                                    } else {
-                                        corresponding_part = 'real';
-                                    }
+                                    const corresponding_part = o._entities.part === 'phase' ? 'mag' : 'real';
 
                                     if (o._entities.echo) {
-                                        let correspondingFuncMag = initialGrouping.filter(
-                                            (e) =>
-                                                e._entities.part === corresponding_part &&
-                                                e._type === o._type &&
-                                                e._entities.echo === o._entities.echo
+                                        const counterpart = findPartCounterpart(
+                                            o,
+                                            initialGrouping,
+                                            corresponding_part
                                         );
 
-                                        if (!correspondingFuncMag.length) {
+                                        if (!counterpart) {
                                             o._exclude = true;
                                             o.exclude = true;
                                             o.validationWarnings = [
@@ -509,25 +504,8 @@ export function setRun($root: IEZBIDS) {
                                                     ') sequence, therefore this sequence will be excluded from BIDS conversion',
                                             ];
                                         } else {
-                                            let correspondingFuncMagFinal = correspondingFuncMag.filter(
-                                                (e) =>
-                                                    e.ModifiedSeriesNumber ===
-                                                    (Number(o.ModifiedSeriesNumber) - 1).toString()
-                                            );
-                                            if (!correspondingFuncMagFinal.length) {
-                                                o._exclude = true;
-                                                o.exclude = true;
-                                                o.validationWarnings = [
-                                                    'There is no corresponding ' +
-                                                        o._type +
-                                                        ' (part-part-' +
-                                                        corresponding_part +
-                                                        ') sequence, therefore this sequence will be excluded from BIDS conversion',
-                                                ];
-                                            } else {
-                                                o._entities.run = correspondingFuncMagFinal[0]._entities.run;
-                                                o.entities.run = o._entities.run;
-                                            }
+                                            o._entities.run = counterpart._entities.run;
+                                            o.entities.run = o._entities.run;
                                         }
                                     } else {
                                         // no echo entity
