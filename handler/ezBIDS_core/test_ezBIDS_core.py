@@ -128,3 +128,20 @@ def test_echo_time_jitter_stays_one_series(core):
 
     _, unique = core["determine_unique_series"]([run(0.00241, 5), run(0.00242, 6)], False)
     assert len(unique) == 1
+
+
+@pytest.mark.parametrize("image_type", [["ORIGINAL", "PRIMARY", "OTHER"], ["DERIVED", "PRIMARY", "OTHER"]])
+def test_tse_guess_without_a_bids_suffix_is_excluded_for_review(core, image_type):
+    # #144: a TSE series without SeriesDescription; the guess ends in an entity (run-3) and not in a suffix,
+    # which stopped preprocessing with KeyError: 'run-3' when the entity labels were looked up
+    sidecar = {
+        "BidsGuess": ["anat", "_acq-tse2_run-3"],
+        "ImageType": image_type,
+        "SequenceName": "tse2-5",
+        "ConversionSoftware": "dcm2niix",
+    }
+    tse = acquisition("n/a", "./In/3/sn-3.json", sidecar, Modality="MR")
+    (series,) = identify(core, [tse])
+    assert series["type"] == "exclude"
+    assert series["suffix"] == ""
+    assert series["message"]
