@@ -128,3 +128,23 @@ def test_echo_time_jitter_stays_one_series(core):
 
     _, unique = core["determine_unique_series"]([run(0.00241, 5), run(0.00242, 6)], False)
     assert len(unique) == 1
+
+
+@pytest.mark.parametrize(
+    "today, born, age",
+    [
+        ("2026-03-10", "1990-11-25", 35),  # birthday still to come this year
+        ("2026-11-24", "1990-11-25", 35),  # the day before
+        ("2026-11-25", "1990-11-25", 36),  # on the birthday
+        ("2026-12-25", "1990-11-25", 36),
+        ("2026-01-05", "2000-12-31", 25),
+        ("2026-12-10", "1990-03-25", 36),  # earlier month, later day of the month
+    ],
+)
+def test_age_from_birth_date(today, born, age):
+    # needs no schema, so it does not use the core fixture
+    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    defs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "age_from_birth_date"]
+    ns = {}
+    exec(compile(ast.Module(body=defs, type_ignores=[]), str(SOURCE), "exec"), ns)
+    assert ns["age_from_birth_date"](today, born) == age
