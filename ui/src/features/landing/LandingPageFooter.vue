@@ -7,7 +7,7 @@
             </span>
             <span class="links">
                 <a href="https://brainlife.io/docs/using_ezBIDS/">Docs</a> ·
-                <a href="https://brainlife.io/docs/using_aimport/">aimport</a> ·
+                <a :href="$router.resolve({ name: 'base', hash: '#aimport' }).href" target="_blank" rel="noopener" data-external="allow">aimport</a> ·
                 <a href="https://github.com/brainlife/ezbids">GitHub</a> ·
                 <a href="https://bids-specification.readthedocs.io/en/v1.11.2/">BIDS v1.11.2</a> ·
                 <a href="https://brainlife.io/team/">Team</a> ·
