@@ -973,6 +973,29 @@ def determine_direction(proper_pe_direction, ornt):
     return direction
 
 
+def age_from_birth_date(today_date, patient_birth_date):
+    """
+    Age in whole years on today_date, for someone born on patient_birth_date.
+
+    Parameters
+    ----------
+    today_date : string
+        ISO 8601 date, "YYYY-MM-DD".
+
+    patient_birth_date : string
+        ISO 8601 date, "YYYY-MM-DD".
+
+    Returns
+    -------
+    age : int
+        One less than the difference in years if the birthday has not come yet this year.
+    """
+    year, month, day = [int(x) for x in today_date.split("-")]
+    birth_year, birth_month, birth_day = [int(x) for x in patient_birth_date.split("-")]
+
+    return year - birth_year - ((month, day) < (birth_month, birth_day))
+
+
 def generate_dataset_list(uploaded_files_list):
     """
     Takes list of NIfTI, JSON, (and bval/bvec) files generated from dcm2niix
@@ -1135,9 +1158,7 @@ def generate_dataset_list(uploaded_files_list):
         if age == "n/a" and "PatientBirthDate" in json_data:
             patient_birth_date = json_data["PatientBirthDate"]  # ISO 8601 "YYYY-MM-DD"
             try:
-                age = int(today_date.split("-")[0]) - int(patient_birth_date.split("-")[0])
-                - ((int(today_date.split("-")[1]), int(today_date.split("-")[2]))
-                    < (int(patient_birth_date.split("-")[2]), int(patient_birth_date.split("-")[2])))
+                age = age_from_birth_date(today_date, patient_birth_date)
             except:
                 pass
 
