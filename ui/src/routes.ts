@@ -10,6 +10,9 @@ import { ElNotification } from 'element-plus';
 const isElectron = window.env.IS_ELECTRON === 'true';
 const router = createRouter({
     history: isElectron ? createWebHashHistory() : createWebHistory('/ezbids'),
+    scrollBehavior(to) {
+        if (to.path === '/' && to.hash === '#aimport') return { el: to.hash, top: 80 };
+    },
     routes: [
         { path: '', name: 'base', component: LandingPage },
         { path: '/', component: LandingPage },
@@ -17,12 +20,12 @@ const router = createRouter({
         { path: '/aimport', name: 'aimport', component: AimportPage },
         { path: '/upload', redirect: { name: 'convert' } },
         { path: '/convert', name: 'convert', component: BaseConvertPage },
-        { path: '/:pathMatch(.*)*', component: NotFound },
+        { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound },
     ],
 });
 
 router.beforeEach((to, from) => {
-    if (authRequired() && !hasJWT() && to.name !== 'base') {
+    if (authRequired() && !hasJWT() && to.name !== 'base' && to.name !== 'not-found') {
         ElNotification({
             title: 'Please login to continue',
             message: '',

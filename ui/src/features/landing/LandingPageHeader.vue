@@ -5,9 +5,22 @@
                 <BrandLockup tone="dark" />
             </a>
             <nav class="nav" aria-label="Primary">
-                <a href="https://brainlife.io/docs/using_ezBIDS/">Docs</a>
-                <a href="https://brainlife.io/docs/using_aimport/">aimport</a>
-                <a href="https://brainlife.io/team/">Team</a>
+                <a href="https://brainlife.io/docs/using_ezBIDS/" target="_blank" rel="noopener" data-external="allow">
+                    Docs<span class="sr-only"> (opens in a new tab)</span>
+                </a>
+                <router-link :to="{ name: 'base', hash: '#aimport' }">aimport</router-link>
+                <details class="brainlife-nav" @focusout="closeBrainlifeOnBlur" @keydown.esc="closeBrainlifeOnEscape">
+                    <summary>Brainlife</summary>
+                    <ul>
+                        <li v-for="page in brainlifePages" :key="page.path">
+                            <a :href="brainlifeOrigin + page.path" target="_blank" rel="noopener" data-external="allow">
+                                {{ page.label }}
+                                <span class="new-tab-icon" aria-hidden="true">↗</span>
+                                <span class="sr-only">(opens in a new tab)</span>
+                            </a>
+                        </li>
+                    </ul>
+                </details>
                 <button class="btn" @click="redirectToBrainlifeAuth">
                     {{ !hasAuth || hasJWT ? 'Get started' : 'Sign in' }}
                 </button>
@@ -24,6 +37,17 @@ import BrandLockup from '@/components/brand/BrandLockup.vue';
 
 export default defineComponent({
     components: { BrandLockup },
+    data() {
+        return {
+            brainlifeOrigin: import.meta.env.DEV ? 'http://localhost:1313' : 'https://brainlife.io',
+            brainlifePages: [
+                { label: 'About', path: '/about/' },
+                { label: 'Team', path: '/team/' },
+                { label: 'Users', path: '/users/' },
+                { label: 'Mobile', path: '/mobile/' },
+            ],
+        };
+    },
     computed: {
         ...mapState(['config']),
         hasAuth() {
@@ -34,6 +58,16 @@ export default defineComponent({
         },
     },
     methods: {
+        closeBrainlifeOnBlur(event: FocusEvent) {
+            const dropdown = event.currentTarget as HTMLDetailsElement;
+            if (!dropdown.contains(event.relatedTarget as Node | null)) dropdown.open = false;
+        },
+        closeBrainlifeOnEscape(event: KeyboardEvent) {
+            const dropdown = event.currentTarget as HTMLDetailsElement;
+            if (!dropdown.open) return;
+            dropdown.open = false;
+            dropdown.querySelector('summary')?.focus();
+        },
         redirectToBrainlifeAuth() {
             if (!authRequired() || hasJWT()) {
                 this.$router.push('/dashboard');
@@ -92,6 +126,54 @@ export default defineComponent({
     color: var(--hero-accent);
     text-decoration: none;
 }
+.brainlife-nav {
+    position: relative;
+}
+.brainlife-nav summary {
+    cursor: pointer;
+    color: var(--hero-ink);
+    white-space: nowrap;
+}
+.brainlife-nav summary:hover,
+.brainlife-nav[open] summary {
+    color: var(--hero-accent);
+}
+.brainlife-nav ul {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    min-width: 9rem;
+    margin: 8px 0 0;
+    padding: 5px;
+    list-style: none;
+    background: var(--hero);
+    border: 1px solid var(--hero-line);
+    border-radius: 6px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+}
+.brainlife-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 4px;
+}
+.brainlife-nav a:hover,
+.brainlife-nav a:focus-visible {
+    background: var(--hero-line);
+}
+.new-tab-icon {
+    font-size: 0.85em;
+}
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 .nav .btn {
     color: var(--hero-ink);
     border-color: rgba(238, 243, 246, 0.35);
@@ -104,7 +186,10 @@ export default defineComponent({
     color: var(--hero-accent);
 }
 @media (max-width: 760px) {
-    .nav a {
+    .nav {
+        gap: 12px;
+    }
+    .nav > a {
         display: none;
     }
 }

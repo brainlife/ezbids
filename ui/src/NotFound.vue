@@ -1,23 +1,16 @@
 <template>
-    <el-container direction="vertical" class="container lv3">
+    <div class="lv3 not-found-page">
         <LandingPageHeader />
-        <el-main style="color: white">
-            <el-row style="height: 100%">
-                <el-col :span="1"></el-col>
-                <el-col
-                    :span="22"
-                    style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%"
-                >
-                    <div class="not-found-message">
-                        <h1>Page Not found</h1>
-                        <p>The page you are looking for does not exist.</p>
-                    </div>
-                </el-col>
-                <el-col :span="1"></el-col>
-            </el-row>
-        </el-main>
+        <main class="not-found-main">
+            <div class="wrap">
+                <p class="not-found-code">404</p>
+                <h1>Page not found</h1>
+                <p>The page you’re looking for may have moved.</p>
+                <router-link class="btn" :to="{ name: 'base' }">Back to ezBIDS</router-link>
+            </div>
+        </main>
         <LandingPageFooter />
-    </el-container>
+    </div>
 </template>
 
 <script lang="ts">
@@ -27,26 +20,51 @@ import LandingPageHeader from '@/features/landing/LandingPageHeader.vue';
 import '@/features/landing/landing/landing.css';
 
 export default defineComponent({
-    components: {
-        LandingPageFooter: LandingPageFooter,
-        LandingPageHeader: LandingPageHeader,
-    },
+    components: { LandingPageFooter, LandingPageHeader },
 });
 </script>
-<style>
-.container {
-    height: 100vh;
-}
 
-.not-found-message {
-    background-color: var(--el-color-primary);
-    padding: 2rem;
-    border-radius: 4px;
-    font-size: var(--el-font-size-extra-large);
+<style scoped>
+.not-found-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
 }
-
-.background-stripe {
-    transform: skewY(-12deg);
-    height: 50vh;
+.not-found-main {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    background: var(--hero);
+    color: var(--hero-ink);
+    padding-block: clamp(64px, 12vw, 144px);
+    text-align: center;
+    border-bottom: 4px solid transparent;
+    border-image: linear-gradient(
+        to right,
+        var(--blue) 25%,
+        var(--red) 25% 50%,
+        var(--orange) 50% 75%,
+        var(--yellow) 75%
+    ) 1;
+}
+.not-found-main h1 {
+    margin: 0;
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.045em;
+}
+.not-found-main p {
+    color: var(--hero-muted);
+}
+.not-found-main .not-found-code {
+    color: var(--hero-accent);
+    font: 600 0.95rem var(--mono);
+    letter-spacing: 0.12em;
+}
+.not-found-main .btn {
+    margin-top: 12px;
+    color: var(--hero-accent-ink);
+    background: var(--hero-accent);
+    border-color: var(--hero-accent);
 }
 </style>
