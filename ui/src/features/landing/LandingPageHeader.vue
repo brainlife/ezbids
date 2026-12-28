@@ -8,9 +8,7 @@
                 <a href="https://brainlife.io/docs/using_ezBIDS/" target="_blank" rel="noopener" data-external="allow">
                     Docs<span class="sr-only"> (opens in a new tab)</span>
                 </a>
-                <a :href="$router.resolve({ name: 'base', hash: '#aimport' }).href" target="_blank" rel="noopener" data-external="allow">
-                    aimport<span class="sr-only"> (opens in a new tab)</span>
-                </a>
+                <router-link :to="{ name: 'base', hash: '#aimport' }">aimport</router-link>
                 <details class="brainlife-nav" @focusout="closeBrainlifeOnBlur" @keydown.esc="closeBrainlifeOnEscape">
                     <summary>Brainlife</summary>
                     <ul>
