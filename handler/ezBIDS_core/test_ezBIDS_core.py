@@ -128,3 +128,44 @@ def test_echo_time_jitter_stays_one_series(core):
 
     _, unique = core["determine_unique_series"]([run(0.00241, 5), run(0.00242, 6)], False)
     assert len(unique) == 1
+
+
+def philips_swi(part):
+    # issue #279: Philips Achieva dStream "SWI msEPI"; dcm2niix v1.0.20260724 guesses func/bold for both
+    # the magnitude and the phase image, although each is a single 3D volume
+    image_type = ["ORIGINAL", "PRIMARY", "M", "FFE", "M"] if part == "mag" else \
+        ["ORIGINAL", "PRIMARY", "P", "FFE", "P", "PHASE"]
+    sidecar = {
+        "Manufacturer": "Philips",
+        "BidsGuess": ["func", "_task-rest_bold"],
+        "SequenceName": "FEEPI",
+        "SequenceVariant": "SK",
+        "ScanningSequence": "GR",
+        "ImageType": image_type,
+        "RepetitionTime": 0.05,
+        "EchoTime": 0.02,
+        "EchoNumber": 1,
+    }
+    suffix = "" if part == "mag" else "_ph"
+    return acquisition("SWI msEPI", f"./In/601_SWI_msEPI/sn-601{suffix}.json", sidecar)
+
+
+def test_philips_swi_magnitude_and_phase_are_anat_t2starw_not_bold(core):
+    series = identify(core, [philips_swi("mag"), philips_swi("phase")])
+    assert [s["type"] for s in series] == ["anat/T2starw", "anat/T2starw"], [s["message"] for s in series]
+
+
+def test_single_volume_bold_guess_is_not_accepted_without_other_evidence(core):
+    # a 3D image that dcm2niix calls BOLD, with nothing in the description pointing to a sequence
+    sidecar = {"BidsGuess": ["func", "_bold"], "ImageType": ["ORIGINAL", "PRIMARY", "M", "NONE"],
+               "RepetitionTime": 0.05, "EchoTime": 0.02, "ConversionSoftware": "dcm2niix"}
+    (series,) = identify(core, [acquisition("series_601", "./In/601_series/sn-601.json", sidecar, Modality="MR")])
+    assert series["type"] != "func/bold", series["message"]
+
+
+def test_multi_volume_bold_guess_is_still_func_bold(core):
+    sidecar = {"BidsGuess": ["func", "_task-rest_bold"], "ImageType": ["ORIGINAL", "PRIMARY", "M", "NONE"],
+               "RepetitionTime": 2.0, "EchoTime": 0.03}
+    run = acquisition("rest_ep2d", "./In/9_rest_ep2d/sn-9.json", sidecar, NumVolumes=200, ndim=4)
+    (series,) = identify(core, [run])
+    assert series["type"] == "func/bold", series["message"]
