@@ -2055,14 +2055,18 @@ def create_lookup_info():
                                     ]
                                 )
                             elif suffix == "T2starw":
+                                # BIDS has no SWI suffix; a single-echo SWI magnitude/phase pair is
+                                # T2starw with part-mag/part-phase (issue #279)
                                 lookup_dic[datatype][suffix]["search_terms"].extend(
                                     [
-                                        "qsm"
+                                        "qsm",
+                                        "swi"
                                     ]
                                 )
                                 lookup_dic[datatype][suffix]["conditions"].extend(
                                     [
-                                        '"EchoNumber" not in unique_dic["sidecar"]'
+                                        '"EchoNumber" not in unique_dic["sidecar"] '
+                                        'or ("swi" in sd and unique_dic["EchoNumber"] == 1)'
                                     ]
                                 )
                             elif suffix == "MEGRE":
@@ -2490,6 +2494,11 @@ def datatype_suffix_identification(dataset_list_unique_series, lookup_dic, confi
                                 "according to dcm2niix's BidsGuess heuristic, and will not be converted. " \
                                 "Please modify if incorrect."
                         unique_dic["type"] = "exclude"
+                    elif suffix == "bold" and unique_dic["NumVolumes"] == 1:
+                        # A BOLD run has many volumes. dcm2niix also guesses func/bold for some single-volume
+                        # EPI-based scans, such as Philips "SWI msEPI" (issue #279); ignore the guess and let
+                        # the SeriesDescription search terms and rules below decide
+                        pass
                     elif suffix not in lookup_dic.get(datatype, {}) and "DERIVED" not in unique_dic["ImageType"]:
                         # dcm2niix guesses dwi/_FA whenever "_fa" is in the description, even for an
                         # original (scanner, non-derived) image such as the BOLD run "func-bold_task-fa_run-1";
